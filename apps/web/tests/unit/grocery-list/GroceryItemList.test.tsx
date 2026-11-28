@@ -21,6 +21,18 @@ test.each([
     amount: 4, unit: 'item', sourceUnits: ['', ''], sourceNotes: 'cubed', sourceTotal: '4 item(s)' },
   { name: 'Recipe-only', origins: ['recipe'] as const, amount: 2, unit: 'onion' },
   { name: 'mixed manual and Recipe', origins: ['manual', 'recipe'] as const, amount: 4, unit: 'onion' },
+  { name: 'manual whole number with trailing zeroes', origins: ['manual', 'recipe'] as const,
+    amount: 2, unit: 'item', sourceUnits: ['item', 'item'],
+    sourceAmounts: ['1.000000000', '2'], manualTotal: '1 item(s)' },
+  { name: 'manual decimal with trailing zeroes', origins: ['manual', 'recipe'] as const,
+    amount: 2, unit: 'item', sourceUnits: ['item', 'item'],
+    sourceAmounts: ['1.250000000', '2'], manualTotal: '1.25 item(s)' },
+  { name: 'manual small decimal', origins: ['manual', 'recipe'] as const,
+    amount: 2, unit: 'item', sourceUnits: ['item', 'item'],
+    sourceAmounts: ['0.000000001', '2'], manualTotal: '0.000000001 item(s)' },
+  { name: 'original recipe decimal', origins: ['recipe'] as const,
+    amount: 1, unit: 'item', sourceUnits: ['item'],
+    sourceAmounts: ['1.000000000'], sourceTotal: '1.000000000 item(s)' },
   { name: 'manual without amount', origins: ['manual'] as const, amount: null, unit: 'onion' },
   { name: 'Recipe without unit', origins: ['recipe'] as const, amount: 2, unit: null },
   { name: 'Recipe without a numeric total', origins: ['recipe'] as const, amount: null, unit: null },
@@ -34,7 +46,7 @@ test.each([
     amount: 20, unit: 'ml', sourceUnits: ['tsp', 'tsp'], sourceAmounts: ['1/2', '3 1/2'], sourceTotal: '4 tsp' },
   { name: 'mixed-unit recipe steps', origins: ['recipe', 'recipe'] as const,
     amount: 40, unit: 'ml', sourceUnits: ['tsp', 'tbsp'], sourceTotal: '40 ml' },
-])('shows useful requirements and Recipe Sources for $name on desktop and mobile', ({ origins, amount, unit, sourceUnits, sourceTotal, sourceAmounts, sourceNotes }) => {
+])('shows useful requirements and Recipe Sources for $name on desktop and mobile', ({ origins, amount, unit, sourceUnits, sourceTotal, sourceAmounts, sourceNotes, manualTotal }) => {
   const item: GroceryItem = {
     id: 'item',
     ingredientId: 'ingredient',
@@ -102,6 +114,11 @@ test.each([
     .toHaveLength(hasRecipe && !hasTotal ? 2 : 0);
   expect(screen.queryAllByText(/Manual addition/))
     .toHaveLength(hasRecipe && origins.some((origin) => origin === 'manual') ? 2 : 0);
+  if (manualTotal) {
+    for (const manual of screen.getAllByText(/Manual addition/)) {
+      expect(manual).toHaveTextContent(`Manual addition — ${manualTotal}`);
+    }
+  }
   expect(screen.queryAllByText('Onion Soup')).toHaveLength(hasRecipe ? 2 : 0);
   if (sourceTotal) {
     for (const recipe of screen.getAllByText('Onion Soup')) {
@@ -110,7 +127,37 @@ test.each([
   }
 });
 
-test('shows distinct outstanding manual addition notes without a Sources accordion', () => {
+test.each(['cancelled', 'completed'] as const)(
+  'excludes %s Recipe contributions from outstanding requirement sources', (previousState) => {
+  const recipe = (
+    id: string, name: string, state: 'outstanding' | 'cancelled' | 'completed', amount: string,
+  ) => ({
+    id, origin: 'recipe' as const, state, originalAmountText: amount, originalUnitText: 'tsp',
+    originalNotesText: null, interpretedAmount: Number(amount) * 5, canonicalUnit: 'ml',
+    unresolvedReason: null, recipeId: id, recipeStepId: null, recipeStepItemId: null,
+    recipeNameSnapshot: name,
+  });
+  const item: GroceryItem = {
+    id: 'item', ingredientId: 'ingredient', name: 'maple syrup', state: 'outstanding', note: null,
+    dimension: 'volume', countLabel: null, requirementAmount: 10, requirementUnit: 'ml',
+    outstandingPurchaseQuantity: 1, purchaseUnit: 'item', ingredientVersion: null,
+    adHocStoreId: null, adHocDepartmentId: null, adHocDepartmentName: null, storeMappings: [],
+    contributions: [
+      recipe('removed', 'removed recipe', previousState, '4'),
+      recipe('remaining', 'remaining recipe', 'outstanding', '2'),
+    ],
+  };
+  render(<MemoryRouter><GroceryItemList groups={[{ name: 'Uncategorised', items: [item] }]}
+    onEdit={() => {}} onRemove={() => {}} onQuantityChange={() => {}} disabled={false} /></MemoryRouter>);
+
+  for (const requirement of screen.getAllByText('Requirement:')) {
+    expect(requirement.parentElement).toHaveTextContent('Requirement: 10 ml');
+  }
+  expect(screen.getAllByText('Remaining Recipe')).toHaveLength(2);
+  expect(screen.queryAllByText('Removed Recipe')).toHaveLength(0);
+});
+
+test('shows outstanding manual notes without a Sources accordion after Recipe removal', () => {
   const manual = (id: string, note: string, state: 'outstanding' | 'cancelled' = 'outstanding') => ({
     id, origin: 'manual' as const, state, originalAmountText: '1', originalUnitText: 'item',
     originalNotesText: note, interpretedAmount: null, canonicalUnit: 'item', unresolvedReason: null,
@@ -123,13 +170,17 @@ test('shows distinct outstanding manual addition notes without a Sources accordi
     outstandingPurchaseQuantity: 2, purchaseUnit: 'item', ingredientVersion: null,
     adHocStoreId: null, adHocDepartmentId: null, adHocDepartmentName: null, storeMappings: [],
     contributions: [manual('1', 'First note'), manual('2', 'Second note'),
-      manual('3', 'Second note'), manual('4', 'Cancelled note', 'cancelled')],
+      manual('3', 'Second note'), manual('4', 'Cancelled note', 'cancelled'), {
+        ...manual('5', 'Recipe note', 'cancelled'), origin: 'recipe', recipeId: 'recipe',
+        recipeNameSnapshot: 'removed recipe',
+      }],
   };
   render(<MemoryRouter><GroceryItemList groups={[{ name: 'Uncategorised', items: [item] }]}
     onEdit={() => {}} onRemove={() => {}} onQuantityChange={() => {}} disabled={false} /></MemoryRouter>);
   expect(screen.getAllByText('First note')).toHaveLength(2);
   expect(screen.getAllByText('Second note')).toHaveLength(2);
   expect(screen.queryByText('Cancelled note')).not.toBeInTheDocument();
+  expect(screen.queryByText('Removed Recipe')).not.toBeInTheDocument();
   expect(screen.queryByText(/Sources/)).not.toBeInTheDocument();
 });
 

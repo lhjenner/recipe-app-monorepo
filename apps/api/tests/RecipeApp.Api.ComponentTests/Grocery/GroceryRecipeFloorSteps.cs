@@ -17,7 +17,6 @@ namespace RecipeApp.Api.ComponentTests.Grocery;
 public sealed class GroceryRecipeFloorSteps(ApiAuthContext context)
 {
     private Guid _itemId;
-    private decimal _originalPurchaseQuantity;
 
     [Given("the owner has a measured Recipe requirement and manual grocery demand")]
     public async Task SeedMeasuredRecipeDemandAsync()
@@ -100,7 +99,6 @@ public sealed class GroceryRecipeFloorSteps(ApiAuthContext context)
         db.AddRange(recipe, list, addition, item);
         await db.SaveChangesAsync();
         _itemId = item.Id;
-        _originalPurchaseQuantity = item.OutstandingPurchaseQuantity;
     }
 
     [When("I try to reduce the grocery line below its Recipe demand")]
@@ -125,16 +123,16 @@ public sealed class GroceryRecipeFloorSteps(ApiAuthContext context)
             });
     }
 
-    [Then("the grocery API rejects the reduction and preserves the outstanding quantity")]
-    public async Task AssertRecipeDemandFloorAsync()
+    [Then("the grocery API accepts the reduction without changing the Recipe requirement")]
+    public async Task AssertRecipeRequirementAsync()
     {
-        context.Response!.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        context.Response!.StatusCode.Should().Be(HttpStatusCode.OK);
         using var listResponse = await context.Client.GetAsync("/api/grocery-list");
         listResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         using var list = JsonDocument.Parse(await listResponse.Content.ReadAsStringAsync());
-        list.RootElement.GetProperty("items").EnumerateArray()
-            .Single(item => item.GetProperty("id").GetGuid() == _itemId)
-            .GetProperty("outstandingPurchaseQuantity").GetDecimal()
-            .Should().Be(_originalPurchaseQuantity);
+        var item = list.RootElement.GetProperty("items").EnumerateArray()
+            .Single(value => value.GetProperty("id").GetGuid() == _itemId);
+        item.GetProperty("outstandingPurchaseQuantity").GetDecimal().Should().Be(400);
+        item.GetProperty("requirementAmount").GetDecimal().Should().Be(500);
     }
 }

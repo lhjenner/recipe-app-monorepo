@@ -43,11 +43,11 @@ Feature: Atomic manual grocery entry
     When I submit one manual item "Ground coriander" with quantity "1" "jar" and save it as an Ingredient
     Then the grocery API creates one linked Ingredient line named "Ground coriander"
 
-  Scenario: Manual quantity edits cannot reduce outstanding Recipe demand
+  Scenario: Purchase quantity edits can be lower than measured Recipe demand
     Given a logged in user
     And the owner has a measured Recipe requirement and manual grocery demand
     When I try to reduce the grocery line below its Recipe demand
-    Then the grocery API rejects the reduction and preserves the outstanding quantity
+    Then the grocery API accepts the reduction without changing the Recipe requirement
 
   Scenario: Edit shopping details without changing the grocery line identity
     Given a logged in user

@@ -28,7 +28,11 @@ export function groupRecipeSources(contributions: Contribution[]): Contribution[
 export function formatSourceAmount(entries: Contribution[], dimension: GroceryItem['dimension']): string {
   const first = entries[0];
   if (entries.length === 1) {
-    return [first.originalAmountText, formatRequirementUnit(first.originalUnitText)].filter(Boolean).join(' ');
+    const amount = first.originalAmountText;
+    const displayAmount = first.origin === 'manual' && amount !== null && /^\d+\.\d+$/.test(amount)
+      ? amount.replace(/0+$/, '').replace(/\.$/, '')
+      : amount;
+    return [displayAmount, formatRequirementUnit(first.originalUnitText)].filter(Boolean).join(' ');
   }
   const originalUnit = first.originalUnitText?.trim();
   const sameUnit = (Boolean(originalUnit) || first.canonicalUnit === 'item')

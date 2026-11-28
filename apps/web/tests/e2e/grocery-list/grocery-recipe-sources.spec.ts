@@ -112,7 +112,9 @@ for (const width of [320, 1280]) {
       expect(route.request().method()).toBe('DELETE');
       const request = route.request().postDataJSON() as GroceryRecipeRemovalCommand;
       writes.push(request);
-      apple.contributions = apple.contributions.filter((source) => source.recipeId !== recipeId);
+      apple.contributions = apple.contributions.map((source) => source.recipeId === recipeId
+        ? { ...source, state: 'cancelled' }
+        : source);
       apple.outstandingPurchaseQuantity = 2;
       list.items.splice(1, 1);
       list.version += 1;
@@ -120,6 +122,12 @@ for (const width of [320, 1280]) {
     });
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/grocery-list');
+    const item = width > 700
+      ? page.getByRole('row', { name: /Green Apples/ })
+      : page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Green Apples' }) });
+    await item.getByText('Sources (3)', { exact: true }).click();
+    await expect(item.getByRole('link', { name: 'Apple Crumble' })).toBeVisible();
+    await expect(item.getByRole('link', { name: 'Pear Tart' })).toBeVisible();
     const summary = page.getByText('Recipes on Grocery List', { exact: true });
     const accordion = page.locator('details.grocery-recipe-sources');
     await expect(accordion).not.toHaveAttribute('open', '');
@@ -170,6 +178,9 @@ for (const width of [320, 1280]) {
     await expect.poll(() => writes.length).toBe(1);
     expect(writes[0]).toMatchObject({ commandId: expect.any(String), expectedListVersion: 1 });
     await expect(accordion.getByRole('link')).toHaveText(['Pear Tart']);
+    await expect(item.getByRole('link', { name: 'Apple Crumble' })).toHaveCount(0);
+    await expect(item.getByRole('link', { name: 'Pear Tart' })).toBeVisible();
+    await expect(item.getByText('Manual addition')).toBeVisible();
     await expect(page.getByRole('spinbutton', { name: 'Quantity to buy for Green Apples' })).toHaveValue('2');
     await expect(page.getByRole('spinbutton', { name: 'Quantity to buy for Kale' })).toHaveCount(0);
   });

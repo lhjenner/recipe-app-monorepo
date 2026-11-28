@@ -4,22 +4,24 @@ namespace RecipeApp.Api.Grocery;
 
 internal static class GroceryRecipeQuantityRules
 {
-    public static bool TryRecalculate(GroceryItem item, out decimal outstandingQuantity)
+    public static bool TryCapturePreviousDemand(Dictionary<GroceryItem, decimal> items, GroceryItem item)
+    {
+        if (items.ContainsKey(item)) return true;
+        if (!TryGetRecipeDemand(item, out var demand)) return false;
+        items.Add(item, demand);
+        return true;
+    }
+
+    public static bool TryGetRecipeDemand(GroceryItem item, out decimal recipeDemand)
     {
         try
         {
-            var contributions = item.Contributions
-                .Where(contribution => contribution.State == GroceryContributionState.Outstanding)
-                .ToArray();
-            var recipeContributions = contributions
+            var recipeContributions = item.Contributions
                 .Where(contribution => contribution.Origin == GroceryContributionOrigin.Recipe
+                    && contribution.State == GroceryContributionState.Outstanding
                     && !contribution.IsRestoredRecipeAssociation)
                 .ToArray();
-            var manualDemand = contributions
-                .Where(contribution => contribution.Origin == GroceryContributionOrigin.Manual)
-                .Sum(contribution => contribution.ManualPurchaseIncrement ?? 0m);
 
-            decimal recipeDemand;
             if (item.Dimension == QuantityDimension.Count)
             {
                 var countContributions = recipeContributions
@@ -28,7 +30,6 @@ internal static class GroceryRecipeQuantityRules
                         && string.Equals(contribution.CountLabel, item.CountLabel, StringComparison.Ordinal));
                 if (!GroceryCountRequirement.Sum(countContributions).TryCeiling(out recipeDemand))
                 {
-                    outstandingQuantity = 0;
                     return false;
                 }
             }
@@ -38,7 +39,35 @@ internal static class GroceryRecipeQuantityRules
                 recipeDemand = hasRecipeSuggestion ? 1m : 0m;
             }
 
-            outstandingQuantity = checked(recipeDemand + manualDemand + item.RestoredPurchaseQuantity);
+            return true;
+        }
+        catch (OverflowException)
+        {
+            recipeDemand = 0;
+            return false;
+        }
+    }
+
+    public static bool TryRecalculate(GroceryItem item, decimal previousRecipeDemand, out decimal outstandingQuantity)
+    {
+        try
+        {
+            if (!TryGetRecipeDemand(item, out var recipeDemand))
+            {
+                outstandingQuantity = 0;
+                return false;
+            }
+
+            var manualDemand = item.Contributions
+                .Where(contribution => contribution.State == GroceryContributionState.Outstanding
+                    && contribution.Origin == GroceryContributionOrigin.Manual)
+                .Sum(contribution => contribution.ManualPurchaseIncrement ?? 0m);
+            var currentRecipeTarget = Math.Max(0,
+                item.OutstandingPurchaseQuantity - manualDemand - item.RestoredPurchaseQuantity);
+            var recipeTarget = recipeDemand == 0 ? 0
+                : Math.Max(item.Dimension == QuantityDimension.Count && item.RestoredPurchaseQuantity == 0 ? 1 : 0,
+                    checked(currentRecipeTarget + recipeDemand - previousRecipeDemand));
+            outstandingQuantity = checked(recipeTarget + manualDemand + item.RestoredPurchaseQuantity);
             return GroceryDecimalContract.CanRepresent(outstandingQuantity);
         }
         catch (OverflowException)
@@ -47,5 +76,4 @@ internal static class GroceryRecipeQuantityRules
             return false;
         }
     }
-
 }

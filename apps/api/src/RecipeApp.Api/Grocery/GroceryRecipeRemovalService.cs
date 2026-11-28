@@ -61,16 +61,21 @@ public sealed class GroceryRecipeRemovalService(
                 && value.RecipeAddition.RecipeId == recipeId)
             .ToListAsync(cancellationToken);
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        var affectedItems = new HashSet<GroceryItem>();
+        var affectedItems = new Dictionary<GroceryItem, decimal>();
         foreach (var contribution in contributions)
         {
+            var item = contribution.GroceryItem!;
+            if (!GroceryRecipeQuantityRules.TryCapturePreviousDemand(affectedItems, item))
+            {
+                return GroceryRecipeServiceSupport.Invalid(
+                    "recipe", "The consolidated purchase target exceeds the supported range.");
+            }
             contribution.State = GroceryContributionState.Cancelled;
-            affectedItems.Add(contribution.GroceryItem!);
         }
 
-        foreach (var item in affectedItems)
+        foreach (var (item, previousDemand) in affectedItems)
         {
-            if (!GroceryRecipeQuantityRules.TryRecalculate(item, out var quantity))
+            if (!GroceryRecipeQuantityRules.TryRecalculate(item, previousDemand, out var quantity))
             {
                 return GroceryRecipeServiceSupport.Invalid(
                     "recipe", "The consolidated purchase target exceeds the supported range.");
@@ -101,7 +106,7 @@ public sealed class GroceryRecipeRemovalService(
 
         var receipt = GroceryMutationPersistence.CreateReceipt(
             list, ownerId, command.CommandId, CommandType, fingerprint,
-            affectedItems.Select(value => value.Id).ToArray(), now);
+            affectedItems.Keys.Select(value => value.Id).ToArray(), now);
         database.GroceryCommandReceipts.Add(receipt);
         try
         {

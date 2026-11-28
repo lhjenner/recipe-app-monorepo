@@ -75,15 +75,15 @@ Feature: Grocery purchases and history
     And I concurrently undo the purchase with different commands
     Then every successful undo command rejects reuse with changed content
 
-  Scenario: Restored countable demand retains its Recipe floor until removal
+  Scenario: Restored countable demand can be adjusted without losing history
     Given a logged in user
     And an active Recipe with countable onion demand to remove
     When I add this Recipe before adding a manual increment
     And I purchase the recipe line and add the recipe again
     And I undo that recipe purchase
-    And I try to reduce the restored count below the Recipe floor
-    Then the count reduction is rejected
+    And I reduce the restored count below the Recipe requirement
+    Then the count reduction is accepted
     When I add the recipe once more
-    Then the countable line contains six onions
+    Then the countable line contains five onions
     When I remove the Recipe's outstanding requirements
     Then two restored onions remain and can be reduced
