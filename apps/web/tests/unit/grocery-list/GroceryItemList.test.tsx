@@ -21,6 +21,18 @@ test.each([
     amount: 4, unit: 'item', sourceUnits: ['', ''], sourceNotes: 'cubed', sourceTotal: '4 item(s)' },
   { name: 'Recipe-only', origins: ['recipe'] as const, amount: 2, unit: 'onion' },
   { name: 'mixed manual and Recipe', origins: ['manual', 'recipe'] as const, amount: 4, unit: 'onion' },
+  { name: 'manual whole number with trailing zeroes', origins: ['manual', 'recipe'] as const,
+    amount: 2, unit: 'item', sourceUnits: ['item', 'item'],
+    sourceAmounts: ['1.000000000', '2'], manualTotal: '1 item(s)' },
+  { name: 'manual decimal with trailing zeroes', origins: ['manual', 'recipe'] as const,
+    amount: 2, unit: 'item', sourceUnits: ['item', 'item'],
+    sourceAmounts: ['1.250000000', '2'], manualTotal: '1.25 item(s)' },
+  { name: 'manual small decimal', origins: ['manual', 'recipe'] as const,
+    amount: 2, unit: 'item', sourceUnits: ['item', 'item'],
+    sourceAmounts: ['0.000000001', '2'], manualTotal: '0.000000001 item(s)' },
+  { name: 'original recipe decimal', origins: ['recipe'] as const,
+    amount: 1, unit: 'item', sourceUnits: ['item'],
+    sourceAmounts: ['1.000000000'], sourceTotal: '1.000000000 item(s)' },
   { name: 'manual without amount', origins: ['manual'] as const, amount: null, unit: 'onion' },
   { name: 'Recipe without unit', origins: ['recipe'] as const, amount: 2, unit: null },
   { name: 'Recipe without a numeric total', origins: ['recipe'] as const, amount: null, unit: null },
@@ -34,7 +46,7 @@ test.each([
     amount: 20, unit: 'ml', sourceUnits: ['tsp', 'tsp'], sourceAmounts: ['1/2', '3 1/2'], sourceTotal: '4 tsp' },
   { name: 'mixed-unit recipe steps', origins: ['recipe', 'recipe'] as const,
     amount: 40, unit: 'ml', sourceUnits: ['tsp', 'tbsp'], sourceTotal: '40 ml' },
-])('shows useful requirements and Recipe Sources for $name on desktop and mobile', ({ origins, amount, unit, sourceUnits, sourceTotal, sourceAmounts, sourceNotes }) => {
+])('shows useful requirements and Recipe Sources for $name on desktop and mobile', ({ origins, amount, unit, sourceUnits, sourceTotal, sourceAmounts, sourceNotes, manualTotal }) => {
   const item: GroceryItem = {
     id: 'item',
     ingredientId: 'ingredient',
@@ -102,6 +114,11 @@ test.each([
     .toHaveLength(hasRecipe && !hasTotal ? 2 : 0);
   expect(screen.queryAllByText(/Manual addition/))
     .toHaveLength(hasRecipe && origins.some((origin) => origin === 'manual') ? 2 : 0);
+  if (manualTotal) {
+    for (const manual of screen.getAllByText(/Manual addition/)) {
+      expect(manual).toHaveTextContent(`Manual addition — ${manualTotal}`);
+    }
+  }
   expect(screen.queryAllByText('Onion Soup')).toHaveLength(hasRecipe ? 2 : 0);
   if (sourceTotal) {
     for (const recipe of screen.getAllByText('Onion Soup')) {
