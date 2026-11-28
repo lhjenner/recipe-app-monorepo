@@ -4,7 +4,7 @@
 
 - Status: Draft; product decisions confirmed during planning, with remaining recommendations identified below.
 - Epic: [#73 - Grocery List & Purchase History](https://github.com/lhjenner/recipe-app-monorepo/issues/73).
-- Implementation issues: [#74](https://github.com/lhjenner/recipe-app-monorepo/issues/74), [#75](https://github.com/lhjenner/recipe-app-monorepo/issues/75), [#76](https://github.com/lhjenner/recipe-app-monorepo/issues/76), [#77](https://github.com/lhjenner/recipe-app-monorepo/issues/77), [#78](https://github.com/lhjenner/recipe-app-monorepo/issues/78), and [#79](https://github.com/lhjenner/recipe-app-monorepo/issues/79). Pull requests will be linked when created.
+- Implementation issues: [#74](https://github.com/lhjenner/recipe-app-monorepo/issues/74), [#75](https://github.com/lhjenner/recipe-app-monorepo/issues/75), [#76](https://github.com/lhjenner/recipe-app-monorepo/issues/76), [#77](https://github.com/lhjenner/recipe-app-monorepo/issues/77), [#78](https://github.com/lhjenner/recipe-app-monorepo/issues/78), [#79](https://github.com/lhjenner/recipe-app-monorepo/issues/79), [#89](https://github.com/lhjenner/recipe-app-monorepo/issues/89), and [#90](https://github.com/lhjenner/recipe-app-monorepo/issues/90). Pull requests will be linked when created.
 - Depends on: [PRD01 - Authentication & Login](./01-authentication-and-login.md), [PRD02 - App Shell & Navigation](./02-app-shell-and-navigation.md), [PRD03 - Ingredient Maintenance](./03-ingredient-maintenance.md), and [PRD04 - Recipe Foundation & Browsing](./04-recipe-foundation-and-browsing.md).
 - Each implementation issue and PR must link this PRD and identify its applicable acceptance criteria.
 - This document does not authorize production provisioning, legacy-data writes, changes to the old application, or implementation before the draft decisions are reviewed.
@@ -28,6 +28,7 @@ This is not Recipe authoring, nutritional calculation, a supermarket checkout sy
 - Confirm intentional repeat addition while that Recipe still contributes outstanding items.
 - Show contributing Recipes in a collapsed Grocery List accordion and allow whole-Recipe removal.
 - Add and edit manual items, with or without a linked Ingredient.
+- Maintain persistent Common Items and Pending Items and add chosen entries to the Grocery List.
 - Optional save-as-Ingredient per manual item, consistently for single and batch entry.
 - Prompted master-Ingredient department updates for the currently selected supermarket when editing a Grocery Item linked by Ingredient ID.
 - Consolidate compatible requirements using NZ measures: teaspoon 5 ml, tablespoon 15 ml, cup 250 ml.
@@ -52,7 +53,7 @@ This is not Recipe authoring, nutritional calculation, a supermarket checkout sy
 ### Non-goals
 
 - Recipe creation, editing, duplication, archive/restore controls or image authoring.
-- Common Items, Pending Items, their migration, or any changes to their legacy behavior.
+- Legacy Common/Pending data migration or changes to the legacy application.
 - Woolworths extension adaptation, cart automation, stock checks, product-price comparison or website access.
 - Online orders, payments, delivery reconciliation, substitutions, receipts, costs or purchase-session management.
 - Multiple named grocery lists, weekly list archives, account sharing beyond existing authentication, or public lists.
@@ -101,9 +102,9 @@ PRD05 preserves agreed workflows, not legacy implementation shortcuts. Legacy cu
 | D4 | Manual entry always adds to the Grocery List; catalogue saving defaults off and is explicit per item in both single and batch entry. | Ad-hoc items must not silently become Ingredients. |
 | D5 | Apply NZ teaspoon/tablespoon/cup measures and consolidate compatible units. | Resolve the agreed spoon/cup duplication problem without needing ingredient densities. |
 | D6 | Ask before adding another Recipe's worth while the same Recipe contributes outstanding items. | Distinguish intentional repetition from an accidental click. |
-| D7 | Core Grocery List and optional Ingredient saving are in scope; Common Items, Pending Items and the extension are deferred. | Keep delivery focused while defining stable contracts for later work. |
+| D7 | Core Grocery List, optional Ingredient saving, Common Items and Pending Items are in scope; the extension remains deferred. | Reusable and deferred shopping items complement the ongoing list without requiring extension work. |
 | D8 | In the future extension, confirmed cart addition counts as purchased in app behavior, with its event origin recorded as OnlineCart. | Preserve the user's chosen behavior without presenting cart success as evidence of payment or delivery. PRD05 creates only manual-purchase events. |
-| D9 | Future Pending selection promotes items before cart attempts; failures remain outstanding, not Pending. | Selection expresses a decision to buy soon independently of availability. No Pending implementation in PRD05. |
+| D9 | A successful Pending addition promotes the selected entries to the Grocery List and removes those entries from Pending. A future cart attempt happens after promotion; cart failures leave demand outstanding, not Pending. | Adding expresses a decision to buy; an unsuccessful or skipped promotion must leave Pending unchanged. |
 | D10 | When editing a Grocery Item linked by Ingredient ID, the only editable master-Ingredient field is its department for the supermarket currently selected on the Grocery List. Prompt before saving that change to the same Ingredient. Shopping-only edits do not prompt or update the catalogue. | Correct the current shop's department without exposing Ingredient name, category, other stores or other catalogue fields for editing. |
 
 ### Reviewed recommendations
@@ -128,6 +129,8 @@ P1-P6 are accepted. Consolidation and Undo may produce outstanding demand above 
 - As a user, I want each consolidated item to show its Recipe and manual contributions so that adding or removing a Recipe automatically updates countable shopping quantities without losing my manual additions.
 - As a user, I want to see and remove contributing Recipes from the Grocery List so that I can change my shopping plans in one place.
 - As a user, I want to add ad-hoc items without creating Ingredients so that occasional purchases do not clutter my catalogue.
+- As a user, I want to maintain frequently purchased Common Items and add selected quantities so that I do not have to re-enter them each week.
+- As a user, I want to keep items I will need soon in Pending and move them to the Grocery List when I am ready to buy them.
 - As a user, I want to save selected single or batch items as Ingredients so that I can reuse them later.
 - As a user, I want to correct a linked Ingredient's department for the currently selected supermarket from the Grocery List with confirmation so that future shops use the corrected department.
 - As a user, I want store-based grouping so that I can find items efficiently while shopping.
@@ -205,6 +208,7 @@ Extend the existing `AppDbContext` through EF Core migrations, with one entity c
 | GroceryRecipeAddition | `Id`, `GroceryListId`, `OwnerUserId`, `RecipeId`, Recipe name/version snapshot, UTC added time | Distinguish intentional repeated additions; never collapse them into an overwritable map keyed only by Recipe ID. |
 | GroceryPurchaseEvent | `Id`, `GroceryListId`, `GroceryItemId`, `OwnerUserId`, positive quantity, purchase unit, UTC occurred time, name/note/store/source snapshots, origin, optional `ReversesEventId` | Append-only purchase or reversal. Reversal references exactly one same-owner purchase and is unique for that purchase. PRD05 writes manual origin only. |
 | GroceryCommandReceipt | Owner/list, command UUID, command type/request fingerprint, committed result identities/version | Persist with the business transaction. A repeated identical command has one effect; same UUID with different content is a conflict. Not a generic event bus. |
+| Saved shopping item | `Id`, `OwnerUserId`, kind Common/Pending, optional `IngredientId`, name/normalized-name snapshot, positive quantity, UTC audit times, version | Persistent, owner-scoped entries; prevent duplicate normalized names within each kind, independently of Ingredient linkage. Common and Pending are separate collections. |
 
 The implementation may simplify physical columns or use owned values, but must preserve these identities, ownership constraints and observable invariants. Choose and document decimal precision/scale during S1, with fixtures covering every example in section 6 and the accepted limits.
 
@@ -221,6 +225,7 @@ The implementation may simplify physical columns or use owned values, but must p
 - Use normalized-name rules from Ingredient Maintenance for unlinked identity and lookup. A name match does not substitute for a linked Ingredient FK.
 - Prevent duplicate active consolidation keys under concurrency. Reuse a completed line only where identity and purchase unit agree; retain distinct purchase events and Recipe-addition identities.
 - Index owner/list/state lookups, Ingredient and Recipe references, owner/history UTC date plus event ID, and reversal/command uniqueness. Avoid per-item database queries.
+- Enforce saved-item name uniqueness per owner and collection, including concurrent creates; linked and ad-hoc entries with the same normalized name cannot coexist in the same collection. This duplicate check does not link an ad-hoc item to an Ingredient or change Grocery List consolidation identity. The same name may exist once in each collection. Surface later rename/eligibility conflicts for review rather than silently merging or discarding entries.
 
 ### Purchase-event semantics
 
@@ -280,6 +285,18 @@ Below the Grocery List store selector, show a prominently formatted, keyboard-ac
 - Commit the approved department update and shopping edits in one transaction. Preserve name, category, other stores' mappings, nutrition, product links and all other unrelated Ingredient fields. Shopping-only edits bypass the prompt and leave the master Ingredient unchanged. History snapshots and original Recipe contribution text remain unchanged in every branch.
 - Show duplicate consolidation and source contributions; adding or removing a Recipe must not require per-Ingredient purchase-quantity confirmation. Keep entered data on validation/concurrency/network errors and require explicit review for identity changes.
 
+### Common Items and Pending Items
+
+- Provide separate Common Items and Pending Items buttons on the Grocery List, each opening an accessible modal. Both begin empty for each owner; persist entries and their quantities across modal closure, navigation, reload and restart. No legacy import or automatic weekly reset.
+- Each modal provides Ingredient typeahead and ad-hoc text entry, using the existing manual-entry rules: selecting an active eligible Ingredient links it; unselected text remains ad-hoc and never creates a master Ingredient implicitly. Prevent duplicate names within that collection, case-insensitively using the existing normalized-name rules, and show an explicit message. Adding or removing an entry from one collection does not alter the other.
+- Each entry has a checkbox, a directly editable quantity with increment/decrement controls, and an item-specific accessible Delete action. Default new quantities to 1; reuse manual entry's whole-number 1-9,999 limits. Quantity changes are saved in both collections; Pending entries that remain after a cancelled, skipped or failed promotion retain their quantities.
+- Enable Add Selected only when at least one entry is selected. Adding Common entries leaves them and their saved quantities in Common, including after a purchase. Pending also offers Add All, enabled whenever at least one Pending entry exists, independent of selection. Successfully added Pending entries are removed; skipped, cancelled or failed entries remain. Show the number of Pending entries, not the sum of quantities, in a badge on its button; hide the badge at zero.
+- Treat chosen entries as manual Grocery demand with generic `item` purchase units, preserving linked/ad-hoc identity and existing compatible-line rules. Reuse the existing duplicate review before adding an item already outstanding, including confirm, skip, cancel, changed-target review and source attribution. Never silently increment an existing line or create an Ingredient. Entries are not purchased by promotion.
+- Add Selected and Add All must support the entire chosen collection, not silently truncate it or inherit the manual form's 10-row UI limit. Review all affected duplicates before committing; the accepted set commits atomically. Where the user skips duplicate rows, only accepted entries commit and only successfully promoted Pending entries are removed. A cancellation or failed command changes neither the Grocery List nor the saved collections.
+- Save Pending removal and Grocery additions in the same transaction, with owner checks, reviewed versions and a durable command receipt. On an uncertain outcome retry the exact command and do not submit other conflicting changes until resolved; replay cannot add twice or remove additional entries. A conflict requires fresh review; never claim an unconfirmed success. Common additions use the same safe addition/retry behavior without deleting Common entries.
+- Revalidate linked Ingredients at promotion; archived, excluded, missing or other-owner references cannot silently become ad-hoc entries. Explain blocked entries and preserve them for correction or deletion. Keep modal selections and entered data on validation, conflict or network errors; preserve dirty input during automatic refresh and require review of concurrent changes.
+- On the visible Grocery List, refresh saved collections and Pending badge alongside relevant mutations and existing lifecycle-aware polling; show stale/error status if checks fail. Do not overwrite dirty modal state or expose another owner's entries. Reuse shared focus management, keyboard, title-case and dropdown conventions.
+
 ### Shopping, removal and undo
 
 - Default view contains only outstanding, noncancelled lines. Selecting "Mark purchased" immediately records the entire outstanding line without a confirmation dialog; no partial-purchase option is offered. Quantity adjustments do not create purchase events and can be lower than Recipe requirements.
@@ -307,6 +324,8 @@ All routes require authentication, DTOs, cancellation propagation and centralize
 | `POST` | `/api/grocery-list/items/{id}/purchases` | Purchase the entire reviewed outstanding line with its expected quantity/unit and version; `201` with event identity/version. |
 | `GET` | `/api/grocery-list/purchase-history` | Paged date-filtered events, snapshots and reversal state; `200`. |
 | `POST` | `/api/grocery-list/purchase-history/{id}/reverse` | Append one reversal/restore quantity; `201` first time; `200` for an already-reversed purchase with its existing reversal. |
+| `GET`, `POST`, `PUT`, `DELETE` | `/api/grocery-list/common-items` and `/api/grocery-list/pending-items` (with item IDs for individual updates/deletes) | Owner-scoped reads and management of saved entries and quantities; empty reads do not create data. |
+| `POST` | `/api/grocery-list/common-items/add` and `/api/grocery-list/pending-items/add` | Reviewed atomic addition of selected entries; Pending promotion also removes only successfully added entries. Apply command receipt and version rules. |
 
 - Use GUID-constrained identifiers. Unknown/other-owner IDs return indistinguishable `404`; anonymous returns `401`.
 - Invalid quantities, units, dates, limits, null store-mapping entries and conflicting batch fields return `400` with field errors. Stale versions, changed Recipe preview, repeat intent missing and catalogue-name collisions return `409` with specific recoverable details.
@@ -361,7 +380,7 @@ Before production usage:
 6. No legacy import may silently clear, replace or reinterpret new-app outstanding items, events or reversals. Preview conflicts and require an explicit migration policy.
 7. Stop legacy edits for final cutover, verify restored database and existing image associations, then switch actual usage. Hosting alone does not solve authority conflicts.
 
-Common/Pending migration and extension readiness are not prerequisites to local PRD05 acceptance. Tool removal and final legacy retirement remain gated by all required downstream migrations described in earlier PRDs.
+Common and Pending start empty without legacy migration; their subsequent entries and quantities persist. Extension readiness is not a prerequisite to local PRD05 acceptance. Tool removal and final legacy retirement remain gated by all required downstream migrations described in earlier PRDs.
 
 ## 12. Edge Cases & Failure Scenarios
 
@@ -383,6 +402,9 @@ Common/Pending migration and extension readiness are not prerequisites to local 
 | Another device edits the list while it remains open | Next successful visible-page poll applies changes and announces them; dirty forms are preserved and conflicts require review. |
 | Phone locks or page is backgrounded | Polling pauses when hidden/suspended; immediately fetch on return before resuming the interval, without accumulating duplicate timers. |
 | Poll fails or an older response arrives late | Display stale/error state and retain readable data; no stale response replaces newer committed state or silently resets an edit. |
+| A saved item duplicates an entry in the same collection, including differing casing or linkage | Reject it with an explicit message; do not silently link, merge or change an existing entry. The other collection is independent. |
+| A selected saved item duplicates outstanding Grocery demand | Use the existing duplicate review; skipping or cancelling leaves the corresponding saved entry unchanged. |
+| A Pending promotion is interrupted or another device changes a reviewed entry | Roll back on failure, or replay the identical receipt after an uncertain result; stale review requires refresh. Never remove an entry without its confirmed Grocery addition. |
 
 ## 13. Acceptance Criteria
 
@@ -463,6 +485,20 @@ Unit = xUnit/FluentAssertions for backend and Vitest for frontend; BDD = Reqnrol
 | AC-41 | A visible list and changes made from a second device | A 15-second polling interval elapses and its read succeeds | Updates appear automatically with a change notice; unchanged reads do not announce changes; no overlapping reads, stale-response rollback or dirty-form overwrite | Unit + BDD + E2E |
 | AC-42 | Polling page becomes hidden, restored, disconnected, reconnected or exits/logs out | Lifecycle and connectivity events occur | Hidden/exited polling stops; return/reconnection fetches immediately and resumes one interval only while visible; failed checks show stale state/last success; only a successful read clears that state; expired sessions stop owner-scoped polling | Unit + E2E |
 
+### Common and Pending Items
+
+| ID | Given | When | Then | Test Type |
+|---|---|---|---|---|
+| AC-56 | A new owner opens Common and Pending | They add an active eligible Ingredient and an ad-hoc item in either modal | Both collections start empty, each entry has the chosen identity and quantity 1, no Ingredient is created implicitly, and entries/quantities persist across navigation, reload and restart without legacy import | BDD + E2E |
+| AC-57 | A Common or Pending entry exists | The user attempts the same normalized name in that collection, including different casing or linkage, or concurrent creates race | The duplicate is rejected with a clear message and one entry remains; the other collection may independently contain that name | Unit + BDD + E2E |
+| AC-58 | Common entries have saved quantities | The user edits a quantity, selects entries and chooses Add Selected | Selected quantities become manual Grocery demand after any duplicate review; Common entries and quantities remain for later shops, unselected entries are unchanged, and Add Selected is disabled with no selection | Unit + BDD + E2E |
+| AC-59 | Pending has selected and unselected entries with quantities | The user chooses Add Selected or Add All with no selection | Only successfully added entries are removed from Pending; unselected or skipped entries and their quantities remain; Add All works without selection and is disabled only when Pending is empty | Unit + BDD + E2E |
+| AC-60 | Pending has zero, one or several entries with differing quantities | Entries are added, deleted or promoted | The button badge displays the entry count and hides at zero, including after authoritative refresh; it does not sum quantities | Unit + E2E |
+| AC-61 | A saved entry matches outstanding Grocery demand or a reviewed target changes | The user confirms, skips, cancels or retries a reviewed addition | The existing duplicate workflow applies, compatible confirmed demand receives manual attribution, skipped/cancelled entries remain unchanged, and stale targets require fresh review without partial writes | Unit + BDD + E2E |
+| AC-62 | A selection contains more than 10 saved entries or a promotion response is lost | Add Selected/Add All commits or the identical command is retried | All accepted entries commit atomically without truncation; Pending removals and additions commit together; replay has one effect and failure leaves both collections and Grocery demand unchanged | BDD + E2E |
+| AC-63 | Two owners, a changed linked Ingredient, a failed read/write or concurrent changes | Saved items are read, edited or promoted | Owner boundaries and eligibility are enforced, errors and stale state are visible, dirty modal input is preserved, and no silent linking, data loss or false success occurs | Unit + BDD + E2E |
+| AC-64 | Common and Pending modals at mobile and desktop sizes | The user uses keyboard selection, quantity controls, delete, Add Selected and Add All | Controls have accessible item-specific labels and focus behavior; quantities obey 1-9,999; deletion affects only the chosen saved entry, not Grocery demand or the other collection | Unit + E2E |
+
 ## 14. Implementation Slices, Tests & Definition of Done
 
 ### Issues and prerequisites
@@ -475,8 +511,10 @@ Unit = xUnit/FluentAssertions for backend and Vitest for frontend; BDD = Reqnrol
 | S4 | [#77 - Recipe additions, source attribution and automatic quantity recalculation](https://github.com/lhjenner/recipe-app-monorepo/issues/77) | Typed eligibility, source snapshots, separate count/weight lines, manual/count contributions and source cancellation including measured-item suggestions without per-item quantity prompts; AC-03-15/30/31/43-45/51/52 | S1, S3 purchase-target contracts |
 | S5 | [#78 - Whole-line purchases, cancellation, history and Undo](https://github.com/lhjenner/recipe-app-monorepo/issues/78) | Immutable events/reversals, date scopes, completed view, safe retries; AC-21-31/35 | S1, S3 |
 | S6 | [#79 - Integrated UI journeys, regressions and transition guidance](https://github.com/lhjenner/recipe-app-monorepo/issues/79) | Wire S3-S5 to S2; synthetic real-API E2E, accessibility, persistence reload, documented start-empty/cutover policy; AC-34-39/41/42 plus cross-slice coverage | S2, S3, S4, S5 |
+| S7 | [#89 - Common Items: owner-scoped saved entries, modal and reviewed Grocery additions](https://github.com/lhjenner/recipe-app-monorepo/issues/89) | AC-56-58/61-64 as applicable to Common | S1, S2, S3 |
+| S8 | [#90 - Pending Items: owner-scoped saved entries, modal, badge and atomic promotion](https://github.com/lhjenner/recipe-app-monorepo/issues/90) | AC-56/57/59-64 as applicable to Pending | S1, S2, S3 |
 
-S2 and S3 may progress independently after S1 contracts; S4 and S5 can progress in parallel after S3's addition/target contracts. None depends on production imports. Link implementation PRs when created.
+S2 and S3 may progress independently after S1 contracts; S4 and S5 can progress in parallel after S3's addition/target contracts. S7 and S8 may progress in parallel after their prerequisites, coordinating shared controls and addition contracts. None depends on production imports. Link implementation issues and PRs when created.
 
 ### Test strategy
 
@@ -511,7 +549,7 @@ S2 and S3 may progress independently after S1 contracts; S4 and S5 can progress 
 | Repeated additions lose per-Recipe identity | Retain distinct Recipe-addition and contribution IDs, not a dictionary keyed only by Recipe ID or child position. |
 | Legacy import overwrites local authored Ingredients/Recipes | Define authority and final cutover explicitly; moving to a hosted database does not remove import conflict risk. |
 | Future authoring changes Recipes already added to a list | Existing contributions remain snapshots; a future PRD must define explicit refresh/replacement rather than positional automatic reconciliation. |
-| Future Common/Pending workflow | Reuse stable item identities and commands. Selected Pending demand promotes before cart attempts and stays outstanding on failure, per D9. |
+| Common/Pending promotion and future cart workflow | Reuse stable item identities and commands. Pending demand promotes before any future cart attempt and stays outstanding if that attempt fails, per D9. |
 | Future Woolworths integration | Separate PRD for scoped authentication, confirmed per-item outcomes, safe retries and website-compatible interaction. No promise to bypass website restrictions. |
 | History retention increases storage | Measure actual usage; no silent pruning. A future retention/export decision must preserve user understanding and reversal semantics. |
 | No offline writes or server-push updates | Visible-page 15-second polling, immediate return/reconnection reads and stale notices provide automatic updates without persistent push connections. Offline writes or server push require separately reviewed scope. |
