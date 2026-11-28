@@ -78,7 +78,7 @@ internal static class GroceryItemUpdateRules
         return null;
     }
 
-    public static decimal GetRecipePurchaseFloor(GroceryItem item)
+    public static decimal GetRecipePurchaseBaseline(GroceryItem item)
     {
         var outstandingManualDemand = item.Contributions
             .Where(value => value.Origin == GroceryContributionOrigin.Manual

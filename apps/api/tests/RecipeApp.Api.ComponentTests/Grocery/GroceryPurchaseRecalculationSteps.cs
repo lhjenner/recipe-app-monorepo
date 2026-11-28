@@ -73,23 +73,23 @@ public sealed class GroceryPurchaseRecalculationSteps(ApiAuthContext context)
             .GetDecimal().Should().Be(1);
     }
 
-    [When("I try to reduce the restored count below the Recipe floor")]
+    [When("I reduce the restored count below the Recipe requirement")]
     public async Task ReduceBelowFloorAsync()
     {
         context.Response?.Dispose();
         context.Response = await UpdateQuantityAsync(3);
     }
 
-    [Then("the count reduction is rejected")]
-    public void AssertReductionRejected() =>
-        context.Response!.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    [Then("the count reduction is accepted")]
+    public void AssertReductionAccepted() =>
+        context.Response!.StatusCode.Should().Be(HttpStatusCode.OK);
 
-    [Then("the countable line contains six onions")]
-    public async Task AssertSixAsync()
+    [Then("the countable line contains five onions")]
+    public async Task AssertFiveAsync()
     {
         using var list = await GroceryRecipeTestData.ReadListAsync(context);
         list.RootElement.GetProperty("items")[0].GetProperty("outstandingPurchaseQuantity")
-            .GetDecimal().Should().Be(6);
+            .GetDecimal().Should().Be(5);
     }
 
     [Then("two restored onions remain and can be reduced")]

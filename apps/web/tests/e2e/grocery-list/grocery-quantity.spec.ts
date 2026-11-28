@@ -3,6 +3,57 @@ import type { GroceryItemUpdateRequest } from '../../../src/features/grocery-lis
 import { mockAuthApi } from '../support/mockAuthApi.ts';
 import { groceryList, mockGroceryApi, selectedStoreId } from '../support/mockGroceryApi.ts';
 
+test('allows a purchase target below the recipe requirement without changing its source', async ({ page }) => {
+  await mockAuthApi(page, { hasSession: true });
+  await mockGroceryApi(page);
+  await page.route('**/api/departments', (route) => route.fulfill({ json: [] }));
+  const list = structuredClone(groceryList);
+  const item = list.items[0];
+  item.dimension = 'count';
+  item.countLabel = 'item';
+  item.requirementAmount = 3;
+  item.requirementUnit = 'item';
+  item.outstandingPurchaseQuantity = 3;
+  item.contributions = [{
+    id: '00000000-0000-7000-8000-000000000501',
+    origin: 'recipe', state: 'outstanding',
+    originalAmountText: '3', originalUnitText: null, originalNotesText: null,
+    interpretedAmount: 3, canonicalUnit: 'item', unresolvedReason: null,
+    recipeId: '00000000-0000-7000-8000-000000000601',
+    recipeStepId: null, recipeStepItemId: null, recipeNameSnapshot: 'Apple recipe',
+  }];
+  const writes: number[] = [];
+  await page.route('**/api/grocery-list', (route) => route.fulfill({ json: list }));
+  await page.route('**/api/grocery-list/items/*', (route) => {
+    const request = route.request().postDataJSON() as GroceryItemUpdateRequest;
+    writes.push(request.outstandingPurchaseQuantity);
+    item.outstandingPurchaseQuantity = request.outstandingPurchaseQuantity;
+    list.version += 1;
+    return route.fulfill({
+      json: { commandId: request.commandId, resultListVersion: list.version, resultIds: [item.id] },
+    });
+  });
+  await page.goto('/grocery-list');
+  const row = page.getByRole('row', { name: /Green Apples/ });
+  const quantity = row.getByRole('spinbutton', { name: 'Quantity to buy for Green Apples' });
+  await row.getByRole('button', { name: 'Decrease quantity for Green Apples' }).click();
+  await expect(quantity).toHaveValue('2');
+  await row.getByRole('button', { name: 'Edit', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: /Edit green apples/i });
+  await dialog.getByLabel('Quantity').fill('1');
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(quantity).toHaveValue('1');
+  await expect(row.getByRole('button', { name: 'Decrease quantity for Green Apples' })).toBeDisabled();
+  await expect(row.getByText('Requirement:')).toContainText('Requirement:');
+  await expect(row).toContainText('3 item(s)');
+  await row.locator('summary').click();
+  await expect(row.getByRole('link', { name: 'Apple Recipe' })).toBeVisible();
+  expect(writes).toEqual([2, 1]);
+  await page.reload();
+  await expect(quantity).toHaveValue('1');
+  await expect(row).toContainText('3 item(s)');
+});
+
 for (const width of [320, 390, 1280]) {
   test(`updates purchase quantities inline without units at ${width}px`, async ({ page }) => {
     await mockAuthApi(page, { hasSession: true });

@@ -53,18 +53,7 @@ public sealed class GroceryItemMutationService(
             return Invalid(errors);
         }
 
-        var recipeFloor = GroceryItemUpdateRules.GetRecipePurchaseFloor(item);
-        if (request.OutstandingPurchaseQuantity < recipeFloor)
-        {
-            return Invalid(new Dictionary<string, string[]>
-            {
-                [nameof(request.OutstandingPurchaseQuantity)] =
-                [
-                    $"Purchase quantity cannot be lower than the {recipeFloor} required by outstanding Recipes. Remove the grocery line to clear Recipe demand."
-                ]
-            });
-        }
-
+        var recipeBaseline = GroceryItemUpdateRules.GetRecipePurchaseBaseline(item);
         var now = timeProvider.GetUtcNow().UtcDateTime;
         if (item.IngredientId is not null
             && (request.AdHocStoreId is not null || request.AdHocDepartmentId is not null))
@@ -106,7 +95,8 @@ public sealed class GroceryItemMutationService(
             item.DepartmentId = request.AdHocDepartmentId;
         }
         GroceryItemUpdateRules.AdjustManualDemand(
-            item, request.OutstandingPurchaseQuantity - recipeFloor, now);
+            item, Math.Max(0, request.OutstandingPurchaseQuantity - recipeBaseline), now);
+        item.RestoredPurchaseQuantity = Math.Min(item.RestoredPurchaseQuantity, request.OutstandingPurchaseQuantity);
         item.OutstandingPurchaseQuantity = request.OutstandingPurchaseQuantity;
         item.Note = CleanOptional(request.Note);
         item.UpdatedAtUtc = now;
