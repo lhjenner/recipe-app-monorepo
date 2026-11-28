@@ -157,12 +157,17 @@ for (const width of [320, 390, 1280]) {
   });
 }
 
-for (const width of [320, 390, 701, 1280]) {
+for (const width of [320, 390, 701, 783, 1280]) {
   test(`grocery action icons fit and expose desktop tooltips at ${width}px`, async ({ page }) => {
     await mockAuthApi(page, { hasSession: true });
     await mockGroceryApi(page);
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/grocery-list');
+
+    if (width > 700) {
+      await expect.poll(() => page.locator('.grocery-items-table-wrap')
+        .evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    }
 
     const item = width > 700
       ? page.getByRole('row', { name: /Green Apples/ })
