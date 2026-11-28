@@ -110,7 +110,37 @@ test.each([
   }
 });
 
-test('shows distinct outstanding manual addition notes without a Sources accordion', () => {
+test.each(['cancelled', 'completed'] as const)(
+  'excludes %s Recipe contributions from outstanding requirement sources', (previousState) => {
+  const recipe = (
+    id: string, name: string, state: 'outstanding' | 'cancelled' | 'completed', amount: string,
+  ) => ({
+    id, origin: 'recipe' as const, state, originalAmountText: amount, originalUnitText: 'tsp',
+    originalNotesText: null, interpretedAmount: Number(amount) * 5, canonicalUnit: 'ml',
+    unresolvedReason: null, recipeId: id, recipeStepId: null, recipeStepItemId: null,
+    recipeNameSnapshot: name,
+  });
+  const item: GroceryItem = {
+    id: 'item', ingredientId: 'ingredient', name: 'maple syrup', state: 'outstanding', note: null,
+    dimension: 'volume', countLabel: null, requirementAmount: 10, requirementUnit: 'ml',
+    outstandingPurchaseQuantity: 1, purchaseUnit: 'item', ingredientVersion: null,
+    adHocStoreId: null, adHocDepartmentId: null, adHocDepartmentName: null, storeMappings: [],
+    contributions: [
+      recipe('removed', 'removed recipe', previousState, '4'),
+      recipe('remaining', 'remaining recipe', 'outstanding', '2'),
+    ],
+  };
+  render(<MemoryRouter><GroceryItemList groups={[{ name: 'Uncategorised', items: [item] }]}
+    onEdit={() => {}} onRemove={() => {}} onQuantityChange={() => {}} disabled={false} /></MemoryRouter>);
+
+  for (const requirement of screen.getAllByText('Requirement:')) {
+    expect(requirement.parentElement).toHaveTextContent('Requirement: 10 ml');
+  }
+  expect(screen.getAllByText('Remaining Recipe')).toHaveLength(2);
+  expect(screen.queryAllByText('Removed Recipe')).toHaveLength(0);
+});
+
+test('shows outstanding manual notes without a Sources accordion after Recipe removal', () => {
   const manual = (id: string, note: string, state: 'outstanding' | 'cancelled' = 'outstanding') => ({
     id, origin: 'manual' as const, state, originalAmountText: '1', originalUnitText: 'item',
     originalNotesText: note, interpretedAmount: null, canonicalUnit: 'item', unresolvedReason: null,
@@ -123,13 +153,17 @@ test('shows distinct outstanding manual addition notes without a Sources accordi
     outstandingPurchaseQuantity: 2, purchaseUnit: 'item', ingredientVersion: null,
     adHocStoreId: null, adHocDepartmentId: null, adHocDepartmentName: null, storeMappings: [],
     contributions: [manual('1', 'First note'), manual('2', 'Second note'),
-      manual('3', 'Second note'), manual('4', 'Cancelled note', 'cancelled')],
+      manual('3', 'Second note'), manual('4', 'Cancelled note', 'cancelled'), {
+        ...manual('5', 'Recipe note', 'cancelled'), origin: 'recipe', recipeId: 'recipe',
+        recipeNameSnapshot: 'removed recipe',
+      }],
   };
   render(<MemoryRouter><GroceryItemList groups={[{ name: 'Uncategorised', items: [item] }]}
     onEdit={() => {}} onRemove={() => {}} onQuantityChange={() => {}} disabled={false} /></MemoryRouter>);
   expect(screen.getAllByText('First note')).toHaveLength(2);
   expect(screen.getAllByText('Second note')).toHaveLength(2);
   expect(screen.queryByText('Cancelled note')).not.toBeInTheDocument();
+  expect(screen.queryByText('Removed Recipe')).not.toBeInTheDocument();
   expect(screen.queryByText(/Sources/)).not.toBeInTheDocument();
 });
 

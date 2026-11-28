@@ -143,13 +143,14 @@ function GroupToggle({ name, expanded, controls, onToggle }: GroupToggleProps) {
 }
 
 function RequirementDetails({ item }: { item: GroceryItem }) {
-  const hasRecipe = item.contributions.some((contribution) => contribution.origin === 'recipe');
+  const outstandingContributions = item.contributions.filter((contribution) => contribution.state === 'outstanding');
+  const hasRecipe = outstandingContributions.some((contribution) => contribution.origin === 'recipe');
   const requirement = item.requirementAmount !== null && item.requirementUnit !== null
     ? <><strong>Requirement:</strong> {formatAmount(item.requirementAmount)} {formatRequirementUnit(item.requirementUnit)}</>
     : null;
-  const sources = groupRecipeSources(item.contributions);
-  const manualNotes = [...new Set(item.contributions
-    .filter((contribution) => contribution.origin === 'manual' && contribution.state === 'outstanding')
+  const sources = groupRecipeSources(outstandingContributions);
+  const manualNotes = [...new Set(outstandingContributions
+    .filter((contribution) => contribution.origin === 'manual')
     .map((contribution) => contribution.originalNotesText?.trim())
     .filter((note): note is string => Boolean(note) && note !== item.note?.trim()))];
   return (
