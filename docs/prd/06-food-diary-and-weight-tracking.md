@@ -3,7 +3,9 @@
 ## Status & Traceability
 
 - Status: Draft; confirmed product decisions are distinguished from implementation recommendations below.
-- Epic, implementation issues and pull requests: Not yet created. Add links here when created; this document does not imply that GitHub work items exist.
+- Epic: [#94 - Food Diary & Weight Tracking (PRD06)](https://github.com/lhjenner/recipe-app-monorepo/issues/94).
+- Implementation stories: [#95 (S1)](https://github.com/lhjenner/recipe-app-monorepo/issues/95), [#96 (S2)](https://github.com/lhjenner/recipe-app-monorepo/issues/96), [#97 (S3)](https://github.com/lhjenner/recipe-app-monorepo/issues/97), [#99 (S4)](https://github.com/lhjenner/recipe-app-monorepo/issues/99), [#98 (S5)](https://github.com/lhjenner/recipe-app-monorepo/issues/98), and [#100 (S6)](https://github.com/lhjenner/recipe-app-monorepo/issues/100). All are native sub-issues of #94.
+- Project: [Recipe App](https://github.com/users/lhjenner/projects/1); the epic and all six stories are included. Pull request: [#93 - PRD06 and S1 diary foundation](https://github.com/lhjenner/recipe-app-monorepo/pull/93), covering the S1 portions of AC-01-08, AC-25-26, AC-37 and AC-39; full acceptance verification remains pending.
 - Depends on: [PRD01 - Authentication & Login](./01-authentication-and-login.md), [PRD02 - App Shell & Navigation](./02-app-shell-and-navigation.md), [PRD03 - Ingredient Maintenance](./03-ingredient-maintenance.md), and [PRD04 - Recipe Foundation & Browsing](./04-recipe-foundation-and-browsing.md).
 - Related: [PRD05 - Grocery List & Purchase History](./05-grocery-list-and-purchase-history.md), particularly its NZ quantity interpretation. Grocery purchases are not evidence of food consumed.
 - Each implementation issue and PR must link this PRD and identify the acceptance criteria it implements or verifies.
@@ -356,14 +358,16 @@ Capture these as future product requirements, not initial acceptance criteria or
 
 ## 12. Suggested Implementation Slices & Verification
 
-| Slice | Deliverable | Principal ACs / prerequisites |
-|---|---|---|
-| S1 | Profiles, meal/entry/weight persistence, ownership and concurrency foundation | AC-01-08, 25-26, 37; existing authentication and EF patterns |
-| S2 | Ingredient serving/count/density metadata, maintenance DTO/UI extensions and verified reference-data approach | AC-09-13, 26, 39; existing Ingredient CRUD |
-| S3 | Recipe nutrition settings, conservative resolution and reusable calculation primitives | AC-12, 14-17, 21; S2, existing Recipes; preserve Grocery behavior |
-| S4 | Complete diary logging UI, manual energy, totals, snapshots and explicit correction/recalculation | AC-06-24, 37-39; S1-S3 |
-| S5 | Actual weight CRUD and pure gap/rolling-average calculations | AC-25-26, 30-34; S1; independent of Recipe nutrition once profile contracts exist |
-| S6 | On-demand modal, energy/weight graphs, responsive accessibility and end-to-end journeys | AC-27-36, 38, 40; S4-S5 |
+| Slice | Issue | Deliverable | Principal ACs / prerequisites |
+|---|---|---|---|
+| S1 | [#95](https://github.com/lhjenner/recipe-app-monorepo/issues/95) | Profiles, meal/entry/weight persistence, ownership and concurrency foundation | AC-01-08, 25-26, 37; existing authentication and EF patterns |
+| S2 | [#96](https://github.com/lhjenner/recipe-app-monorepo/issues/96) | Ingredient serving/count/density metadata, maintenance DTO/UI extensions and verified reference-data approach | AC-09-13, 26, 39; existing Ingredient CRUD; independent of S1 |
+| S3 | [#97](https://github.com/lhjenner/recipe-app-monorepo/issues/97) | Recipe nutrition settings, conservative resolution and reusable calculation primitives | AC-12, 14-17, 21; S2, existing Recipes; preserve Grocery behavior |
+| S4 | [#99](https://github.com/lhjenner/recipe-app-monorepo/issues/99) | Complete diary logging UI, manual energy, totals, snapshots and explicit correction/recalculation | AC-06-24, 37-39; S1-S3 |
+| S5 | [#98](https://github.com/lhjenner/recipe-app-monorepo/issues/98) | Actual weight CRUD and pure gap/rolling-average calculations | AC-25-26, 30-34; S1; independent of Recipe nutrition once profile contracts exist |
+| S6 | [#100](https://github.com/lhjenner/recipe-app-monorepo/issues/100) | On-demand modal, energy/weight graphs, responsive accessibility and end-to-end journeys | AC-27-36, 38, 40; S4-S5 |
+
+Blocking prerequisites are recorded natively on the GitHub stories. Each story reproduces its applicable acceptance criteria; shared criteria identify layer-specific responsibilities, not a claim that a foundation story completes the corresponding E2E behavior.
 
 - Write focused failing calculation tests/BDD scenarios before implementation. Cover exact serving equivalence, unit conversion, unresolved nutrition, snapshot stability and the specified midpoint/calendar-average algorithm.
 - Use xUnit/FluentAssertions and Reqnroll with isolated PostgreSQL for backend behavior; do not substitute an in-memory provider for ownership/concurrency constraints.
@@ -371,4 +375,4 @@ Capture these as future product requirements, not initial acceptance criteria or
 - Reuse existing web test/build/lint tooling. If extracting quantity primitives from Grocery, run its directly affected tests and retain its purchase/consolidation semantics.
 - Automated tests use synthetic people, food and measurements; no real diary, weight, photos, external AI or cloud credentials.
 - Before completion, verify the numerical examples, out-of-range weight anchors, partial-window denominators, historical stability, error visibility and persistence against the acceptance criteria.
-- Documentation-only PRD changes do not require application builds/tests. Link the eventual epic, implementation issues and PRs in Status & Traceability before claiming implementation delivery.
+- Documentation-only PRD changes do not require application builds/tests. Keep the epic, story and eventual PR links current in Status & Traceability before claiming implementation delivery.

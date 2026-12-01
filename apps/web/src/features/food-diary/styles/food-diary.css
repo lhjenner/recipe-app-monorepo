@@ -1,0 +1,78 @@
+.food-diary-page,
+.food-diary-section {
+  display: grid;
+  gap: 24px;
+}
+
+.food-diary-page h1,
+.food-diary-page h2 {
+  margin: 0;
+}
+
+.food-diary-section {
+  gap: 16px;
+}
+
+.food-diary-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 16px;
+}
+
+.food-diary-field {
+  display: grid;
+  gap: 6px;
+  width: 280px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.food-diary-field :where(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 5px;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.food-diary-page [role='alert'] {
+  color: var(--color-danger);
+}
+
+.food-diary-profiles {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.food-diary-profiles li,
+.food-diary-profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.food-diary-profiles li {
+  justify-content: space-between;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+@media (max-width: 700px) {
+  .food-diary-form-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .food-diary-field {
+    width: 100%;
+  }
+}

@@ -170,6 +170,191 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("Departments", (string)null);
                 });
 
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.DiaryCommandReceipt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CommandId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ResultJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerUserId", "CommandId")
+                        .IsUnique();
+
+                    b.ToTable("DiaryCommandReceipts", (string)null);
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.DiaryEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CalculationSnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Completeness")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DisplayDescription")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("EnergySnapshotJson")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("IngredientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("MealId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RecipeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RequestedAmountJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IngredientId", "OwnerUserId");
+
+                    b.HasIndex("MealId", "OwnerUserId");
+
+                    b.HasIndex("RecipeId", "OwnerUserId");
+
+                    b.ToTable("DiaryEntries", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DiaryEntries_DisplayDescription_NotBlank", "\"DisplayDescription\" ~ '[^[:space:]]'");
+
+                            t.HasCheckConstraint("CK_DiaryEntries_SourceConsistency", "(\"Kind\" = 0 AND \"IngredientId\" IS NOT NULL AND \"RecipeId\" IS NULL) OR (\"Kind\" = 1 AND \"RecipeId\" IS NOT NULL AND \"IngredientId\" IS NULL) OR (\"Kind\" = 2 AND \"IngredientId\" IS NULL AND \"RecipeId\" IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.DiaryMeal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("DiaryDate")
+                        .HasColumnType("date");
+
+                    b.Property<TimeOnly>("LocalTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "OwnerUserId")
+                        .HasName("AK_DiaryMeals_Id_OwnerUserId");
+
+                    b.HasIndex("ProfileId", "OwnerUserId", "DiaryDate", "LocalTime")
+                        .HasDatabaseName("IX_DiaryMeals_ProfileDateTime");
+
+                    b.ToTable("DiaryMeals", (string)null);
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.DiaryProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ArchivedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "OwnerUserId")
+                        .HasName("AK_DiaryProfiles_Id_OwnerUserId");
+
+                    b.HasIndex("OwnerUserId", "NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("IX_DiaryProfiles_OwnerUserId_NormalizedName");
+
+                    b.ToTable("DiaryProfiles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DiaryProfiles_DisplayName_NotBlank", "\"DisplayName\" ~ '[^[:space:]]'");
+                        });
+                });
+
             modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.GroceryCommandReceipt", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1089,6 +1274,51 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.WeightRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<decimal>("WeightKg")
+                        .HasPrecision(9, 3)
+                        .HasColumnType("numeric(9,3)");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "OwnerUserId")
+                        .HasName("AK_WeightRecords_Id_OwnerUserId");
+
+                    b.HasIndex("ProfileId", "OwnerUserId", "Date")
+                        .IsUnique()
+                        .HasDatabaseName("IX_WeightRecords_ProfileDate");
+
+                    b.ToTable("WeightRecords", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WeightRecords_Positive", "\"WeightKg\" > 0 AND \"WeightKg\" <= 999.999");
+                        });
+                });
+
             modelBuilder.Entity("RecipeApp.Api.Auth.PasswordReset.PasswordResetToken", b =>
                 {
                     b.HasOne("RecipeApp.Api.Auth.User", null)
@@ -1108,6 +1338,51 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.Department", b =>
+                {
+                    b.HasOne("RecipeApp.Api.Auth.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.DiaryEntry", b =>
+                {
+                    b.HasOne("RecipeApp.Api.Infrastructure.Persistence.Ingredient", null)
+                        .WithMany()
+                        .HasForeignKey("IngredientId", "OwnerUserId")
+                        .HasPrincipalKey("Id", "OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("RecipeApp.Api.Infrastructure.Persistence.DiaryMeal", "Meal")
+                        .WithMany("Entries")
+                        .HasForeignKey("MealId", "OwnerUserId")
+                        .HasPrincipalKey("Id", "OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RecipeApp.Api.Infrastructure.Persistence.Recipe", null)
+                        .WithMany()
+                        .HasForeignKey("RecipeId", "OwnerUserId")
+                        .HasPrincipalKey("Id", "OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Meal");
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.DiaryMeal", b =>
+                {
+                    b.HasOne("RecipeApp.Api.Infrastructure.Persistence.DiaryProfile", "Profile")
+                        .WithMany("Meals")
+                        .HasForeignKey("ProfileId", "OwnerUserId")
+                        .HasPrincipalKey("Id", "OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Profile");
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.DiaryProfile", b =>
                 {
                     b.HasOne("RecipeApp.Api.Auth.User", null)
                         .WithMany()
@@ -1444,6 +1719,30 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Chain");
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.WeightRecord", b =>
+                {
+                    b.HasOne("RecipeApp.Api.Infrastructure.Persistence.DiaryProfile", "Profile")
+                        .WithMany("Weights")
+                        .HasForeignKey("ProfileId", "OwnerUserId")
+                        .HasPrincipalKey("Id", "OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Profile");
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.DiaryMeal", b =>
+                {
+                    b.Navigation("Entries");
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.DiaryProfile", b =>
+                {
+                    b.Navigation("Meals");
+
+                    b.Navigation("Weights");
                 });
 
             modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.GroceryItem", b =>
