@@ -18,6 +18,7 @@ import RecipeListPage from '../features/recipes/pages/RecipeListPage';
 import RecipeDetailPage from '../features/recipes/pages/RecipeDetailPage';
 import GroceryListPage from '../features/grocery-list/pages/GroceryListPage';
 import GroceryHistoryPage from '../features/grocery-list/pages/GroceryHistoryPage';
+import FoodDiaryPage from '../features/food-diary/pages/FoodDiaryPage';
 
 function App() {
   return <RouterProvider router={router} />;
@@ -129,9 +130,11 @@ function ApplicationRoutes() {
         <Route path="/recipes/:id" element={<RecipeDetailPage />} />
         <Route path="/grocery-list" element={<GroceryListPage />} />
         <Route path="/grocery-list/history" element={<GroceryHistoryPage />} />
+        <Route path="/food-diary" element={<FoodDiaryPage userId={user?.id ?? ''} />} />
         {stubItems.filter((item) => item.route !== '/ingredient-maintenance'
           && item.route !== '/recipes'
-          && item.route !== '/grocery-list').map((item) => (
+          && item.route !== '/grocery-list'
+          && item.route !== '/food-diary').map((item) => (
           <Route key={item.route} path={item.route} element={<StubPage pageTitle={item.pageTitle} />} />
         ))}
         <Route path="*" element={<NotFoundPage />} />

@@ -28,6 +28,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<GroceryRecipeAddition> GroceryRecipeAdditions => Set<GroceryRecipeAddition>();
     public DbSet<GroceryPurchaseEvent> GroceryPurchaseEvents => Set<GroceryPurchaseEvent>();
     public DbSet<GroceryCommandReceipt> GroceryCommandReceipts => Set<GroceryCommandReceipt>();
+    public DbSet<DiaryProfile> DiaryProfiles => Set<DiaryProfile>();
+    public DbSet<DiaryMeal> DiaryMeals => Set<DiaryMeal>();
+    public DbSet<DiaryEntry> DiaryEntries => Set<DiaryEntry>();
+    public DbSet<WeightRecord> WeightRecords => Set<WeightRecord>();
+    public DbSet<DiaryCommandReceipt> DiaryCommandReceipts => Set<DiaryCommandReceipt>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
