@@ -1,18 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import PageTitle from '../../../shared/components/PageTitle';
 import { toTitleCase } from '../../../shared/utils/titleCase';
 import { getAucklandToday } from '../../grocery-list/models/groceryDate';
 import {
   createDiaryProfile,
-  getDiaryDay,
-  listDiaryProfiles,
   renameDiaryProfile,
   setDiaryProfileArchived,
   setDiaryWeight,
   type DiaryProfile,
-  type DiaryDay,
   DiaryApiError,
 } from '../services/diaryApi';
+import { useDiaryDay, useDiaryProfiles } from '../hooks/useDiaryData';
 
 interface FoodDiaryPageProps {
   userId: string;
@@ -20,56 +18,21 @@ interface FoodDiaryPageProps {
 
 function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
   const preferenceKey = `recipe-app:food-diary:selected-profile:${userId}`;
-  const [profiles, setProfiles] = useState<DiaryProfile[]>([]);
-  const [selectedId, setSelectedId] = useState('');
+  const { profiles, selectedId, loading, error: profileError, selectProfile, reloadProfiles } =
+    useDiaryProfiles(preferenceKey);
   const [date, setDate] = useState(getAucklandToday);
-  const [day, setDay] = useState<DiaryDay | null>(null);
+  const { day, error: dayError, reloadDay } = useDiaryDay(selectedId, date);
   const [name, setName] = useState('');
   const [weight, setWeight] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  async function reloadProfiles(preferredId?: string) {
-    setLoading(true);
-    setError('');
-    try {
-      const result = await listDiaryProfiles(true);
-      setProfiles(result);
-      const remembered = preferredId ?? window.localStorage.getItem(preferenceKey);
-      const active = result.filter((profile) => profile.archivedAtUtc === null);
-      const rememberedActive = active.find((profile) => profile.id === remembered);
-      setSelectedId(rememberedActive?.id ?? active[0]?.id ?? '');
-    } catch (caught) {
-      setError(caught instanceof DiaryApiError ? caught.message : 'Could not load profiles.');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    void reloadProfiles();
-  }, [preferenceKey]);
-
-  useEffect(() => {
-    if (!selectedId) {
-      setDay(null);
-      return;
-    }
-    void getDiaryDay(selectedId, date)
-      .then(setDay)
-      .catch((caught) => setError(caught instanceof DiaryApiError ? caught.message : 'Could not load the diary.'));
-  }, [selectedId, date]);
-
-  function selectProfile(id: string) {
-    setSelectedId(id);
-    window.localStorage.setItem(preferenceKey, id);
-  }
+  const [mutationError, setError] = useState('');
+  const error = mutationError || profileError || dayError;
 
   async function createProfile() {
+    setError('');
     try {
       const profile = await createDiaryProfile(name);
       setName('');
-      await reloadProfiles(profile.id);
+      reloadProfiles(profile.id);
     } catch (caught) {
       setError(caught instanceof DiaryApiError ? caught.message : 'Could not create the profile.');
     }
@@ -78,19 +41,21 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
   async function renameProfile(profile: DiaryProfile) {
     const nextName = window.prompt('Profile name', profile.displayName);
     if (!nextName) return;
+    setError('');
     try {
       await renameDiaryProfile(profile.id, nextName, profile.version);
-      await reloadProfiles(profile.id);
+      reloadProfiles(profile.id);
     } catch (caught) {
       setError(caught instanceof DiaryApiError ? caught.message : 'Could not rename the profile.');
     }
   }
 
   async function changeArchive(profile: DiaryProfile) {
+    setError('');
     const archived = profile.archivedAtUtc !== null;
     try {
       await setDiaryProfileArchived(profile.id, !archived);
-      await reloadProfiles(profile.id);
+      reloadProfiles(profile.id);
     } catch (caught) {
       setError(caught instanceof DiaryApiError ? caught.message : 'Could not update the profile.');
     }
@@ -98,6 +63,7 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
 
   async function saveWeight() {
     if (!selectedId) return;
+    setError('');
     const parsed = Number(weight);
     if (!Number.isFinite(parsed)) {
       setError('Enter a valid weight in kilograms.');
@@ -106,7 +72,7 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
     try {
       await setDiaryWeight(selectedId, date, parsed, day?.weightVersion ?? null);
       setWeight('');
-      setDay(await getDiaryDay(selectedId, date));
+      reloadDay();
     } catch (caught) {
       setError(caught instanceof DiaryApiError ? caught.message : 'Could not save the weight.');
     }
