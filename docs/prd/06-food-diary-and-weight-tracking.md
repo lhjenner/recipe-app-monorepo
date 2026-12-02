@@ -5,7 +5,7 @@
 - Status: Draft; confirmed product decisions are distinguished from implementation recommendations below.
 - Epic: [#94 - Food Diary & Weight Tracking (PRD06)](https://github.com/lhjenner/recipe-app-monorepo/issues/94).
 - Implementation stories: [#95 (S1)](https://github.com/lhjenner/recipe-app-monorepo/issues/95), [#96 (S2)](https://github.com/lhjenner/recipe-app-monorepo/issues/96), [#97 (S3)](https://github.com/lhjenner/recipe-app-monorepo/issues/97), [#99 (S4)](https://github.com/lhjenner/recipe-app-monorepo/issues/99), [#98 (S5)](https://github.com/lhjenner/recipe-app-monorepo/issues/98), and [#100 (S6)](https://github.com/lhjenner/recipe-app-monorepo/issues/100). All are native sub-issues of #94.
-- Project: [Recipe App](https://github.com/users/lhjenner/projects/1); the epic and all six stories are included. Pull request: [#93 - PRD06 and S1 diary foundation](https://github.com/lhjenner/recipe-app-monorepo/pull/93), covering the S1 portions of AC-01-08, AC-25-26, AC-37 and AC-39; full acceptance verification remains pending.
+- Project: [Recipe App](https://github.com/users/lhjenner/projects/1); the epic and all six stories are included. Pull requests: [#93 - PRD06 and S1 diary foundation](https://github.com/lhjenner/recipe-app-monorepo/pull/93), covering the S1 portions of AC-01-08, AC-25-26, AC-37 and AC-39; [#101 - saved-meal requirements](https://github.com/lhjenner/recipe-app-monorepo/pull/101), documenting AC-41-45 for S4. Full acceptance verification remains pending.
 - Depends on: [PRD01 - Authentication & Login](./01-authentication-and-login.md), [PRD02 - App Shell & Navigation](./02-app-shell-and-navigation.md), [PRD03 - Ingredient Maintenance](./03-ingredient-maintenance.md), and [PRD04 - Recipe Foundation & Browsing](./04-recipe-foundation-and-browsing.md).
 - Related: [PRD05 - Grocery List & Purchase History](./05-grocery-list-and-purchase-history.md), particularly its NZ quantity interpretation. Grocery purchases are not evidence of food consumed.
 - Each implementation issue and PR must link this PRD and identify the acceptance criteria it implements or verifies.
@@ -25,6 +25,7 @@ PRD06 adds person-specific diaries, timed meals, trustworthy energy totals, dail
 
 - Multiple named diary profiles within one authenticated account, with a dropdown and nearby Add/manage people action.
 - Per-profile, date-based food diaries containing timed meals and mixed Recipe, Ingredient and free-text entries.
+- Named, account-wide saved meals in Food Diary for reusing a combination of Ingredients, Recipes and ad-hoc items without adding a Recipe to the Recipes list.
 - Chronological meal numbering that adjusts automatically after additions, edits and removals.
 - Ingredient entry by grams or recommended-serving multiplier; recipe entry by servings, including fractions.
 - Ingredient serving metadata, average-item weights and explicit volume/count-to-mass conversions.
@@ -86,6 +87,7 @@ These are current implementation observations, not claims that diary functionali
 | D11 | For bounded missing-weight blocks, fill every missing date with the arithmetic midpoint of the actual readings immediately before and after the block. The same midpoint applies to every date in that block; this is not a stepped linear interpolation. Estimates are display/calculation values, not saved weigh-ins. |
 | D12 | The weight average uses seven calendar days, including midpoint estimates. This supersedes the earlier idea of using the last seven recorded weigh-ins. Clearly distinguish estimates and do not extrapolate before the first or after the latest actual reading. |
 | D13 | Defer photo-based energy estimation and diary-based weight-loss coaching. They require verified genuinely free usage and acceptable privacy; no provider, free allowance or custom training is assumed. |
+| D14 | Include saved meals in the initial release. A named saved meal is shared among diary profiles under one login and may combine master Ingredients, app Recipes and ad-hoc items. Logging it copies its saved amounts as separately editable diary entries; there is no whole-meal scaling requirement. Saved meals do not appear in the Recipes list. Changes to a template or a logged copy do not rewrite the other or previous history. |
 
 ### Implementation recommendations for draft review
 
@@ -109,6 +111,7 @@ These fill details not explicitly settled during planning; they must not be mist
 - As a user, I want to add, rename and archive diary profiles so that one login can support my household without deleting history.
 - As a user, I want to record timed meals and insert forgotten meals so that meal order reflects when I ate, not when I logged it.
 - As a user, I want a meal to contain Recipes, individual Ingredients and free text so that I can describe what I actually ate.
+- As a user, I want to save and reuse a named combination of foods in any of my diary profiles so that I can log a frequent meal without creating an app Recipe or re-entering each item.
 - As a user, I want to log Ingredient grams or servings so that a partial serving is calculated consistently.
 - As a user, I want to log fractional Recipe servings so that a larger or smaller portion has proportionate energy.
 - As a user, I want a stored average banana or a saved chocolate-bar serving so that repeated logging does not invent different values.
@@ -196,6 +199,10 @@ These are synthetic test fixtures, not nutritional claims or production seed val
 - Choose Recipe/Ingredient with the shared lookup pattern. Display serving descriptions and calculated grams beside serving input so the conversion is inspectable before saving.
 - Ingredient/Recipe data correction is an explicit action, not an incidental consequence of saving a diary entry.
 - Adding a multi-entry meal is atomic; a failure must not save an unexplained subset. Existing meals support explicit individual entry changes.
+- Provide Food Diary controls to create, select and edit named saved meals. For example, a breakfast template can contain 75 g oats, 30 g protein powder and 100 g peaches; selecting it copies those items and amounts into the selected person's meal.
+- A saved meal is an account-owned template, not a diary record or an app Recipe. Each use creates independent entries that can be adjusted individually for that occasion, without changing the saved template or other profiles' history.
+- Calculate and snapshot each copied entry using the same current source, manual-energy, completeness and validation rules as ordinary diary entries. Changes to a template or catalogue source affect future uses only; never silently recalculate previously logged snapshots.
+- Missing, archived, inaccessible or incompatible source data must be surfaced during selection/logging; do not silently omit items, substitute another source or invent energy. Preserve the user's pending input and offer an explicit correction or cancellation. Valid source updates use the normal current-source calculation rules.
 - Add/edit/delete the selected person's weight independently of meals; weight is not required to log food.
 - Persist accepted records across navigation, reloads and API/database restarts. Expose loading, empty, save-failure, stale/conflict and retry states; no offline write queue.
 
@@ -232,12 +239,14 @@ Names are recommendations; invariants are requirements. Use GUID identities and 
 | DiaryProfile | ID, OwnerUserId, DisplayName, normalized name, archive timestamp, audit timestamps, Version | Owned by login, not a new auth user; archive preserves history. |
 | DiaryMeal | ID, OwnerUserId, ProfileId, DiaryDate, LocalTime, audit timestamps, Version | Same-owner profile; chronological numbering is derived, never persisted as identity. |
 | DiaryEntry | ID, OwnerUserId, MealId, Kind (Ingredient/Recipe/FreeText), source ID where applicable, display description, requested quantity/basis, energy/completeness, calculation snapshot, audit timestamps, Version | Kind/source consistency; same-owner Recipe/Ingredient; immutable snapshot except deliberate correction. Unknown energy is nullable. |
+| SavedMeal / SavedMealItem | Owner-scoped named template, version/audit data, ordered item kind, source reference or free-text description, requested quantity/basis and optional manual energy | Shared within one owner, not a Recipe or profile-owned history; same-owner source relationships; copied entries and snapshots are independent of later template changes. |
 | WeightRecord | ID, OwnerUserId, ProfileId, Date, WeightKg, audit timestamps, Version | Unique profile/date; positive kg; actual measurements only. No stored midpoint or rolling-average rows. |
 | Ingredient serving extension | IngredientId, recommended serving grams/label, optional count-per-serving and canonical count unit, optional grams-per-ml, serving/conversion source and average-portion indicator | Optional, owner-scoped via Ingredient; positive numeric values; count and unit must be supplied together with a serving mass. One default serving, not duplicated nutrition. |
 | Recipe nutrition extension | RecipeId, positive numeric yield in servings, source revision/confirmation, Version | Separate from original ServingsText; one current confirmed yield. |
 | Recipe line nutrition resolution | RecipeStepItemId, resolved amount/unit or explicit grams, explicit inclusion/exclusion with reason, source fingerprint, Version | Only real Ingredient items; no contradictory simultaneous mass/quantity overrides; changed source invalidates stale resolution. |
 
 - Keep owner-bearing composite FKs through Profile -> Meal -> Entry and Profile -> Weight, and for linked Recipe/Ingredient references. Enforce ownership in application queries and the database, not just dropdown filtering.
+- Enforce owner-bearing relationships from saved meals to their items and linked Ingredients/Recipes; another account cannot read, change or use a saved meal. Apply optimistic concurrency and atomic writes to template edits and use existing diary retry/snapshot safeguards when logging copies.
 - Index profile/date/time meal reads and unique profile/date weights. Use optimistic concurrency (`xmin`) for editable records, including serving and recipe nutrition settings.
 - Protect snapshots from source deletion; normal Ingredient/Recipe archival retains references. No new hard-delete source workflow is introduced.
 - Use EF Core migrations for schema and any approved reference seeds. Do not rewrite existing ingredient nutrition, serving text or legacy provenance to populate missing metadata.
@@ -258,6 +267,7 @@ All routes require authentication and use owner-scoped DTOs; identifiers in URLs
 | `POST /api/diary-profiles/{id}/meals` | Create timed meal and initial entries atomically. |
 | `PUT/DELETE /api/diary-meals/{id}` | Edit time/date or remove a meal. |
 | `POST /api/diary-meals/{id}/entries` | Add a Recipe, Ingredient or free-text entry. |
+| `GET/POST /api/diary-saved-meals` and `PUT /api/diary-saved-meals/{id}` | List, create and edit owner-scoped saved-meal templates. Logging copies their items through the diary meal workflow. |
 | `PUT/DELETE /api/diary-entries/{id}` | Deliberate correction or removal; distinguish snapshot-based amount correction from current-source recalculation. |
 | `POST /api/diary-entries/{id}/recalculation-preview` | Preview a current-source replacement; confirmed save checks preview/source versions. |
 | `PUT/DELETE /api/diary-profiles/{id}/weights/{date}` | Set, correct or remove one date's actual weight, with concurrency protection. |
@@ -316,11 +326,17 @@ Test types: Unit = xUnit/FluentAssertions for API calculations and Vitest where 
 | AC-38 | Switching profile/date while requests are in flight | Older requests finish later | Only data matching the current selection is shown; dirty edits require a discard decision | Unit + E2E |
 | AC-39 | Saved diary data and serving/nutrition settings | The page/API/database restarts or a repeat import runs | Accepted records persist; imports preserve new metadata absent from the source; no historical snapshot is silently recalculated | BDD |
 | AC-40 | New diary screens and entry forms | Available actions and network traffic are inspected | There are no photo uploads, AI calls, automatic calorie targets or external transmission of diary/weight data | E2E |
+| AC-41 | An account has Ingredients for oats, protein powder and peaches | The user creates a named saved meal containing 75 g, 30 g and 100 g respectively | The saved meal can be selected again from Food Diary, persists after reload, and does not appear in the Recipes list | BDD + E2E |
+| AC-42 | A saved meal includes an Ingredient, an app Recipe and an ad-hoc item | The user logs it for a selected profile | Each item and saved amount is copied into that meal as an independent editable entry; manual/unknown energy and completeness follow normal entry rules | BDD + E2E |
+| AC-43 | Two profiles share an account, and a different account exists | Each tries to use the first account's saved meal | Both owner profiles can use it independently; the other account cannot read, modify or use it | BDD + E2E |
+| AC-44 | A saved meal has been logged | The user edits a copied item, edits the template, or changes a source | The template, other logged meals and their saved snapshots remain unchanged; future logging uses the current template and source data | BDD + E2E |
+| AC-45 | A saved meal has invalid, inaccessible, archived or incompatible source data, or logging fails partway | The user tries to save or log it | The problem is explicit, input is retained, no item is silently omitted and no partial meal is persisted; retries do not duplicate entries | BDD + E2E |
 
 ## 10. Edge Cases, Failure Scenarios & Privacy
 
 - Unknown energy is a data-quality state, not a server error. Calculation overflow, invalid input and unavailable sources are explicit validation/conflict errors, never success-shaped fallback totals.
 - Archived Ingredients/Recipes remain readable through historical snapshots but are not newly selectable in normal lookup. Archiving a profile does not archive the shared catalogue.
+- A saved meal may reference a source that later becomes unavailable or incompatible; show the affected item and require an explicit resolution or cancellation before logging. Existing diary history remains readable.
 - Equal meal times and date moves must not create unstable numbering. Renumbering requires no user edits to existing meal IDs.
 - Failed source fetches are not proof that a source has no nutrition. Preserve pending input and offer retry; do not replace previously known values with null.
 - A missing day is not zero consumption or zero body weight. Long bounded weight gaps are estimated under D11 without a hidden maximum-gap heuristic; visibly state the gap length and estimate contribution to averages.
@@ -363,7 +379,7 @@ Capture these as future product requirements, not initial acceptance criteria or
 | S1 | [#95](https://github.com/lhjenner/recipe-app-monorepo/issues/95) | Profiles, meal/entry/weight persistence, ownership and concurrency foundation | AC-01-08, 25-26, 37; existing authentication and EF patterns |
 | S2 | [#96](https://github.com/lhjenner/recipe-app-monorepo/issues/96) | Ingredient serving/count/density metadata, maintenance DTO/UI extensions and verified reference-data approach | AC-09-13, 26, 39; existing Ingredient CRUD; independent of S1 |
 | S3 | [#97](https://github.com/lhjenner/recipe-app-monorepo/issues/97) | Recipe nutrition settings, conservative resolution and reusable calculation primitives | AC-12, 14-17, 21; S2, existing Recipes; preserve Grocery behavior |
-| S4 | [#99](https://github.com/lhjenner/recipe-app-monorepo/issues/99) | Complete diary logging UI, manual energy, totals, snapshots and explicit correction/recalculation | AC-06-24, 37-39; S1-S3 |
+| S4 | [#99](https://github.com/lhjenner/recipe-app-monorepo/issues/99) | Complete diary logging UI, account-wide saved meals, manual energy, totals, snapshots and explicit correction/recalculation | AC-06-24, 37-39, 41-45; S1-S3 |
 | S5 | [#98](https://github.com/lhjenner/recipe-app-monorepo/issues/98) | Actual weight CRUD and pure gap/rolling-average calculations | AC-25-26, 30-34; S1; independent of Recipe nutrition once profile contracts exist |
 | S6 | [#100](https://github.com/lhjenner/recipe-app-monorepo/issues/100) | On-demand modal, energy/weight graphs, responsive accessibility and end-to-end journeys | AC-27-36, 38, 40; S4-S5 |
 
@@ -371,7 +387,7 @@ Blocking prerequisites are recorded natively on the GitHub stories. Each story r
 
 - Write focused failing calculation tests/BDD scenarios before implementation. Cover exact serving equivalence, unit conversion, unresolved nutrition, snapshot stability and the specified midpoint/calendar-average algorithm.
 - Use xUnit/FluentAssertions and Reqnroll with isolated PostgreSQL for backend behavior; do not substitute an in-memory provider for ownership/concurrency constraints.
-- Use Playwright for mixed-entry meals, chronological renumbering, profile isolation, explicit partial totals, corrections and graph interaction. Use resilient role/test-ID selectors and no arbitrary sleeps.
+- Use Playwright for mixed-entry meals, saved-meal reuse across profiles, chronological renumbering, profile isolation, explicit partial totals, corrections and graph interaction. Use resilient role/test-ID selectors and no arbitrary sleeps.
 - Reuse existing web test/build/lint tooling. If extracting quantity primitives from Grocery, run its directly affected tests and retain its purchase/consolidation semantics.
 - Automated tests use synthetic people, food and measurements; no real diary, weight, photos, external AI or cloud credentials.
 - Before completion, verify the numerical examples, out-of-range weight anchors, partial-window denominators, historical stability, error visibility and persistence against the acceptance criteria.
