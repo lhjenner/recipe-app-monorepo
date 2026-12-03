@@ -54,6 +54,15 @@ public sealed record IngredientNutritionResponse(
     decimal? FibreG,
     decimal? SodiumMg);
 
+public sealed record IngredientServingResponse(
+    decimal? RecommendedServingGrams,
+    string? RecommendedServingLabel,
+    decimal? CountPerServing,
+    string? CountUnit,
+    decimal? GramsPerMl,
+    string? ServingSource,
+    bool IsAveragePortion);
+
 /// <summary>Full read-only ingredient details including lookup and store data.</summary>
 public sealed record IngredientDetailResponse(
     Guid Id,
@@ -64,6 +73,7 @@ public sealed record IngredientDetailResponse(
     IngredientNutritionResponse? Nutrition,
     string? NutritionSource,
     DateTimeOffset? NutritionUpdatedAtUtc,
+    IngredientServingResponse? Serving,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset UpdatedAtUtc,
     DateTimeOffset? ArchivedAtUtc,

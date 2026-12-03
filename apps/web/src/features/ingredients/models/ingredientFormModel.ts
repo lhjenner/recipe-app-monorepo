@@ -26,6 +26,13 @@ export interface IngredientEditorState {
   excludeFromGroceryList: boolean;
   nutrition: Record<NutritionField, string>;
   nutritionSource: string;
+  recommendedServingGrams: string;
+  recommendedServingLabel: string;
+  countPerServing: string;
+  countUnit: string;
+  gramsPerMl: string;
+  servingSource: string;
+  isAveragePortion: boolean;
   stores: Record<string, { departmentId: string | null; departmentName: string; isNotStocked: boolean }>;
   productLinks: Array<{
     chainId: string;
@@ -46,6 +53,13 @@ export function createEmptyIngredient(stores: SupermarketStore[]): IngredientEdi
     excludeFromGroceryList: false,
     nutrition: Object.fromEntries(nutritionFields.map(([field]) => [field, ''])) as Record<NutritionField, string>,
     nutritionSource: '',
+    recommendedServingGrams: '',
+    recommendedServingLabel: '',
+    countPerServing: '',
+    countUnit: '',
+    gramsPerMl: '',
+    servingSource: '',
+    isAveragePortion: false,
     stores: Object.fromEntries(stores.map((store) => [
       store.id,
       { departmentId: null, departmentName: '', isNotStocked: false },
@@ -81,6 +95,19 @@ export function ingredientToEditorState(
         : String(ingredient.nutrition[field]),
     ])) as Record<NutritionField, string>,
     nutritionSource: ingredient.nutritionSource ?? '',
+    recommendedServingGrams: ingredient.serving?.recommendedServingGrams == null
+      ? ''
+      : String(ingredient.serving.recommendedServingGrams),
+    recommendedServingLabel: ingredient.serving?.recommendedServingLabel ?? '',
+    countPerServing: ingredient.serving?.countPerServing == null
+      ? ''
+      : String(ingredient.serving.countPerServing),
+    countUnit: ingredient.serving?.countUnit ?? '',
+    gramsPerMl: ingredient.serving?.gramsPerMl == null
+      ? ''
+      : String(ingredient.serving.gramsPerMl),
+    servingSource: ingredient.serving?.servingSource ?? '',
+    isAveragePortion: ingredient.serving?.isAveragePortion ?? false,
     productLinks: ingredient.productLinks.map((link) => ({
       chainId: findChainId(link.chainCode, chains),
       url: link.url,
@@ -95,6 +122,23 @@ export function ingredientToEditorState(
 
 function findChainId(code: string, chains: SupermarketChain[]): string {
   return chains.find((chain) => chain.code === code)?.id ?? '';
+}
+
+function parseOptionalDecimal(
+  value: string,
+  field: string,
+  errors: Record<string, string[]>,
+): number | null {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return null;
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed)) {
+    errors[field] = ['Enter a valid number.'];
+    return null;
+  }
+  return parsed;
 }
 
 export function ingredientWriteRequest(
@@ -115,6 +159,21 @@ export function ingredientWriteRequest(
     }
     return [field, numberValue];
   })) as IngredientWriteRequest['nutrition'];
+  const recommendedServingGrams = parseOptionalDecimal(
+    state.recommendedServingGrams,
+    'RecommendedServingGrams',
+    errors,
+  );
+  const countPerServing = parseOptionalDecimal(
+    state.countPerServing,
+    'CountPerServing',
+    errors,
+  );
+  const gramsPerMl = parseOptionalDecimal(
+    state.gramsPerMl,
+    'GramsPerMl',
+    errors,
+  );
 
   return {
     errors,
@@ -124,6 +183,15 @@ export function ingredientWriteRequest(
       excludeFromGroceryList: state.excludeFromGroceryList,
       nutrition,
       nutritionSource: state.nutritionSource || null,
+      serving: {
+        recommendedServingGrams,
+        recommendedServingLabel: state.recommendedServingLabel.trim() || null,
+        countPerServing,
+        countUnit: state.countUnit.trim() || null,
+        gramsPerMl,
+        servingSource: state.servingSource.trim() || null,
+        isAveragePortion: state.isAveragePortion,
+      },
       storeMappings: stores.map((store) => ({
         storeId: store.id,
         departmentId: state.stores[store.id]?.departmentId ?? null,

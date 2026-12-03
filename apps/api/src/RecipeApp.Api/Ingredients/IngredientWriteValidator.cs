@@ -16,6 +16,7 @@ internal static class IngredientWriteValidator
         }
 
         ValidateNutrition(request.Nutrition, errors);
+        ValidateServing(request, errors);
         ValidateMappings(request.StoreMappings, errors);
         ValidateProductLinks(request.ProductLinks, errors);
 
@@ -70,6 +71,101 @@ internal static class IngredientWriteValidator
             Add(errors, field, $"Value cannot exceed {maximum}.");
         }
         else if (value is not null && decimal.Round(value.Value, 3) != value.Value)
+        {
+            Add(errors, field, "Value cannot have more than three decimal places.");
+        }
+    }
+
+    private static void ValidateServing(
+        IngredientWriteRequest request,
+        Dictionary<string, List<string>> errors)
+    {
+        var serving = request.Serving;
+        var recommendedServingGrams = serving?.RecommendedServingGrams;
+        var recommendedServingLabel = serving?.RecommendedServingLabel;
+        var countPerServing = serving?.CountPerServing;
+        var countUnit = serving?.CountUnit;
+        var gramsPerMl = serving?.GramsPerMl;
+        var servingSource = serving?.ServingSource;
+        var isAveragePortion = serving?.IsAveragePortion ?? false;
+
+        CheckPositiveDecimal(
+            recommendedServingGrams,
+            100_000,
+            "Serving.RecommendedServingGrams",
+            "Recommended serving weight must be positive.",
+            errors);
+        CheckPositiveDecimal(
+            countPerServing,
+            100_000,
+            "Serving.CountPerServing",
+            "Count per serving must be positive.",
+            errors);
+        CheckPositiveDecimal(
+            gramsPerMl,
+            100,
+            "Serving.GramsPerMl",
+            "Grams per ml must be positive.",
+            errors);
+
+        if (recommendedServingLabel?.Length > 200)
+        {
+            Add(errors, "Serving.RecommendedServingLabel",
+                "Recommended serving label must be 200 characters or fewer.");
+        }
+        if (servingSource?.Length > 1000)
+        {
+            Add(errors, "Serving.ServingSource",
+                "Serving source must be 1000 characters or fewer.");
+        }
+
+        var hasCount = countPerServing is not null;
+        var hasCountUnit = !string.IsNullOrWhiteSpace(countUnit);
+        if (hasCount != hasCountUnit)
+        {
+            Add(errors, "Serving.CountPerServing",
+                "Count per serving and count unit must be supplied together.");
+        }
+        if ((hasCount || hasCountUnit) && recommendedServingGrams is null)
+        {
+            Add(errors, "Serving.RecommendedServingGrams",
+                "A count conversion requires a recommended serving weight.");
+        }
+        if (isAveragePortion && recommendedServingGrams is null)
+        {
+            Add(errors, "Serving.RecommendedServingGrams",
+                "An average portion requires a recommended serving weight.");
+        }
+
+        if (hasCountUnit)
+        {
+            if (!IngredientCountUnitCatalog.TryNormalize(countUnit, out _))
+            {
+                Add(errors, "Serving.CountUnit", "Count unit must be a supported count unit.");
+            }
+        }
+    }
+
+    private static void CheckPositiveDecimal(
+        decimal? value,
+        decimal maximum,
+        string field,
+        string positiveMessage,
+        Dictionary<string, List<string>> errors)
+    {
+        if (value is null)
+        {
+            return;
+        }
+        if (value <= 0)
+        {
+            Add(errors, field, positiveMessage);
+        }
+        else if (value > maximum)
+        {
+            Add(errors, field, $"Value cannot exceed {maximum}.");
+        }
+        else if (decimal.Round(value.Value, 3) != value.Value)
         {
             Add(errors, field, "Value cannot have more than three decimal places.");
         }

@@ -1,6 +1,7 @@
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import LookupTypeahead from './LookupTypeahead';
 import IngredientProductLinksEditor from './IngredientProductLinksEditor';
+import IngredientServingMetadataEditor from './IngredientServingMetadataEditor';
 import {
   nutritionFields,
   type IngredientEditorState,
@@ -184,6 +185,12 @@ function IngredientEditor({
           />
         </label>
       </fieldset>
+
+      <IngredientServingMetadataEditor
+        value={value}
+        errorFor={errorFor}
+        onChange={onChange}
+      />
 
       <div className="ingredient-editor-actions">
         <button className="btn btn-primary" type="submit" disabled={isSaving}>

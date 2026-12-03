@@ -12,6 +12,13 @@ public sealed class Ingredient
     public NutritionPer100g? Nutrition { get; set; }
     public string? NutritionSource { get; set; }
     public DateTime? NutritionUpdatedAtUtc { get; set; }
+    public decimal? RecommendedServingGrams { get; set; }
+    public string? RecommendedServingLabel { get; set; }
+    public decimal? CountPerServing { get; set; }
+    public string? CountUnit { get; set; }
+    public decimal? GramsPerMl { get; set; }
+    public string? ServingSource { get; set; }
+    public bool IsAveragePortion { get; set; }
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
     public DateTime? ArchivedAtUtc { get; set; }

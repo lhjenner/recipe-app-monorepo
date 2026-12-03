@@ -10,10 +10,20 @@ public sealed record IngredientWriteRequest
     public bool ExcludeFromGroceryList { get; init; }
     public IngredientNutritionRequest? Nutrition { get; init; }
     public string? NutritionSource { get; init; }
+    public IngredientServingRequest? Serving { get; init; }
     public IReadOnlyList<IngredientStoreMappingRequest> StoreMappings { get; init; } = [];
     public IReadOnlyList<IngredientProductLinkRequest> ProductLinks { get; init; } = [];
     public uint Version { get; init; }
 }
+
+public sealed record IngredientServingRequest(
+    decimal? RecommendedServingGrams,
+    string? RecommendedServingLabel,
+    decimal? CountPerServing,
+    string? CountUnit,
+    decimal? GramsPerMl,
+    string? ServingSource,
+    bool IsAveragePortion);
 
 public sealed record IngredientNutritionRequest(
     decimal? EnergyKcal,
