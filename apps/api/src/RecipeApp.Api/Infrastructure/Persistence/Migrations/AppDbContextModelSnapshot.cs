@@ -781,10 +781,25 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CategoryId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal?>("CountPerServing")
+                        .HasPrecision(9, 3)
+                        .HasColumnType("numeric(9,3)");
+
+                    b.Property<string>("CountUnit")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("ExcludeFromGroceryList")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal?>("GramsPerMl")
+                        .HasPrecision(9, 3)
+                        .HasColumnType("numeric(9,3)");
+
+                    b.Property<bool>("IsAveragePortion")
                         .HasColumnType("boolean");
 
                     b.Property<string>("Name")
@@ -805,6 +820,18 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("OwnerUserId")
                         .HasColumnType("uuid");
+
+                    b.Property<decimal?>("RecommendedServingGrams")
+                        .HasPrecision(9, 3)
+                        .HasColumnType("numeric(9,3)");
+
+                    b.Property<string>("RecommendedServingLabel")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("ServingSource")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
 
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -829,7 +856,20 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                     b.HasIndex("OwnerUserId", "ArchivedAtUtc", "NormalizedName")
                         .HasDatabaseName("IX_Ingredients_OwnerUserId_ArchivedAtUtc_NormalizedName");
 
-                    b.ToTable("Ingredients", (string)null);
+                    b.ToTable("Ingredients", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Ingredients_AverageRequiresServing", "\"IsAveragePortion\" = FALSE OR \"RecommendedServingGrams\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_Ingredients_CountPair", "(\"CountPerServing\" IS NULL) = (\"CountUnit\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_Ingredients_CountPerServingPositive", "\"CountPerServing\" IS NULL OR (\"CountPerServing\" > 0 AND \"CountPerServing\" <= 100000)");
+
+                            t.HasCheckConstraint("CK_Ingredients_CountRequiresServing", "\"CountPerServing\" IS NULL OR \"RecommendedServingGrams\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_Ingredients_GramsPerMlPositive", "\"GramsPerMl\" IS NULL OR (\"GramsPerMl\" > 0 AND \"GramsPerMl\" <= 100)");
+
+                            t.HasCheckConstraint("CK_Ingredients_RecommendedServingPositive", "\"RecommendedServingGrams\" IS NULL OR (\"RecommendedServingGrams\" > 0 AND \"RecommendedServingGrams\" <= 100000)");
+                        });
                 });
 
             modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.IngredientStoreMapping", b =>

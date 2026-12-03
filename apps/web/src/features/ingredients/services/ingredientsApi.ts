@@ -57,6 +57,16 @@ const nutritionSchema = z.object({
   sodiumMg: z.number().nullable(),
 });
 
+const servingSchema = z.object({
+  recommendedServingGrams: z.number().nullable().optional(),
+  recommendedServingLabel: z.string().nullable().optional(),
+  countPerServing: z.number().nullable().optional(),
+  countUnit: z.string().nullable().optional(),
+  gramsPerMl: z.number().nullable().optional(),
+  servingSource: z.string().nullable().optional(),
+  isAveragePortion: z.boolean().optional().default(false),
+});
+
 const ingredientDetailSchema = z.object({
   id: z.uuid(),
   name: z.string(),
@@ -66,6 +76,7 @@ const ingredientDetailSchema = z.object({
   nutrition: nutritionSchema.nullable(),
   nutritionSource: z.string().nullable(),
   nutritionUpdatedAtUtc: z.iso.datetime({ offset: true }).nullable(),
+  serving: servingSchema.nullable().optional(),
   createdAtUtc: z.iso.datetime({ offset: true }),
   updatedAtUtc: z.iso.datetime({ offset: true }),
   archivedAtUtc: z.iso.datetime({ offset: true }).nullable(),
@@ -112,6 +123,7 @@ export interface IngredientWriteRequest {
   excludeFromGroceryList: boolean;
   nutrition: IngredientDetail['nutrition'];
   nutritionSource: string | null;
+  serving: IngredientDetail['serving'];
   storeMappings: Array<{
     storeId: string;
     departmentId: string | null;

@@ -1,0 +1,94 @@
+using FluentAssertions;
+using RecipeApp.Api.Ingredients;
+
+namespace RecipeApp.Api.UnitTests.Ingredients;
+
+public sealed class IngredientNutritionConversionTests
+{
+    [Fact]
+    public void Custard_serving_and_grams_are_equivalent()
+    {
+        var metadata = new IngredientServingMetadata(
+            RecommendedServingGrams: 50,
+            RecommendedServingLabel: "1 serving",
+            CountPerServing: null,
+            CountUnit: null,
+            GramsPerMl: null,
+            ServingSource: "Synthetic fixture",
+            IsAveragePortion: false);
+
+        var byServing = IngredientNutritionConversion.FromServing(
+            "1",
+            120,
+            metadata);
+        var byGrams = IngredientNutritionConversion.FromGrams(50, 120);
+
+        byServing.Status.Should().Be(IngredientConversionStatus.Known);
+        byServing.Grams.Should().Be(50);
+        byServing.EnergyKcal.Should().Be(60);
+        byServing.EnergyKj.Should().Be(251.04m);
+        byGrams.EnergyKcal.Should().Be(60);
+        byGrams.EnergyKj.Should().Be(251.04m);
+    }
+
+    [Fact]
+    public void Toast_fractional_servings_match_count_and_grams()
+    {
+        var metadata = new IngredientServingMetadata(
+            RecommendedServingGrams: 88,
+            RecommendedServingLabel: "2 slices",
+            CountPerServing: 2,
+            CountUnit: "slice",
+            GramsPerMl: null,
+            ServingSource: "Synthetic fixture",
+            IsAveragePortion: false);
+
+        var byServing = IngredientNutritionConversion.FromServing("1 1/2", 200, metadata);
+        var byGrams = IngredientNutritionConversion.FromGrams(132, 200);
+        var byCount = IngredientNutritionConversion.FromCount("3", "slices", 200, metadata);
+
+        byServing.Status.Should().Be(IngredientConversionStatus.Known);
+        byServing.Grams.Should().Be(132);
+        byServing.EnergyKcal.Should().Be(264);
+        byServing.EnergyKj.Should().Be(1104.576m);
+        byGrams.EnergyKcal.Should().Be(264);
+        byCount.Grams.Should().Be(132);
+        byCount.EnergyKcal.Should().Be(264);
+    }
+
+    [Fact]
+    public void Missing_serving_or_density_remains_unresolved()
+    {
+        var noServing = IngredientNutritionConversion.FromServing(
+            "1",
+            100,
+            new IngredientServingMetadata(null, null, null, null, null, null, false));
+        var noDensity = IngredientNutritionConversion.FromVolume(
+            "1",
+            "tbsp",
+            100,
+            new IngredientServingMetadata(null, null, null, null, null, null, false));
+
+        noServing.Status.Should().Be(IngredientConversionStatus.Unresolved);
+        noServing.UnresolvedReason.Should().Contain("serving weight");
+        noDensity.Status.Should().Be(IngredientConversionStatus.Unresolved);
+        noDensity.UnresolvedReason.Should().Contain("density");
+    }
+
+    [Fact]
+    public void Ml_never_defaults_to_grams()
+    {
+        var metadata = new IngredientServingMetadata(
+            null,
+            null,
+            null,
+            null,
+            0.8m,
+            "Source",
+            false);
+        var result = IngredientNutritionConversion.FromVolume("50", "ml", 100, metadata);
+
+        result.Status.Should().Be(IngredientConversionStatus.Known);
+        result.Grams.Should().Be(40);
+    }
+}

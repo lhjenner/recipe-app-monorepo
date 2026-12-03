@@ -177,6 +177,35 @@ public sealed class IngredientWriteService(
         ingredient.ExcludeFromGroceryList = request.ExcludeFromGroceryList;
         ingredient.Nutrition = IngredientWritePersistence.ToNutritionEntity(request.Nutrition);
         ingredient.NutritionSource = IngredientWritePersistence.CleanOptional(request.NutritionSource);
+        var servingProvided = request.Serving is not null;
+        if (isNew || servingProvided)
+        {
+            var serving = request.Serving;
+            var recommendedServingGrams = serving?.RecommendedServingGrams;
+            var recommendedServingLabel = serving?.RecommendedServingLabel;
+            var countPerServing = serving?.CountPerServing;
+            var countUnit = serving?.CountUnit;
+            var gramsPerMl = serving?.GramsPerMl;
+            var servingSource = serving?.ServingSource;
+            var isAveragePortion = serving?.IsAveragePortion ?? false;
+
+            if (countUnit is not null
+                && IngredientCountUnitCatalog.TryNormalize(countUnit, out var canonicalCountUnit))
+            {
+                countUnit = canonicalCountUnit;
+            }
+
+            ingredient.RecommendedServingGrams = recommendedServingGrams;
+            ingredient.RecommendedServingLabel =
+                IngredientWritePersistence.CleanOptional(recommendedServingLabel);
+            ingredient.CountPerServing = countPerServing;
+            ingredient.CountUnit =
+                IngredientWritePersistence.CleanOptional(countUnit)?.ToLowerInvariant();
+            ingredient.GramsPerMl = gramsPerMl;
+            ingredient.ServingSource =
+                IngredientWritePersistence.CleanOptional(servingSource);
+            ingredient.IsAveragePortion = isAveragePortion;
+        }
         if (nutritionChanged)
         {
             ingredient.NutritionUpdatedAtUtc = now;

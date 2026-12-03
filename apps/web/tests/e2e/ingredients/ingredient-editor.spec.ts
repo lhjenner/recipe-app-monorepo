@@ -190,6 +190,13 @@ test.describe('Ingredient create and edit', () => {
     await page.getByRole('textbox', { name: 'Product link 1 URL' }).fill('https://example.com/green-apples');
     await page.getByRole('textbox', { name: 'Variant label (optional)' }).fill('Granny Smith');
     await page.getByRole('spinbutton', { name: 'Energy (kcal)' }).fill('52');
+    await page.getByRole('spinbutton', { name: 'Recommended serving weight (g)' }).fill('88');
+    await page.getByRole('textbox', { name: 'Recommended serving label' }).fill('2 Slices');
+    await page.getByRole('spinbutton', { name: 'Count per serving' }).fill('2');
+    await page.getByRole('combobox', { name: 'Count unit' }).selectOption('slice');
+    await page.getByRole('spinbutton', { name: 'Density (g/ml)' }).fill('1');
+    await page.getByRole('textbox', { name: 'Serving or conversion source' }).fill('Synthetic fixture');
+    await page.getByRole('checkbox', { name: 'Average portion estimate' }).check();
     await page.getByRole('checkbox', { name: 'Exclude from grocery list' }).check();
     await page.getByRole('button', { name: 'Save ingredient' }).click();
 
@@ -199,6 +206,15 @@ test.describe('Ingredient create and edit', () => {
       name: '  Green   Apple ',
       excludeFromGroceryList: true,
       nutrition: { energyKcal: 52 },
+      serving: {
+        recommendedServingGrams: 88,
+        recommendedServingLabel: '2 Slices',
+        countPerServing: 2,
+        countUnit: 'slice',
+        gramsPerMl: 1,
+        servingSource: 'Synthetic fixture',
+        isAveragePortion: true,
+      },
       storeMappings: [
         { storeId: newWorldStoreId, departmentId: '00000000-0000-7000-8000-000000000011' },
         { storeId: pakNSaveStoreId, departmentId: null, isNotStocked: true },

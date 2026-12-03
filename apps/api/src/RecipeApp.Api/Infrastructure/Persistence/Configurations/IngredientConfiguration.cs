@@ -13,6 +13,34 @@ public sealed class IngredientConfiguration : IEntityTypeConfiguration<Ingredien
         ingredient.Property(entity => entity.Name).IsRequired().HasMaxLength(200);
         ingredient.Property(entity => entity.NormalizedName).IsRequired().HasMaxLength(200);
         ingredient.Property(entity => entity.NutritionSource);
+        ingredient.Property(entity => entity.RecommendedServingGrams).HasPrecision(9, 3);
+        ingredient.Property(entity => entity.RecommendedServingLabel).HasMaxLength(200);
+        ingredient.Property(entity => entity.CountPerServing).HasPrecision(9, 3);
+        ingredient.Property(entity => entity.CountUnit).HasMaxLength(50);
+        ingredient.Property(entity => entity.GramsPerMl).HasPrecision(9, 3);
+        ingredient.Property(entity => entity.ServingSource).HasMaxLength(1000);
+        ingredient.Property(entity => entity.IsAveragePortion).IsRequired();
+        ingredient.ToTable(table =>
+        {
+            table.HasCheckConstraint(
+                "CK_Ingredients_RecommendedServingPositive",
+                "\"RecommendedServingGrams\" IS NULL OR (\"RecommendedServingGrams\" > 0 AND \"RecommendedServingGrams\" <= 100000)");
+            table.HasCheckConstraint(
+                "CK_Ingredients_CountPerServingPositive",
+                "\"CountPerServing\" IS NULL OR (\"CountPerServing\" > 0 AND \"CountPerServing\" <= 100000)");
+            table.HasCheckConstraint(
+                "CK_Ingredients_GramsPerMlPositive",
+                "\"GramsPerMl\" IS NULL OR (\"GramsPerMl\" > 0 AND \"GramsPerMl\" <= 100)");
+            table.HasCheckConstraint(
+                "CK_Ingredients_CountPair",
+                "(\"CountPerServing\" IS NULL) = (\"CountUnit\" IS NULL)");
+            table.HasCheckConstraint(
+                "CK_Ingredients_CountRequiresServing",
+                "\"CountPerServing\" IS NULL OR \"RecommendedServingGrams\" IS NOT NULL");
+            table.HasCheckConstraint(
+                "CK_Ingredients_AverageRequiresServing",
+                "\"IsAveragePortion\" = FALSE OR \"RecommendedServingGrams\" IS NOT NULL");
+        });
         ingredient.Property(entity => entity.CreatedAtUtc).IsRequired();
         ingredient.Property(entity => entity.UpdatedAtUtc).IsRequired();
         ingredient.Property(entity => entity.Version).IsRowVersion();

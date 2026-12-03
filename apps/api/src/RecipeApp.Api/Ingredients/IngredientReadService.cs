@@ -127,6 +127,22 @@ public sealed class IngredientReadService(
             ingredient.Nutrition is null ? null : MapNutrition(ingredient.Nutrition),
             ingredient.NutritionSource,
             ToDateTimeOffset(ingredient.NutritionUpdatedAtUtc),
+            ingredient.RecommendedServingGrams is null
+                && ingredient.RecommendedServingLabel is null
+                && ingredient.CountPerServing is null
+                && ingredient.CountUnit is null
+                && ingredient.GramsPerMl is null
+                && ingredient.ServingSource is null
+                && !ingredient.IsAveragePortion
+                    ? null
+                    : new IngredientServingResponse(
+                        ingredient.RecommendedServingGrams,
+                        ingredient.RecommendedServingLabel,
+                        ingredient.CountPerServing,
+                        ingredient.CountUnit,
+                        ingredient.GramsPerMl,
+                        ingredient.ServingSource,
+                        ingredient.IsAveragePortion),
             ToDateTimeOffset(ingredient.CreatedAtUtc)!.Value,
             ToDateTimeOffset(ingredient.UpdatedAtUtc)!.Value,
             ToDateTimeOffset(ingredient.ArchivedAtUtc),
