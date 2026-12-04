@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -67,7 +68,7 @@ public sealed class DiaryWeightSteps(ApiAuthContext context)
     {
         context.Response?.Dispose();
         context.Response = await context.Client.DeleteAsync(
-            $"/api/diary-profiles/{_profileId}/weights/{_date}?version={_weightVersion}");
+            $"/api/diary-profiles/{_profileId}/weights/{FormatRouteDate(_date)}?version={_weightVersion}");
     }
 
     [Then("the actual weight is deleted")]
@@ -139,7 +140,7 @@ public sealed class DiaryWeightSteps(ApiAuthContext context)
     {
         context.Response?.Dispose();
         context.Response = await context.Client.GetAsync(
-            $"/api/diary-profiles/{_profileId}/days/{_date.AddDays(6)}");
+            $"/api/diary-profiles/{_profileId}/days/{FormatRouteDate(_date.AddDays(6))}");
         context.Response.StatusCode.Should().Be(HttpStatusCode.OK);
         using var document = JsonDocument.Parse(await context.Response.Content.ReadAsStringAsync());
         var average = document.RootElement.GetProperty("weightAverage");
@@ -155,7 +156,7 @@ public sealed class DiaryWeightSteps(ApiAuthContext context)
         context.Response!.StatusCode.Should().Be(HttpStatusCode.OK);
         context.Response.Dispose();
         context.Response = await context.Client.GetAsync(
-            $"/api/diary-profiles/{_profileId}/days/{_date.AddDays(6)}");
+            $"/api/diary-profiles/{_profileId}/days/{FormatRouteDate(_date.AddDays(6))}");
         using var document = JsonDocument.Parse(await context.Response.Content.ReadAsStringAsync());
         var average = document.RootElement.GetProperty("weightAverage");
         average.GetProperty("averageKg").GetDecimal().Should().Be(552.5m / 7m);
@@ -168,9 +169,12 @@ public sealed class DiaryWeightSteps(ApiAuthContext context)
     {
         context.Response?.Dispose();
         context.Response = await context.Client.PutAsJsonAsync(
-            $"/api/diary-profiles/{_profileId}/weights/{date:yyyy-MM-dd}",
+            $"/api/diary-profiles/{_profileId}/weights/{FormatRouteDate(date)}",
             new { weightKg = weight, version });
     }
+
+    private static string FormatRouteDate(DateOnly date) =>
+        date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private async Task<int> ReadStoredWeightCountAsync()
     {
