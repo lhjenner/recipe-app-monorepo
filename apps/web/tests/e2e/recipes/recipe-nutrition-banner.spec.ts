@@ -27,13 +27,23 @@ test('places the missing-information action inside a themed responsive warning b
     const banner = panel.getByRole('status');
     const message = banner.getByText(/Nutrition information is incomplete/);
     const action = banner.getByRole('button', { name: 'View missing information', exact: true });
-    await expect(message).toContainText('Partial subtotal shown.');
+    await expect(message).toHaveText('Nutrition information is incomplete.');
     await expect(action).toBeVisible();
     const messageBounds = (await message.boundingBox())!;
     const actionBounds = (await action.boundingBox())!;
     const bannerBounds = (await banner.boundingBox())!;
     if (width <= 700) {
       expect(actionBounds.y).toBeGreaterThanOrEqual(messageBounds.y + messageBounds.height);
+      const insets = await banner.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return {
+          left: parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft),
+          right: parseFloat(style.borderRightWidth) + parseFloat(style.paddingRight),
+        };
+      });
+      expect(actionBounds.x).toBeCloseTo(bannerBounds.x + insets.left, 0);
+      expect(actionBounds.x + actionBounds.width)
+        .toBeCloseTo(bannerBounds.x + bannerBounds.width - insets.right, 0);
     } else {
       expect(actionBounds.x).toBeGreaterThanOrEqual(messageBounds.x + messageBounds.width);
       expect(actionBounds.x + actionBounds.width).toBeGreaterThan(bannerBounds.x + bannerBounds.width - 24);

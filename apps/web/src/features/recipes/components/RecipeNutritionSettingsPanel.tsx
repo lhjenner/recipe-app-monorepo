@@ -49,7 +49,6 @@ export default function RecipeNutritionSettingsPanel({ recipeId }: { recipeId: s
             {isIncomplete && (
               <p>
                 Nutrition information is incomplete.
-                {hasPerServingEnergy && ' Partial subtotal shown.'}
               </p>
             )}
             <button
