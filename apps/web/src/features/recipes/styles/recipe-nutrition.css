@@ -57,10 +57,11 @@
   margin-block: 4px;
 }
 
-.recipe-nutrition-editor summary {
+.recipe-nutrition-section > summary {
   cursor: pointer;
-  padding-block: 12px;
-  font-weight: var(--font-weight-semibold);
+  padding-block: 1em;
+  font-size: 1.17em;
+  font-weight: var(--font-weight-bold);
 }
 
 .recipe-nutrition-form,
@@ -139,16 +140,6 @@
 .recipe-nutrition-error,
 .recipe-nutrition-field-errors {
   color: var(--color-danger);
-}
-
-.recipe-nutrition-summary {
-  padding: 16px;
-  border-radius: 6px;
-  background: var(--color-muted-surface);
-}
-
-.recipe-nutrition-summary p {
-  margin: 8px 0;
 }
 
 .recipe-nutrition-actions {

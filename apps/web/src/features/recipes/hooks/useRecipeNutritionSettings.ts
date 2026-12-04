@@ -16,7 +16,6 @@ import { RecipeApiError } from '../services/recipesApi';
 
 export function useRecipeNutritionSettings(recipeId: string) {
   const [loadResult, setLoadResult] = useState<LoadResult | null>(null);
-  const [previewServings, setPreviewServings] = useState('1');
   const [formDraft, setFormDraft] = useState<FormDraft | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<SaveError | null>(null);
@@ -60,7 +59,7 @@ export function useRecipeNutritionSettings(recipeId: string) {
     setIsSaving(true);
     setSaveError(null);
     try {
-      const request = makeRequest(settings, yieldDraft, lineDrafts, previewServings);
+      const request = makeRequest(settings, yieldDraft, lineDrafts);
       const updatedSettings = await updateRecipeNutritionSettings(recipeId, request);
       setLoadResult({ requestKey, settings: updatedSettings });
       setFormDraft(createFormDraft(updatedSettings, requestKey));
@@ -84,8 +83,6 @@ export function useRecipeNutritionSettings(recipeId: string) {
     isSaving,
     yieldDraft,
     lineDrafts,
-    previewServings,
-    setPreviewServings,
     setYieldDraft: (value: string) => setFormDraft({
       requestKey,
       yieldValue: value,

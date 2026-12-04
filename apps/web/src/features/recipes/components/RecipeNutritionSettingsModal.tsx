@@ -3,7 +3,6 @@ import { toTitleCase } from '../../../shared/utils/titleCase';
 import type { useRecipeNutritionSettings } from '../hooks/useRecipeNutritionSettings';
 import type { RecipeNutritionSettings } from '../services/recipeNutritionApi';
 import RecipeNutritionLineEditor from './RecipeNutritionLineEditor';
-import RecipeNutritionPreview from './RecipeNutritionPreview';
 
 interface RecipeNutritionSettingsModalProps {
   nutrition: ReturnType<typeof useRecipeNutritionSettings>;
@@ -42,26 +41,28 @@ export default function RecipeNutritionSettingsModal({
       ) : settings.yieldServings === null && (
         <p>A confirmed yield is required before per-serving energy can be calculated.</p>
       )}
-      {missingLines.length > 0 ? (
-        <>
-          <h3>Missing Ingredient information</h3>
-          <ul className="recipe-nutrition-missing" aria-label="Ingredients needing nutrition information">
-            {missingLines.map((line) => (
-              <li key={line.recipeStepItemId}>
-                <strong>{toTitleCase(line.ingredientName)}</strong>
-                <p>Source amount: {line.sourceQuantityText ?? '—'} {line.sourceUnitText ?? ''}</p>
-                {line.hasStaleResolution && (
-                  <p>The saved resolution is stale because this source line changed.</p>
-                )}
-                {line.unresolvedReason && <p>{line.unresolvedReason}</p>}
-              </li>
-            ))}
-          </ul>
-          <p>Unresolved Ingredient lines are excluded from the per-serving subtotal.</p>
-        </>
-      ) : <p>No missing Ingredient information.</p>}
+      <details className="recipe-nutrition-section" open>
+        <summary>Missing Ingredient information</summary>
+        {missingLines.length > 0 ? (
+          <>
+            <ul className="recipe-nutrition-missing" aria-label="Ingredients needing nutrition information">
+              {missingLines.map((line) => (
+                <li key={line.recipeStepItemId}>
+                  <strong>{toTitleCase(line.ingredientName)}</strong>
+                  <p>Source amount: {line.sourceQuantityText ?? '—'} {line.sourceUnitText ?? ''}</p>
+                  {line.hasStaleResolution && (
+                    <p>The saved resolution is stale because this source line changed.</p>
+                  )}
+                  {line.unresolvedReason && <p>{line.unresolvedReason}</p>}
+                </li>
+              ))}
+            </ul>
+            <p>Unresolved Ingredient lines are excluded from the per-serving subtotal.</p>
+          </>
+        ) : <p>No missing Ingredient information.</p>}
+      </details>
 
-      <details className="recipe-nutrition-editor">
+      <details className="recipe-nutrition-section">
         <summary>Edit nutrition settings</summary>
         <form className="recipe-nutrition-form" onSubmit={(event) => void nutrition.save(event)}>
           <fieldset disabled={nutrition.isSaving}>
@@ -106,11 +107,6 @@ export default function RecipeNutritionSettingsModal({
                 messages.map((message) => <li key={`${field}:${message}`}>{message}</li>))}
             </ul>
           )}
-          <RecipeNutritionPreview
-            settings={settings}
-            servings={nutrition.previewServings}
-            onServingsChange={nutrition.setPreviewServings}
-          />
           <div className="recipe-nutrition-actions">
             <button className="btn btn-primary" type="submit" disabled={nutrition.isSaving}>
               {nutrition.isSaving ? 'Saving…' : 'Save nutrition settings'}

@@ -75,21 +75,14 @@ export function makeRequest(
   settings: RecipeNutritionSettings,
   yieldValue: string,
   lineDrafts: Record<string, LineDraft>,
-  previewServings: string,
 ): UpdateRecipeNutritionSettingsRequest {
   const parsedYield = yieldValue.trim() === '' ? null : Number(yieldValue);
-  const parsedPreview = previewServings.trim() === '' ? null : Number(previewServings);
 
-  if ((parsedYield !== null
-      && (!Number.isFinite(parsedYield)
-        || parsedYield <= 0
-        || parsedYield > 100_000
-        || (yieldValue.split('.')[1]?.length ?? 0) > 3))
-    || (parsedPreview !== null
-      && (!Number.isFinite(parsedPreview)
-        || parsedPreview <= 0
-        || parsedPreview > 100_000
-        || (previewServings.split('.')[1]?.length ?? 0) > 3))) {
+  if (parsedYield !== null
+    && (!Number.isFinite(parsedYield)
+      || parsedYield <= 0
+      || parsedYield > 100_000
+      || (yieldValue.split('.')[1]?.length ?? 0) > 3)) {
     throw new Error('Enter valid positive serving amounts.');
   }
 

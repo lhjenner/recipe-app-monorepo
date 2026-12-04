@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
   await mockAuthApi(page, { hasSession: true });
 });
 
-test('confirms a numeric yield and previews fractional servings without rewriting source text', async ({ page }) => {
+test('confirms a numeric yield without showing a consumed-servings preview', async ({ page }) => {
   await mockRecipeApi(page, { details: { [recipeId]: recipeDetail } });
   let settings = completeSettings(null, 0, recipeId);
   const updates: NutritionUpdate[] = [];
@@ -29,12 +29,14 @@ test('confirms a numeric yield and previews fractional servings without rewritin
   await page.getByRole('button', { name: 'View missing information', exact: true }).click();
   await page.getByText('Edit nutrition settings', { exact: true }).click();
   await expect(page.getByText('Imported serving text (unchanged): 4-6')).toBeVisible();
+  await expect(page.getByRole('spinbutton', { name: 'Preview consumed servings' })).toHaveCount(0);
+  await expect(page.getByText(/Preview energy:/)).toHaveCount(0);
   await page.getByRole('spinbutton', { name: 'Yield in servings' }).fill('4');
   await page.getByRole('button', { name: 'Save nutrition settings' }).click();
   await expect(page.getByText(/Calories per serve: 300 kcal/)).toBeVisible();
 
-  await page.getByRole('spinbutton', { name: 'Preview consumed servings' }).fill('1.5');
-  await expect(page.getByText(/Preview energy: 450 kcal · 1,?882\.8 kJ/)).toBeVisible();
+  await expect(page.getByRole('spinbutton', { name: 'Preview consumed servings' })).toHaveCount(0);
+  await expect(page.getByText(/Preview energy:/)).toHaveCount(0);
   expect(updates).toHaveLength(1);
   expect(updates[0]).toMatchObject({
     yieldServings: 4,
@@ -193,13 +195,29 @@ test('opens a missing-information list without showing resolved ingredients or e
     await expect(page.getByRole('textbox')).toHaveCount(0);
     await warning.click();
     const dialog = page.getByRole('dialog', { name: 'Recipe nutrition details' });
+    const missingHeading = dialog.getByText('Missing Ingredient information', { exact: true });
+    const editorHeading = dialog.getByText('Edit nutrition settings', { exact: true });
     const missing = dialog.getByRole('list', { name: 'Ingredients needing nutrition information' });
     await expect(missing).toContainText('Fresh Basil');
     await expect(missing).toContainText('The Ingredient density is missing.');
     await expect(missing).not.toContainText('Brown Rice');
     await expect(dialog.getByRole('textbox')).not.toBeVisible();
+    await missingHeading.focus();
+    await missingHeading.press('Enter');
+    await expect(missing).not.toBeVisible();
+    await editorHeading.click();
+    await expect(dialog.getByRole('spinbutton', { name: 'Yield in servings' })).toBeVisible();
+    await missingHeading.click();
+    await expect(missing).toBeVisible();
+    await expect(dialog.getByRole('spinbutton', { name: 'Yield in servings' })).toBeVisible();
+    const headingStyles = await Promise.all(
+      [missingHeading, editorHeading].map((heading) => heading.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return [style.fontFamily, style.fontSize, style.fontWeight, style.color];
+      })),
+    );
+    expect(headingStyles[0]).toEqual(headingStyles[1]);
     expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-    await dialog.getByText('Edit nutrition settings', { exact: true }).click();
     await dialog.getByRole('spinbutton', { name: 'Yield in servings' }).fill('5');
     expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     await page.keyboard.press('Escape');
