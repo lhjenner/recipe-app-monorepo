@@ -30,7 +30,7 @@ export default function RecipeNutritionSettingsModal({
           disabled={nutrition.isSaving}
           onClick={onClose}
         >
-          Close nutrition details
+          Close
         </button>
       </header>
       {settings.hasStaleYield ? (

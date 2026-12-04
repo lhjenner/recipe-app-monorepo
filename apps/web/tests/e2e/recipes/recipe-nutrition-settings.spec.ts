@@ -45,7 +45,9 @@ test('confirms a numeric yield without showing a consumed-servings preview', asy
     sourceFingerprint: 'a'.repeat(64),
   });
   await expect(page.getByText('Imported serving text (unchanged): 4-6')).toBeVisible();
-  await page.getByRole('button', { name: 'Close nutrition details' }).click();
+  const closeButton = page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true });
+  await expect(closeButton).toHaveClass(/\bbtn-secondary\b/);
+  await closeButton.click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText(/Calories per serve: 300 kcal/)).toBeVisible();
   await expect(page.getByText('Nutrition information is incomplete.', { exact: true })).toHaveCount(0);
@@ -131,7 +133,7 @@ test('keeps explicit line input and displays field errors until the resolution r
     .fill('Fresh basil is not used in this version.');
   await page.getByRole('button', { name: 'Save nutrition settings' }).click();
   await expect(page.getByText(/Explicitly excluded/)).toBeVisible();
-  await page.getByRole('button', { name: 'Close nutrition details' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByText('Calories per serve: 0 kcal · 0 kJ', { exact: true })).toBeVisible();
 });
 
@@ -217,6 +219,9 @@ test('opens a missing-information list without showing resolved ingredients or e
       })),
     );
     expect(headingStyles[0]).toEqual(headingStyles[1]);
+    const titleSize = await dialog.getByRole('heading', { name: 'Recipe nutrition details' })
+      .evaluate((element) => getComputedStyle(element).fontSize);
+    expect(titleSize).toBe(headingStyles[0]?.[1]);
     expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     await dialog.getByRole('spinbutton', { name: 'Yield in servings' }).fill('5');
     expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);

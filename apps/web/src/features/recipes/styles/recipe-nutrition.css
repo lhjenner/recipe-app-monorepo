@@ -57,10 +57,14 @@
   margin-block: 4px;
 }
 
+.recipe-nutrition-dialog-header h2,
+.recipe-nutrition-section > summary {
+  font-size: 1.17em;
+}
+
 .recipe-nutrition-section > summary {
   cursor: pointer;
   padding-block: 1em;
-  font-size: 1.17em;
   font-weight: var(--font-weight-bold);
 }
 
