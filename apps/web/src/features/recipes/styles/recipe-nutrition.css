@@ -1,0 +1,167 @@
+.recipe-nutrition-settings {
+  grid-column: 1 / -1;
+  margin: 0 0 28px;
+  padding: 18px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+  background: var(--color-surface);
+}
+
+.recipe-nutrition-settings h2 {
+  margin: 0 0 12px;
+  font-size: var(--font-size-lg);
+}
+
+.recipe-nutrition-settings > p {
+  margin-bottom: 12px;
+}
+
+.recipe-nutrition-dialog {
+  width: min(900px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.recipe-nutrition-dialog::backdrop {
+  background: var(--color-overlay);
+}
+
+.recipe-nutrition-dialog-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.recipe-nutrition-dialog-header h2 {
+  margin: 0;
+}
+
+.recipe-nutrition-missing {
+  padding-left: 24px;
+  overflow-wrap: anywhere;
+}
+
+.recipe-nutrition-missing li {
+  margin-block: 16px;
+}
+
+.recipe-nutrition-missing p {
+  margin-block: 4px;
+}
+
+.recipe-nutrition-dialog-header h2,
+.recipe-nutrition-section > summary {
+  font-size: 1.17em;
+}
+
+.recipe-nutrition-section > summary {
+  cursor: pointer;
+  padding-block: 1em;
+  font-weight: var(--font-weight-bold);
+}
+
+.recipe-nutrition-form,
+.recipe-nutrition-form fieldset {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.recipe-nutrition-form > fieldset,
+.recipe-nutrition-line {
+  padding: 16px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+}
+
+.recipe-nutrition-form legend {
+  padding-inline: 8px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.recipe-nutrition-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.recipe-nutrition-field input,
+.recipe-nutrition-field select {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 5px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.recipe-nutrition-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.recipe-nutrition-reason {
+  grid-column: 1 / -1;
+}
+
+.recipe-nutrition-line {
+  position: relative;
+  gap: 12px !important;
+  background: var(--color-muted-surface);
+}
+
+.recipe-nutrition-line > p {
+  margin: 0;
+}
+
+.recipe-nutrition-source,
+.recipe-nutrition-result {
+  color: var(--color-text-muted);
+}
+
+.recipe-nutrition-warning {
+  color: var(--color-danger);
+}
+
+.recipe-nutrition-controls > .btn {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+
+.recipe-nutrition-unresolved,
+.recipe-nutrition-error,
+.recipe-nutrition-field-errors {
+  color: var(--color-danger);
+}
+
+.recipe-nutrition-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 700px) {
+  .recipe-nutrition-settings {
+    padding: 14px;
+    border-color: var(--color-primary);
+  }
+
+  .recipe-nutrition-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .recipe-nutrition-dialog {
+    padding: 14px;
+  }
+}

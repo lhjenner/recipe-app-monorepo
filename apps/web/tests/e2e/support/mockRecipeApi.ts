@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test';
+import { completeSettings } from './mockRecipeNutritionApi.ts';
 
 export const recipeId = '019a0000-0000-7000-8000-000000000001';
 export const secondRecipeId = '019a0000-0000-7000-8000-000000000002';
@@ -124,6 +125,12 @@ export async function mockRecipeApi(
 
   await page.route('**/api/recipes**', async (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/nutrition-settings')) {
+      const id = url.pathname.split('/').at(-2) ?? '';
+      await route.fulfill({ json: completeSettings(null, 0, id) });
+      return;
+    }
+
     if (url.pathname.endsWith('/image')) {
       mock.imageRequests.push(url.pathname);
       if (options.imageResponse) {

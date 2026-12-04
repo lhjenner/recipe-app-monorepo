@@ -1099,6 +1099,95 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.RecipeNutritionResolution", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Grams")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)");
+
+                    b.Property<bool?>("IsIncluded")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("QuantityText")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RecipeStepItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SourceFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("UnitText")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecipeId", "OwnerUserId");
+
+                    b.HasIndex("RecipeStepItemId", "OwnerUserId");
+
+                    b.HasIndex("RecipeId", "RecipeStepItemId", "OwnerUserId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_RecipeNutritionResolutions_RecipeItemOwner");
+
+                    b.ToTable("RecipeNutritionResolutions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RecipeNutritionResolutions_GramsPositive", "\"Grams\" IS NULL OR (\"Grams\" > 0 AND \"Grams\" <= 100000)");
+
+                            t.HasCheckConstraint("CK_RecipeNutritionResolutions_Resolution", "((\"QuantityText\" IS NULL) = (\"UnitText\" IS NULL)) AND NOT (\"Grams\" IS NOT NULL AND \"QuantityText\" IS NOT NULL) AND (\"IsIncluded\" IS NULL OR \"Reason\" ~ '[^[:space:]]')");
+                        });
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.RecipeNutritionSetting", b =>
+                {
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<decimal?>("YieldServings")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)");
+
+                    b.Property<string>("YieldSourceFingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("RecipeId", "OwnerUserId");
+
+                    b.ToTable("RecipeNutritionSettings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RecipeNutritionSettings_YieldPositive", "\"YieldServings\" IS NULL OR (\"YieldServings\" > 0 AND \"YieldServings\" <= 100000)");
+                        });
+                });
+
             modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.RecipeStep", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1168,6 +1257,9 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "OwnerUserId")
+                        .HasName("AK_RecipeStepItems_Id_OwnerUserId");
 
                     b.HasIndex("IngredientId", "OwnerUserId");
 
@@ -1711,6 +1803,33 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Recipe");
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.RecipeNutritionResolution", b =>
+                {
+                    b.HasOne("RecipeApp.Api.Infrastructure.Persistence.Recipe", null)
+                        .WithMany()
+                        .HasForeignKey("RecipeId", "OwnerUserId")
+                        .HasPrincipalKey("Id", "OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RecipeApp.Api.Infrastructure.Persistence.RecipeStepItem", null)
+                        .WithMany()
+                        .HasForeignKey("RecipeStepItemId", "OwnerUserId")
+                        .HasPrincipalKey("Id", "OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.RecipeNutritionSetting", b =>
+                {
+                    b.HasOne("RecipeApp.Api.Infrastructure.Persistence.Recipe", null)
+                        .WithOne()
+                        .HasForeignKey("RecipeApp.Api.Infrastructure.Persistence.RecipeNutritionSetting", "RecipeId", "OwnerUserId")
+                        .HasPrincipalKey("RecipeApp.Api.Infrastructure.Persistence.Recipe", "Id", "OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.RecipeStep", b =>

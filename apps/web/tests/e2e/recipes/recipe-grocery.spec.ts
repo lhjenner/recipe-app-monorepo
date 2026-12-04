@@ -113,9 +113,10 @@ test('requires explicit repeat confirmation and removes only outstanding Recipe 
   const commands: Array<{ method: string; body: Record<string, unknown> }> = [];
   await mockRecipeGroceryApi(page, commands, true, true);
   await page.goto(`/recipes/${recipeId}`);
+  await expect(page.getByText('Nutrition information is incomplete.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Add to Grocery List', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('already on your Grocery List');
+  await expect(page.getByRole('dialog').getByRole('status')).toContainText('already on your Grocery List');
   await expect(page.getByRole('region', { name: 'Included Recipe Ingredients' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   expect(commands).toHaveLength(0);
