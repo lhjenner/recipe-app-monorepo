@@ -9,6 +9,7 @@ import RecipeStep from '../components/RecipeStep';
 import { useRecipeStepCompletion } from '../hooks/useRecipeStepCompletion';
 import RecipeGroceryActions from '../components/RecipeGroceryActions';
 import { useRecipeGroceryStatus } from '../hooks/useRecipeGroceryStatus';
+import RecipeNutritionSettingsPanel from '../components/RecipeNutritionSettingsPanel';
 
 function RecipeImage({
   recipeName,
@@ -125,6 +126,7 @@ function RecipeDetailPage() {
                 </div>
 
                 <RecipeMetadata recipe={details} />
+                <RecipeNutritionSettingsPanel key={details.id} recipeId={details.id} />
 
                 {details.image ? (
                   <RecipeImage

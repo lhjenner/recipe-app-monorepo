@@ -74,7 +74,6 @@ export type RecipeSummary = RecipeList['items'][number];
 export type RecipeStepItemKind = z.infer<typeof recipeStepItemKindSchema>;
 export type RecipeDetail = z.infer<typeof recipeDetailSchema>;
 export type RecipeImageMetadata = NonNullable<RecipeDetail['image']>;
-
 export class RecipeApiError extends Error {
   readonly status: number;
   readonly fieldErrors: Record<string, string[]>;
@@ -87,17 +86,19 @@ export class RecipeApiError extends Error {
   }
 }
 
-function invalidResponse(status: number): RecipeApiError {
+export function invalidResponse(status: number): RecipeApiError {
   return new RecipeApiError('The server returned an invalid recipe response.', status);
 }
 
-async function responseProblem(response: Response): Promise<z.infer<typeof problemDetailsSchema> | undefined> {
+export async function responseProblem(
+  response: Response,
+): Promise<z.infer<typeof problemDetailsSchema> | undefined> {
   const payload: unknown = await response.json().catch(() => undefined);
   const parsed = problemDetailsSchema.safeParse(payload);
   return parsed.success ? parsed.data : undefined;
 }
 
-async function getJson<T>(
+export async function getJson<T>(
   path: string,
   schema: z.ZodType<T>,
   signal?: AbortSignal,

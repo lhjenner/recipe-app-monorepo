@@ -16,6 +16,8 @@ public sealed class RecipeStepItemConfiguration : IEntityTypeConfiguration<Recip
         });
         item.HasKey(entity => entity.Id);
         item.Property(entity => entity.Id).ValueGeneratedNever();
+        item.HasAlternateKey(entity => new { entity.Id, entity.OwnerUserId })
+            .HasName("AK_RecipeStepItems_Id_OwnerUserId");
         item.Property(entity => entity.Kind).HasConversion<int>();
         item.Property(entity => entity.Text).IsRequired();
         item.HasIndex(entity => new { entity.RecipeStepId, entity.Position })

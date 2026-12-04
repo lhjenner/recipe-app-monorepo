@@ -383,6 +383,8 @@ Capture these as future product requirements, not initial acceptance criteria or
 | S5 | [#98](https://github.com/lhjenner/recipe-app-monorepo/issues/98) | Actual weight CRUD and pure gap/rolling-average calculations | AC-25-26, 30-34; S1; independent of Recipe nutrition once profile contracts exist |
 | S6 | [#100](https://github.com/lhjenner/recipe-app-monorepo/issues/100) | On-demand modal, energy/weight graphs, responsive accessibility and end-to-end journeys | AC-27-36, 38, 40; S4-S5 |
 
+S3 implementation note: Recipe yield, preview-serving and explicit gram inputs accept positive values with at most three decimal places. Calculated energy is summed before normalization to six decimal places and displayed to one decimal place. Incomplete calculations are labelled as known subtotals, never complete totals; imported serving text remains unchanged when a numeric yield is confirmed.
+
 Blocking prerequisites are recorded natively on the GitHub stories. Each story reproduces its applicable acceptance criteria; shared criteria identify layer-specific responsibilities, not a claim that a foundation story completes the corresponding E2E behavior.
 
 - Write focused failing calculation tests/BDD scenarios before implementation. Cover exact serving equivalence, unit conversion, unresolved nutrition, snapshot stability and the specified midpoint/calendar-average algorithm.

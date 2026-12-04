@@ -19,6 +19,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Recipe> Recipes => Set<Recipe>();
     public DbSet<RecipeStep> RecipeSteps => Set<RecipeStep>();
     public DbSet<RecipeStepItem> RecipeStepItems => Set<RecipeStepItem>();
+    public DbSet<RecipeNutritionSetting> RecipeNutritionSettings => Set<RecipeNutritionSetting>();
+    public DbSet<RecipeNutritionResolution> RecipeNutritionResolutions => Set<RecipeNutritionResolution>();
     public DbSet<RecipeTag> RecipeTags => Set<RecipeTag>();
     public DbSet<RecipeImage> RecipeImages => Set<RecipeImage>();
     public DbSet<RecipeImportProvenance> RecipeImportProvenance => Set<RecipeImportProvenance>();

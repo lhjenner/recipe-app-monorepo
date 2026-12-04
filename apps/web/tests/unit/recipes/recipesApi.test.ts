@@ -5,6 +5,10 @@ import {
   getRecipeList,
   RecipeApiError,
 } from '../../../src/features/recipes/services/recipesApi';
+import {
+  getRecipeNutritionSettings,
+  updateRecipeNutritionSettings,
+} from '../../../src/features/recipes/services/recipeNutritionApi';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -40,6 +44,39 @@ const validDetail = {
     height: 480,
     sha256: 'a'.repeat(64),
   },
+};
+const nutritionSettings = {
+  recipeId,
+  sourceFingerprint: 'a'.repeat(64),
+  recipeVersion: 4,
+  settingsVersion: 2,
+  servingsText: '4-6',
+  yieldServings: 4,
+  hasStaleYield: false,
+  totalEnergyKcal: 1200,
+  totalEnergyKj: 5020.8,
+  energyPerServingKcal: 300,
+  energyPerServingKj: 1255.2,
+  completeness: 'complete',
+  lineCompleteness: 'complete',
+  lines: [{
+    recipeStepItemId: '019a0000-0000-7000-8000-000000000011',
+    ingredientId: '019a0000-0000-7000-8000-000000000013',
+    ingredientName: 'Rice',
+    sourceQuantityText: '100',
+    sourceUnitText: 'g',
+    resolutionQuantityText: null,
+    resolutionUnitText: null,
+    resolutionGrams: null,
+    isIncluded: null,
+    reason: null,
+    sourceFingerprint: 'b'.repeat(64),
+    hasStaleResolution: false,
+    grams: 100,
+    energyKcal: 1200,
+    energyKj: 5020.8,
+    unresolvedReason: null,
+  }],
 };
 
 test('requests and validates a paged Recipe list', async () => {
@@ -154,6 +191,67 @@ test('preserves paging validation errors from Problem Details', async () => {
     .rejects.toMatchObject({
       status: 400,
       fieldErrors: { Page: ['Page must not exceed the last page of results.'] },
+    });
+});
+
+test('reads and validates owner-scoped Recipe nutrition settings', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(
+    JSON.stringify(nutritionSettings),
+    { status: 200 },
+  ));
+  vi.stubGlobal('fetch', fetchMock);
+  const controller = new AbortController();
+
+  const result = await getRecipeNutritionSettings(recipeId, controller.signal);
+
+  expect(fetchMock).toHaveBeenCalledWith(
+    `/api/recipes/${recipeId}/nutrition-settings`,
+    expect.objectContaining({ credentials: 'same-origin', signal: controller.signal }),
+  );
+  expect(result.energyPerServingKcal).toBe(300);
+  expect(result.lines[0]?.sourceFingerprint).toBe('b'.repeat(64));
+});
+
+test('updates Recipe nutrition settings with version tokens and field errors', async () => {
+  const request = {
+    recipeVersion: 4,
+    sourceFingerprint: 'a'.repeat(64),
+    settingsVersion: 2,
+    yieldServings: 4,
+    lines: [{
+      recipeStepItemId: '019a0000-0000-7000-8000-000000000011',
+      quantityText: null,
+      unitText: null,
+      grams: 25,
+      isIncluded: true,
+      reason: 'Confirmed portion.',
+    }],
+  };
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify(nutritionSettings), { status: 200 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify({
+      status: 400,
+      title: 'Invalid nutrition settings',
+      errors: { 'Lines[0].Reason': ['A reason is required.'] },
+    }), { status: 400, headers: { 'Content-Type': 'application/problem+json' } }));
+  vi.stubGlobal('fetch', fetchMock);
+
+  await expect(updateRecipeNutritionSettings(recipeId, request))
+    .resolves.toMatchObject({ energyPerServingKcal: 300 });
+  expect(fetchMock).toHaveBeenCalledWith(
+    `/api/recipes/${recipeId}/nutrition-settings`,
+    expect.objectContaining({
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    }),
+  );
+  await expect(updateRecipeNutritionSettings(recipeId, request))
+    .rejects.toMatchObject({
+      name: 'RecipeApiError',
+      status: 400,
+      fieldErrors: { 'Lines[0].Reason': ['A reason is required.'] },
     });
 });
 
