@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import PageTitle from '../../../shared/components/PageTitle';
+import { useConfirmDialog } from '../../../shared/hooks/useConfirmDialog';
 import { toTitleCase } from '../../../shared/utils/titleCase';
 import { getAucklandToday } from '../../grocery-list/models/groceryDate';
+import { formatWeightKg } from '../models/weightDisplay';
 import {
   createDiaryProfile,
+  deleteDiaryWeight,
   renameDiaryProfile,
   setDiaryProfileArchived,
   setDiaryWeight,
@@ -23,9 +26,17 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
   const [date, setDate] = useState(getAucklandToday);
   const { day, error: dayError, reloadDay } = useDiaryDay(selectedId, date);
   const [name, setName] = useState('');
-  const [weight, setWeight] = useState('');
+  const [weightDraft, setWeightDraft] = useState<{
+    profileId: string;
+    date: string;
+    value: string;
+  } | null>(null);
   const [mutationError, setError] = useState('');
+  const { confirm, confirmDialog } = useConfirmDialog();
   const error = mutationError || profileError || dayError;
+  const weight = weightDraft?.profileId === selectedId && weightDraft.date === date
+    ? weightDraft.value
+    : day?.weightKg == null ? '' : formatWeightKg(day.weightKg);
 
   async function createProfile() {
     setError('');
@@ -71,10 +82,31 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
     }
     try {
       await setDiaryWeight(selectedId, date, parsed, day?.weightVersion ?? null);
-      setWeight('');
+      setWeightDraft(null);
       reloadDay();
     } catch (caught) {
       setError(caught instanceof DiaryApiError ? caught.message : 'Could not save the weight.');
+    }
+  }
+
+  async function removeWeight() {
+    const version = day?.weightVersion;
+    if (!selectedId || version == null) return;
+    const confirmed = await confirm({
+      title: 'Delete this weight record?',
+      message: 'This removes the actual measurement for the selected date.',
+      confirmLabel: 'Delete weight',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
+
+    setError('');
+    try {
+      await deleteDiaryWeight(selectedId, date, version);
+      setWeightDraft({ profileId: selectedId, date, value: '' });
+      reloadDay();
+    } catch (caught) {
+      setError(caught instanceof DiaryApiError ? caught.message : 'Could not delete the weight.');
     }
   }
 
@@ -127,13 +159,32 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
                   <div className="food-diary-form-row">
                     <div className="food-diary-field">
                       <label htmlFor="diary-weight">Weight (kg)</label>
-                      <input id="diary-weight" type="number" min="0.001" max="999.999" step="0.001"
-                        value={weight} onChange={(event) => setWeight(event.target.value)} />
+                      <input id="diary-weight" type="number" min="0.1" max="200" step="0.1"
+                        value={weight}
+                        onChange={(event) => setWeightDraft({
+                          profileId: selectedId,
+                          date,
+                          value: event.target.value,
+                        })} />
                     </div>
                     <button className="btn btn-primary" type="button" onClick={saveWeight}>Save weight</button>
+                    {day?.weightVersion != null && (
+                      <button className="btn btn-danger-secondary" type="button" onClick={() => void removeWeight()}>
+                        Delete weight
+                      </button>
+                    )}
                   </div>
                   {day?.weightKg !== null && day?.weightKg !== undefined && (
-                    <p>{day.weightKg.toFixed(3)} kg</p>
+                    <p>Actual measurement: {formatWeightKg(day.weightKg)} kg</p>
+                  )}
+                  {day && (
+                    <p>
+                      {day.weightAverage.averageKg === null
+                        ? `Seven-day average: unavailable (${day.weightAverage.availableDays} of 7 days).`
+                        : `Seven-day average: ${formatWeightKg(day.weightAverage.averageKg)} kg `
+                          + `(${day.weightAverage.availableDays} of 7 days, `
+                          + `${day.weightAverage.estimatedDays} estimated).`}
+                    </p>
                   )}
                 </section>
               )}
@@ -170,6 +221,7 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
           )}
         </section>
       </main>
+      {confirmDialog}
     </>
   );
 }

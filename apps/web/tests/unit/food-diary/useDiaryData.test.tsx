@@ -25,6 +25,7 @@ const day: DiaryDay = {
   date: '2026-12-01',
   weightKg: 80,
   weightVersion: 1,
+  weightAverage: { averageKg: 80, availableDays: 1, estimatedDays: 0 },
   meals: [],
 };
 

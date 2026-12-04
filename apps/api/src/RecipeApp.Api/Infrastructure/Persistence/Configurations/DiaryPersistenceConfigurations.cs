@@ -70,10 +70,10 @@ public sealed class WeightRecordConfiguration : IEntityTypeConfiguration<WeightR
     {
         weight.ToTable("WeightRecords", table => table.HasCheckConstraint(
             "CK_WeightRecords_Positive",
-            "\"WeightKg\" > 0 AND \"WeightKg\" <= 999.999"));
+            "\"WeightKg\" > 0 AND \"WeightKg\" <= 200"));
         weight.HasKey(entity => entity.Id);
         weight.Property(entity => entity.Id).ValueGeneratedNever();
-        weight.Property(entity => entity.WeightKg).HasPrecision(9, 3).IsRequired();
+        weight.Property(entity => entity.WeightKg).HasPrecision(4, 1).IsRequired();
         weight.Property(entity => entity.Version).IsRowVersion();
         weight.HasAlternateKey(entity => new { entity.Id, entity.OwnerUserId })
             .HasName("AK_WeightRecords_Id_OwnerUserId");

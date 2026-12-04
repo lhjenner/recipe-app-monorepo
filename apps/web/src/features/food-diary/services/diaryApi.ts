@@ -34,11 +34,20 @@ const mealSchema = z.object({
   entries: z.array(entrySchema),
 });
 
+const weightAverageSchema = z.object({
+  averageKg: z.number().positive().nullable(),
+  availableDays: z.number().int().min(0).max(7),
+  estimatedDays: z.number().int().min(0).max(7),
+}).refine((average) =>
+  average.estimatedDays <= average.availableDays
+  && (average.availableDays === 0) === (average.averageKg === null));
+
 const daySchema = z.object({
   profileId: z.uuid(),
   date: z.iso.date(),
   weightKg: z.number().nullable(),
   weightVersion: z.number().int().nonnegative().nullable(),
+  weightAverage: weightAverageSchema,
   meals: z.array(mealSchema),
 });
 
@@ -64,6 +73,7 @@ async function readProblem(response: Response, fallback: string): Promise<DiaryA
     : {};
   const detail = problem && typeof problem === 'object'
     ? (problem as { title?: string; detail?: string }).detail
+      ?? Object.values(errors).flat()[0]
       ?? (problem as { title?: string }).title
     : null;
   return new DiaryApiError(detail ?? fallback, response.status, errors);
@@ -138,4 +148,16 @@ export async function setDiaryWeight(
     { weightKg, version },
   );
   if (!response.ok) throw await readProblem(response, 'Could not save the weight.');
+}
+
+export async function deleteDiaryWeight(
+  profileId: string,
+  date: string,
+  version: number,
+): Promise<void> {
+  const response = await send(
+    `/api/diary-profiles/${profileId}/weights/${date}?version=${version}`,
+    'DELETE',
+  );
+  if (!response.ok) throw await readProblem(response, 'Could not delete the weight.');
 }

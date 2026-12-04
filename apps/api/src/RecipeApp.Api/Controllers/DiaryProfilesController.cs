@@ -7,7 +7,7 @@ namespace RecipeApp.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/diary-profiles")]
-public sealed class DiaryProfilesController(IDiaryService diary) : ControllerBase
+public sealed class DiaryProfilesController(IDiaryService diary, IDiaryWeightService weights) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType<DiaryProfileListResponse>(StatusCodes.Status200OK)]
@@ -126,7 +126,7 @@ public sealed class DiaryProfilesController(IDiaryService diary) : ControllerBas
         UpdateDiaryWeightRequest request,
         CancellationToken cancellationToken)
     {
-        var (result, status, errors) = await diary.SetWeightAsync(id, date, request, cancellationToken);
+        var (result, status, errors) = await weights.SetWeightAsync(id, date, request, cancellationToken);
         if (status == StatusCodes.Status400BadRequest)
         {
             foreach (var error in errors!)
@@ -151,7 +151,7 @@ public sealed class DiaryProfilesController(IDiaryService diary) : ControllerBas
         [FromQuery] uint? version,
         CancellationToken cancellationToken)
     {
-        var (success, status) = await diary.DeleteWeightAsync(id, date, version, cancellationToken);
+        var (success, status) = await weights.DeleteWeightAsync(id, date, version, cancellationToken);
         return status == StatusCodes.Status204NoContent && success
             ? NoContent()
             : StatusCode(status);

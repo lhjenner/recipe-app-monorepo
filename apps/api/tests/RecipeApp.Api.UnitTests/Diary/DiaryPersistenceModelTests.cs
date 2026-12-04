@@ -1,5 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using RecipeApp.Api.Infrastructure.Persistence;
 
 namespace RecipeApp.Api.UnitTests.Diary;
@@ -34,7 +36,7 @@ public sealed class DiaryPersistenceModelTests
             .Properties.Select(property => property.Name)
             .Should().Equal(nameof(DiaryEntry.MealId), nameof(DiaryEntry.OwnerUserId));
 
-        var weight = _db.Model.FindEntityType(typeof(WeightRecord))!;
+        var weight = _db.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(WeightRecord))!;
         weight.GetIndexes()
             .Single(index => index.GetDatabaseName() == "IX_WeightRecords_ProfileDate")
             .IsUnique.Should().BeTrue();
@@ -56,9 +58,12 @@ public sealed class DiaryPersistenceModelTests
         var profile = _db.Model.FindEntityType(typeof(DiaryProfile))!;
         profile.FindProperty(nameof(DiaryProfile.DisplayName))!.GetMaxLength().Should().Be(200);
 
-        var weight = _db.Model.FindEntityType(typeof(WeightRecord))!;
+        var weight = _db.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(WeightRecord))!;
         var property = weight.FindProperty(nameof(WeightRecord.WeightKg))!;
-        property.GetPrecision().Should().Be(9);
-        property.GetScale().Should().Be(3);
+        property.GetPrecision().Should().Be(4);
+        property.GetScale().Should().Be(1);
+        weight.GetCheckConstraints()
+            .Single(constraint => constraint.Name == "CK_WeightRecords_Positive")
+            .Sql.Should().Contain("\"WeightKg\" <= 200");
     }
 }
