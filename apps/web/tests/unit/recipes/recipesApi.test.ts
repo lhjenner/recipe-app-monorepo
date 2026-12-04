@@ -53,6 +53,7 @@ const nutritionSettings = {
   servingsText: '4-6',
   yieldServings: 4,
   hasStaleYield: false,
+  usesRecipeServings: false,
   totalEnergyKcal: 1200,
   totalEnergyKj: 5020.8,
   energyPerServingKcal: 300,

@@ -10,6 +10,7 @@ public sealed record RecipeNutritionSettingsResponse(
     string? ServingsText,
     decimal? YieldServings,
     bool HasStaleYield,
+    bool UsesRecipeServings,
     decimal? TotalEnergyKcal,
     decimal? TotalEnergyKj,
     decimal? EnergyPerServingKcal,

@@ -1,104 +1,15 @@
 import { expect, test } from '@playwright/test';
 import { mockAuthApi } from '../support/mockAuthApi.ts';
 import { mockRecipeApi, recipeDetail, recipeId } from '../support/mockRecipeApi.ts';
-
-interface NutritionLine {
-  recipeStepItemId: string;
-  ingredientId: string;
-  ingredientName: string;
-  sourceQuantityText: string | null;
-  sourceUnitText: string | null;
-  resolutionQuantityText: string | null;
-  resolutionUnitText: string | null;
-  resolutionGrams: number | null;
-  isIncluded: boolean | null;
-  reason: string | null;
-  sourceFingerprint: string;
-  hasStaleResolution: boolean;
-  grams: number | null;
-  energyKcal: number | null;
-  energyKj: number | null;
-  unresolvedReason: string | null;
-}
-
-interface NutritionSettings {
-  recipeId: string;
-  sourceFingerprint: string;
-  recipeVersion: number;
-  settingsVersion: number;
-  servingsText: string | null;
-  yieldServings: number | null;
-  hasStaleYield: boolean;
-  totalEnergyKcal: number | null;
-  totalEnergyKj: number | null;
-  energyPerServingKcal: number | null;
-  energyPerServingKj: number | null;
-  completeness: 'complete' | 'partial' | 'unknown';
-  lineCompleteness: 'complete' | 'partial' | 'unknown';
-  lines: NutritionLine[];
-}
-
-interface NutritionUpdate {
-  recipeVersion: number;
-  sourceFingerprint: string;
-  settingsVersion: number;
-  yieldServings: number | null;
-  lines: Array<{
-    recipeStepItemId: string;
-    quantityText: string | null;
-    unitText: string | null;
-    grams: number | null;
-    isIncluded: boolean | null;
-    reason: string | null;
-  }>;
-}
+import { completeSettings, type NutritionUpdate } from '../support/mockRecipeNutritionApi.ts';
 
 test.beforeEach(async ({ page }) => {
   await mockAuthApi(page, { hasSession: true });
 });
 
-function completeSettings(
-  yieldServings: number | null,
-  settingsVersion: number,
-): NutritionSettings {
-  return {
-    recipeId,
-    sourceFingerprint: 'a'.repeat(64),
-    recipeVersion: 7,
-    settingsVersion,
-    servingsText: '4-6',
-    yieldServings,
-    hasStaleYield: false,
-    totalEnergyKcal: 1200,
-    totalEnergyKj: 5020.8,
-    energyPerServingKcal: yieldServings === null ? null : 300,
-    energyPerServingKj: yieldServings === null ? null : 1255.2,
-    completeness: yieldServings === null ? 'unknown' : 'complete',
-    lineCompleteness: 'complete',
-    lines: [{
-      recipeStepItemId: '019a0000-0000-7000-8000-000000000011',
-      ingredientId: '019a0000-0000-7000-8000-000000000013',
-      ingredientName: 'brown rice',
-      sourceQuantityText: '100',
-      sourceUnitText: 'g',
-      resolutionQuantityText: null,
-      resolutionUnitText: null,
-      resolutionGrams: null,
-      isIncluded: null,
-      reason: null,
-      sourceFingerprint: 'b'.repeat(64),
-      hasStaleResolution: false,
-      grams: 100,
-      energyKcal: 1200,
-      energyKj: 5020.8,
-      unresolvedReason: null,
-    }],
-  };
-}
-
 test('confirms a numeric yield and previews fractional servings without rewriting source text', async ({ page }) => {
   await mockRecipeApi(page, { details: { [recipeId]: recipeDetail } });
-  let settings = completeSettings(null, 0);
+  let settings = completeSettings(null, 0, recipeId);
   const updates: NutritionUpdate[] = [];
   await page.route('**/nutrition-settings', async (route) => {
     if (route.request().method() === 'GET') {
@@ -108,16 +19,19 @@ test('confirms a numeric yield and previews fractional servings without rewritin
 
     const request = route.request().postDataJSON() as NutritionUpdate;
     updates.push(request);
-    settings = completeSettings(request.yieldServings, settings.settingsVersion + 1);
+    settings = completeSettings(request.yieldServings, settings.settingsVersion + 1, recipeId);
     await route.fulfill({ status: 200, json: settings });
   });
   await page.goto(`/recipes/${recipeId}`);
 
-  await expect(page.getByRole('heading', { name: 'Recipe nutrition settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nutrition per serving' })).toBeVisible();
+  await expect(page.getByRole('spinbutton', { name: 'Yield in servings' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'View missing information', exact: true }).click();
+  await page.getByText('Edit nutrition settings', { exact: true }).click();
   await expect(page.getByText('Imported serving text (unchanged): 4-6')).toBeVisible();
   await page.getByRole('spinbutton', { name: 'Yield in servings' }).fill('4');
   await page.getByRole('button', { name: 'Save nutrition settings' }).click();
-  await expect(page.getByText(/Per serving: 300 kcal/)).toBeVisible();
+  await expect(page.getByText(/Calories per serve: 300 kcal/)).toBeVisible();
 
   await page.getByRole('spinbutton', { name: 'Preview consumed servings' }).fill('1.5');
   await expect(page.getByText(/Preview energy: 450 kcal · 1,?882\.8 kJ/)).toBeVisible();
@@ -129,11 +43,15 @@ test('confirms a numeric yield and previews fractional servings without rewritin
     sourceFingerprint: 'a'.repeat(64),
   });
   await expect(page.getByText('Imported serving text (unchanged): 4-6')).toBeVisible();
+  await page.getByRole('button', { name: 'Close nutrition details' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText(/Calories per serve: 300 kcal/)).toBeVisible();
+  await expect(page.getByText('Nutrition information is incomplete.', { exact: true })).toHaveCount(0);
 });
 
 test('keeps explicit line input and displays field errors until the resolution reason is supplied', async ({ page }) => {
   const optionalLineId = '019a0000-0000-7000-8000-000000000021';
-  const optionalSettings = completeSettings(null, 0);
+  const optionalSettings = completeSettings(null, 0, recipeId);
   optionalSettings.lineCompleteness = 'partial';
   optionalSettings.completeness = 'unknown';
   optionalSettings.energyPerServingKcal = null;
@@ -195,6 +113,8 @@ test('keeps explicit line input and displays field errors until the resolution r
   });
   await page.goto(`/recipes/${recipeId}`);
 
+  await page.getByRole('button', { name: 'View missing information', exact: true }).click();
+  await page.getByText('Edit nutrition settings', { exact: true }).click();
   await page.getByRole('spinbutton', { name: 'Yield in servings' }).fill('1');
   await page.getByRole('combobox', { name: 'Nutrition treatment for fresh basil' })
     .selectOption('exclude');
@@ -209,5 +129,113 @@ test('keeps explicit line input and displays field errors until the resolution r
     .fill('Fresh basil is not used in this version.');
   await page.getByRole('button', { name: 'Save nutrition settings' }).click();
   await expect(page.getByText(/Explicitly excluded/)).toBeVisible();
-  await expect(page.getByText(/Recipe energy/)).toBeVisible();
+  await page.getByRole('button', { name: 'Close nutrition details' }).click();
+  await expect(page.getByText('Calories per serve: 0 kcal · 0 kJ', { exact: true })).toBeVisible();
+});
+
+test('shows only per-serving energy until the complete recipe settings are requested', async ({ page }) => {
+  await mockRecipeApi(page);
+  const settings = { ...completeSettings(4, 1, recipeId), servingsText: '4', usesRecipeServings: true };
+  const updates: NutritionUpdate[] = [];
+  await page.route('**/nutrition-settings', async (route) => {
+    if (route.request().method() === 'PUT') {
+      updates.push(route.request().postDataJSON() as NutritionUpdate);
+    }
+    await route.fulfill({ json: settings });
+  });
+  await page.goto(`/recipes/${recipeId}`);
+
+  await expect(page.getByText(/Calories per serve: 300 kcal/)).toBeVisible();
+  await expect(page.getByText('Nutrition information is incomplete.', { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/1,?200 kcal/)).toHaveCount(0);
+  await expect(page.getByRole('spinbutton')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Nutrition settings' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Recipe nutrition details' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('No missing Ingredient information.')).toBeVisible();
+  await expect(dialog.getByRole('spinbutton')).not.toBeVisible();
+  await dialog.getByText('Edit nutrition settings', { exact: true }).click();
+  await expect(dialog.getByText(/Using the recipe's existing serving count automatically: 4/)).toBeVisible();
+  await expect(dialog.getByRole('spinbutton', { name: 'Yield in servings' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Save nutrition settings' }).click();
+  await expect.poll(() => updates).toHaveLength(1);
+  expect(updates[0]?.yieldServings).toBeNull();
+  await expect(dialog.getByRole('button', { name: 'Save nutrition settings' })).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Nutrition settings' })).toBeFocused();
+});
+
+test('opens a missing-information list without showing resolved ingredients or editors', async ({ page }) => {
+  const settings = completeSettings(4, 1, recipeId);
+  settings.completeness = 'partial';
+  settings.lineCompleteness = 'partial';
+  settings.lines.push({
+    ...settings.lines[0]!,
+    recipeStepItemId: '019a0000-0000-7000-8000-000000000021',
+    ingredientName: 'fresh basil',
+    grams: null,
+    energyKcal: null,
+    energyKj: null,
+    unresolvedReason: 'The Ingredient density is missing.',
+  });
+  await mockRecipeApi(page);
+  await page.route('**/nutrition-settings', (route) => route.fulfill({ json: settings }));
+
+  for (const width of [320, 375, 700, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/recipes/${recipeId}`);
+    await expect(page.getByText(/Calories per serve: 300 kcal/)).toBeVisible();
+    const panel = page.getByRole('region', { name: 'Nutrition per serving' });
+    expect((await panel.boundingBox())!.height).toBeLessThan(320);
+    await expect(panel.getByRole('status')).toContainText('Nutrition information is incomplete.');
+    const warning = page.getByRole('button', { name: 'View missing information', exact: true });
+    await expect(page.getByRole('textbox')).toHaveCount(0);
+    await warning.click();
+    const dialog = page.getByRole('dialog', { name: 'Recipe nutrition details' });
+    const missing = dialog.getByRole('list', { name: 'Ingredients needing nutrition information' });
+    await expect(missing).toContainText('Fresh Basil');
+    await expect(missing).toContainText('The Ingredient density is missing.');
+    await expect(missing).not.toContainText('Brown Rice');
+    await expect(dialog.getByRole('textbox')).not.toBeVisible();
+    expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await dialog.getByText('Edit nutrition settings', { exact: true }).click();
+    await dialog.getByRole('spinbutton', { name: 'Yield in servings' }).fill('5');
+    expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(warning).toBeFocused();
+    await warning.click();
+    await page.getByText('Edit nutrition settings', { exact: true }).click();
+    await expect(page.getByRole('spinbutton', { name: 'Yield in servings' })).toHaveValue('5');
+    await page.keyboard.press('Escape');
+  }
+});
+
+test('keeps wholly unknown nutrition unknown and reports stale yield and resolutions', async ({ page }) => {
+  const settings = completeSettings(4, 1, recipeId);
+  settings.hasStaleYield = true;
+  settings.completeness = 'unknown';
+  settings.lineCompleteness = 'unknown';
+  settings.energyPerServingKcal = null;
+  settings.energyPerServingKj = null;
+  settings.totalEnergyKcal = 0;
+  settings.totalEnergyKj = 0;
+  settings.lines[0] = {
+    ...settings.lines[0]!,
+    hasStaleResolution: true,
+    grams: null,
+    energyKcal: null,
+    energyKj: null,
+    unresolvedReason: 'The unit is not supported.',
+  };
+  await mockRecipeApi(page);
+  await page.route('**/nutrition-settings', (route) => route.fulfill({ json: settings }));
+  await page.goto(`/recipes/${recipeId}`);
+  await expect(page.getByText('Calories per serve: Unavailable')).toBeVisible();
+  await expect(page.getByText(/0 kcal/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'View missing information', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(/confirmed yield is stale/)).toBeVisible();
+  await expect(dialog.getByRole('list')).toContainText('Brown Rice');
+  await expect(dialog.getByRole('list')).toContainText('saved resolution is stale');
 });

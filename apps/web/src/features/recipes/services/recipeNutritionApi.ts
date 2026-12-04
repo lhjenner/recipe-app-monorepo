@@ -35,6 +35,7 @@ const nutritionSettingsSchema = z.object({
   servingsText: z.string().nullable(),
   yieldServings: z.number().positive().nullable(),
   hasStaleYield: z.boolean(),
+  usesRecipeServings: z.boolean(),
   totalEnergyKcal: z.number().nonnegative().nullable(),
   totalEnergyKj: z.number().nonnegative().nullable(),
   energyPerServingKcal: z.number().nonnegative().nullable(),

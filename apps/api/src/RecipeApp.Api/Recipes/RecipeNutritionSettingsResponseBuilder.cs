@@ -9,7 +9,8 @@ internal static class RecipeNutritionSettingsResponseBuilder
         RecipeNutritionSetting? setting,
         IReadOnlyDictionary<Guid, RecipeNutritionResolution> resolutions)
     {
-        var hasStaleYield = setting?.YieldServings is not null
+        var sourceYield = RecipeNutritionYield.FromSource(recipe.ServingsText);
+        var hasStaleYield = sourceYield is null && setting?.YieldServings is not null
             && !string.Equals(
                 setting.YieldSourceFingerprint,
                 RecipeNutritionSourceFingerprint.ForYield(recipe.ServingsText),
@@ -46,8 +47,9 @@ internal static class RecipeNutritionSettingsResponseBuilder
             recipe.Version,
             setting?.Version ?? 0,
             recipe.ServingsText,
-            setting?.YieldServings,
+            calculation.YieldServings ?? setting?.YieldServings,
             hasStaleYield,
+            sourceYield is not null,
             calculation.KnownSubtotalKcal,
             calculation.KnownSubtotalKj,
             calculation.EnergyPerServingKcal,

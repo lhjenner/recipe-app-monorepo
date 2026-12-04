@@ -101,9 +101,10 @@ public static partial class RecipeNutritionCalculator
         }
 
         var normalizedSubtotal = NormalizeEnergy(knownEnergyKcal);
-        var hasYield = confirmedYieldServings is > 0;
+        var yieldServings = RecipeNutritionYield.FromSource(recipe.ServingsText) ?? confirmedYieldServings;
+        var hasYield = yieldServings is > 0;
         var energyPerServing = hasYield
-            ? knownEnergyKcal / confirmedYieldServings!.Value
+            ? knownEnergyKcal / yieldServings!.Value
             : (decimal?)null;
         var consumedEnergy = hasYield && requestedServings is > 0
             ? energyPerServing!.Value * requestedServings.Value
@@ -120,7 +121,7 @@ public static partial class RecipeNutritionCalculator
             : RecipeNutritionCompleteness.Complete;
 
         return new RecipeNutritionCalculation(
-            confirmedYieldServings,
+            yieldServings,
             requestedServings,
             normalizedSubtotal,
             NormalizeEnergy(knownEnergyKcal * 4.184m),

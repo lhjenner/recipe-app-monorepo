@@ -119,7 +119,7 @@ export function makeRequest(
     recipeVersion: settings.recipeVersion,
     sourceFingerprint: settings.sourceFingerprint,
     settingsVersion: settings.settingsVersion,
-    yieldServings: parsedYield,
+    yieldServings: settings.usesRecipeServings ? null : parsedYield,
     lines,
   };
 }

@@ -26,3 +26,26 @@ Feature: Recipe nutrition settings
   Scenario: Nutrition settings require authentication
     When I request nutrition settings without signing in
     Then the nutrition settings response is unauthorized
+
+  Scenario: Use existing numeric serves without saving nutrition settings
+    Given a logged in user
+    And the user owns a recipe with an optional unresolved Ingredient
+    And the recipe serving text is "4"
+    When I request nutrition settings for that recipe
+    Then nutrition uses the recipe serving count 4 with per-serving energy 25
+    And no separate nutrition yield has been saved
+    Given the recipe serving text is "8"
+    When I request nutrition settings for that recipe
+    Then nutrition uses the recipe serving count 8 with per-serving energy 12.5
+
+  Scenario: Numeric source serves replace a previously confirmed ambiguous yield
+    Given a logged in user
+    And the user owns a recipe with an optional unresolved Ingredient
+    When I request nutrition settings for that recipe
+    And I confirm the yield and explicitly exclude the optional line
+    Given the recipe serving text is "5"
+    When I request nutrition settings for that recipe
+    Then nutrition uses the recipe serving count 5 with per-serving energy 20
+    Given the recipe serving text is "4-6"
+    When I request nutrition settings for that recipe
+    Then the saved nutrition settings show a complete per-serving calculation
