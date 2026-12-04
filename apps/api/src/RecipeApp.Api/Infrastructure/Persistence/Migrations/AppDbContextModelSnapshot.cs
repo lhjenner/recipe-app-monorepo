@@ -1433,8 +1433,8 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                         .HasColumnName("xmin");
 
                     b.Property<decimal>("WeightKg")
-                        .HasPrecision(9, 3)
-                        .HasColumnType("numeric(9,3)");
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)");
 
                     b.HasKey("Id");
 
@@ -1447,7 +1447,7 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
 
                     b.ToTable("WeightRecords", null, t =>
                         {
-                            t.HasCheckConstraint("CK_WeightRecords_Positive", "\"WeightKg\" > 0 AND \"WeightKg\" <= 999.999");
+                            t.HasCheckConstraint("CK_WeightRecords_Positive", "\"WeightKg\" > 0 AND \"WeightKg\" <= 200");
                         });
                 });
 

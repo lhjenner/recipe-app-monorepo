@@ -88,19 +88,20 @@ These are current implementation observations, not claims that diary functionali
 | D12 | The weight average uses seven calendar days, including midpoint estimates. This supersedes the earlier idea of using the last seven recorded weigh-ins. Clearly distinguish estimates and do not extrapolate before the first or after the latest actual reading. |
 | D13 | Defer photo-based energy estimation and diary-based weight-loss coaching. They require verified genuinely free usage and acceptable privacy; no provider, free allowance or custom training is assumed. |
 | D14 | Include saved meals in the initial release. A named saved meal is shared among diary profiles under one login and may combine master Ingredients, app Recipes and ad-hoc items. Logging it copies its saved amounts as separately editable diary entries; there is no whole-meal scaling requirement. Saved meals do not appear in the Recipes list. Changes to a template or a logged copy do not rewrite the other or previous history. |
+| D15 | Actual weight input and storage use one decimal place and are limited to 200 kg. Weight values and rolling averages display to one decimal place; calculations retain precision and round midpoint ties away from zero. |
 
 ### Implementation recommendations for draft review
 
-These fill details not explicitly settled during planning; they must not be mistaken for additional confirmed product decisions.
+These fill details not explicitly settled during planning. For S5 (#98), P1, P4, P5 and P8 are accepted; P3 and P6 are accepted with the weight-specific terms in D15. P2, P7 and P9 remain recommendations, not confirmed product decisions.
 
 | ID | Recommendation |
 |---|---|
 | P1 | Interpret diary dates, meal wall-clock times and "today" in `Pacific/Auckland`, consistent with PRD05. Store diary dates/times as explicit date/time values and audit timestamps in UTC; a meal time is a diary slot, not a uniquely identified UTC instant. |
 | P2 | Start on today with the last active profile, or the first active profile if the saved selection is unavailable. With no active profiles, show a create/restore prompt rather than silently creating a person. Allow archived-profile history viewing but require restoration before new entries or edits. |
-| P3 | Support positive decimal quantities and complete simple/mixed fractions for serving inputs. Reject malformed, negative, zero, overflowing or unrepresentable quantities explicitly. Match the existing three-decimal input precision for new serving weights, densities, decimal serving counts, kg readings and manually entered energy; preserve greater precision in calculations. |
+| P3 | Support positive decimal quantities and complete simple/mixed fractions for serving inputs. Reject malformed, negative, zero, overflowing or unrepresentable quantities explicitly. Match the existing three-decimal input precision for new serving weights, densities, decimal serving counts and manually entered energy; preserve greater precision in calculations. Weight precision and range follow D15. |
 | P4 | Use a full calendar-window average where available. If fewer than seven weight values exist in the window, average only available actual/estimated values and show the denominator, e.g. "Average (4 of 7 days)". If none exist, show no average. |
 | P5 | Show the diary's weight-average field for the seven-day window ending on the selected diary date. In the graph, compute the same window for every plotted date with a weight value. Default the modal to Weight and the last 30 calendar days, including today. |
-| P6 | Display energy to one decimal place and weight/weight averages to two decimals, rounding midpoint ties away from zero. Calculate totals and averages before display rounding. Keep at least six decimal places in persisted calculated energy, with a single documented normalization boundary. |
+| P6 | Display energy to one decimal place and weight/weight averages to one decimal place, rounding midpoint ties away from zero. Calculate totals and averages before display rounding. Keep at least six decimal places in persisted calculated energy, with a single documented normalization boundary. |
 | P7 | Use stable meal-ID ordering to break equal-time ties; do not merge equally timed meals automatically. Allow empty meals while composing, but require at least one entry for a saved meal. |
 | P8 | Restrict food/weight records to today or earlier; reject future dates. Require confirmation for destructive removals and preserve unsaved input on failed saves or navigation prompts. |
 | P9 | Profile display names are required, whitespace-normalized, case-insensitively unique per owner and at most 200 characters. Free-text food descriptions are required and at most 200 characters. Use existing Ingredient name limits for serving descriptions. |
@@ -282,7 +283,7 @@ All routes require authentication and use owner-scoped DTOs; identifiers in URLs
 
 ## 9. Acceptance Criteria
 
-Test types: Unit = xUnit/FluentAssertions for API calculations and Vitest where web behavior needs isolated tests; BDD = Reqnroll against isolated PostgreSQL; E2E = Playwright with role/test-ID selectors. Recommendations P1-P9 are draft acceptance behavior pending review.
+Test types: Unit = xUnit/FluentAssertions for API calculations and Vitest where web behavior needs isolated tests; BDD = Reqnroll against isolated PostgreSQL; E2E = Playwright with role/test-ID selectors. For S5, P1/P4/P5/P8 and the amended P3/P6 terms in D15 are accepted; P2/P7/P9 remain draft recommendations pending review.
 
 | ID | Given | When | Then | Test Type |
 |---|---|---|---|---|

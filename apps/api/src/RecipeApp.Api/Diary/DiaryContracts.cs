@@ -43,11 +43,17 @@ public sealed record DiaryWeightResponse(
     decimal WeightKg,
     uint Version);
 
+public sealed record DiaryDayWeightResponse(
+    decimal? WeightKg,
+    uint? WeightVersion,
+    WeightAverageSummary Average);
+
 public sealed record DiaryDayResponse(
     Guid ProfileId,
     DateOnly Date,
     decimal? WeightKg,
     uint? WeightVersion,
+    WeightAverageSummary WeightAverage,
     IReadOnlyList<DiaryMealResponse> Meals);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

@@ -63,6 +63,7 @@ builder.Services.AddScoped<GroceryPurchaseService>();
 builder.Services.AddScoped<GroceryPurchaseReversalService>();
 builder.Services.AddScoped<IGroceryWriteService, GroceryWriteService>();
 builder.Services.AddScoped<IDiaryService, DiaryService>();
+builder.Services.AddScoped<IDiaryWeightService, DiaryWeightService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ITicketStore, PostgresTicketStore>();
 builder.Services.AddOptions<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme)
