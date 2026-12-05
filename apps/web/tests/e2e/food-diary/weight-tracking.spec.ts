@@ -88,6 +88,51 @@ test('edits and confirms deletion of a weight while showing average metadata', a
   await expect(page.getByText('Actual measurement: 80.1 kg')).toBeVisible();
   await expect(page.getByText('Seven-day average: 78.7 kg (4 of 7 days, 2 estimated).')).toBeVisible();
 
+  for (const width of [1280, 320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const save = await page.getByRole('button', { name: 'Save weight' }).boundingBox();
+    const remove = await page.getByRole('button', { name: 'Delete weight' }).boundingBox();
+    expect(save).not.toBeNull();
+    expect(remove).not.toBeNull();
+    expect(Math.abs((save!.y + save!.height) - (remove!.y + remove!.height)))
+      .toBeLessThanOrEqual(1);
+    expect(remove!.x).toBeGreaterThanOrEqual(save!.x + save!.width);
+    expect(remove!.x + remove!.width).toBeLessThanOrEqual(width);
+    if (width <= 700) {
+      expect(Math.abs(save!.y - remove!.y)).toBeLessThanOrEqual(1);
+      const input = await page.getByRole('spinbutton', { name: 'Weight (kg)' }).boundingBox();
+      expect(input).not.toBeNull();
+      expect(input!.x + input!.width).toBeLessThanOrEqual(save!.x);
+      expect(Math.abs((input!.y + input!.height) - (save!.y + save!.height)))
+        .toBeLessThanOrEqual(1);
+      for (const control of [
+        page.getByRole('combobox', { name: 'Profile', exact: true }),
+        page.getByLabel('Date', { exact: true }),
+        page.getByRole('button', { name: 'Add Meal', exact: true }),
+      ]) {
+        const bounds = await control.boundingBox();
+        expect(bounds).not.toBeNull();
+        expect(Math.abs(input!.x - bounds!.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs((remove!.x + remove!.width) - (bounds!.x + bounds!.width)))
+          .toBeLessThanOrEqual(1);
+      }
+      for (const name of ['Save weight', 'Delete weight']) {
+        const button = page.getByRole('button', { name });
+        await expect(button.locator('svg')).toBeVisible();
+        await expect(button.getByText(name, { exact: true })).toBeHidden();
+        const bounds = await button.boundingBox();
+        expect(bounds!.width).toBeGreaterThanOrEqual(44);
+        expect(bounds!.height).toBeGreaterThanOrEqual(44);
+      }
+    } else {
+      for (const name of ['Save weight', 'Delete weight']) {
+        const button = page.getByRole('button', { name });
+        await expect(button.getByText(name, { exact: true })).toBeVisible();
+        await expect(button.locator('svg')).toBeHidden();
+      }
+    }
+  }
+
   await page.getByRole('spinbutton', { name: 'Weight (kg)' }).fill('80.12');
   await page.getByRole('button', { name: 'Save weight' }).click();
   await expect(page.getByRole('alert')).toHaveText('Weight may use at most one decimal place.');

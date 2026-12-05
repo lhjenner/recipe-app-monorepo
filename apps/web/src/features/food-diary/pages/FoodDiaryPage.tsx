@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import PageTitle from '../../../shared/components/PageTitle';
+import { Check, Trash2 } from '../../../shared/components/icons';
 import { useConfirmDialog } from '../../../shared/hooks/useConfirmDialog';
 import { toTitleCase } from '../../../shared/utils/titleCase';
 import { getAucklandToday } from '../../grocery-list/models/groceryDate';
@@ -158,7 +159,7 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
               {selected?.archivedAtUtc === null && (
                 <section className="food-diary-section" aria-label="Actual weight">
                   <h2>Weight</h2>
-                  <div className="food-diary-form-row">
+                  <div className="food-diary-form-row food-diary-weight-row">
                     <div className="food-diary-field">
                       <label htmlFor="diary-weight">Weight (kg)</label>
                       <input id="diary-weight" type="number" min="0.1" max="200" step="0.1"
@@ -169,10 +170,16 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
                           value: event.target.value,
                         })} />
                     </div>
-                    <button className="btn btn-primary" type="button" onClick={saveWeight}>Save weight</button>
+                    <button className="btn btn-primary btn-responsive-icon" type="button"
+                      aria-label="Save weight" title="Save weight" onClick={saveWeight}>
+                      <Check aria-hidden="true" />
+                      <span className="icon-button-label">Save weight</span>
+                    </button>
                     {day?.weightVersion != null && (
-                      <button className="btn btn-danger-secondary" type="button" onClick={() => void removeWeight()}>
-                        Delete weight
+                      <button className="btn btn-danger-secondary btn-responsive-icon" type="button"
+                        aria-label="Delete weight" title="Delete weight" onClick={() => void removeWeight()}>
+                        <Trash2 aria-hidden="true" />
+                        <span className="icon-button-label">Delete weight</span>
                       </button>
                     )}
                   </div>

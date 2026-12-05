@@ -11,6 +11,29 @@
   height: 20px;
 }
 
+.btn-responsive-icon svg {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .btn-responsive-icon {
+    width: 44px;
+    height: 44px;
+    padding: 10px;
+    flex: 0 0 44px;
+  }
+
+  .btn-responsive-icon svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+  }
+
+  .btn-responsive-icon .icon-button-label {
+    display: none;
+  }
+}
+
 .icon-button-tooltip {
   position: absolute;
   right: 0;

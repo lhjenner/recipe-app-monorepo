@@ -206,6 +206,7 @@ These are synthetic test fixtures, not nutritional claims or production seed val
 - Calculate and snapshot each copied entry using the same current source, manual-energy, completeness and validation rules as ordinary diary entries. Changes to a template or catalogue source affect future uses only; never silently recalculate previously logged snapshots.
 - Missing, archived, inaccessible or incompatible source data must be surfaced during selection/logging; do not silently omit items, substitute another source or invent energy. Preserve the user's pending input and offer an explicit correction or cancellation. Valid source updates use the normal current-source calculation rules.
 - Add/edit/delete the selected person's weight independently of meals; weight is not required to log food.
+- On mobile, place the weight input with Save (checkmark) and Delete (trash) icon buttons on one row, with the input filling the remaining space so the row aligns with the full-width Profile, Date and Add Meal controls. Reuse shared icons and icon styles, retain accessible button labels and touch targets, and keep text buttons on desktop.
 - Persist accepted records across navigation, reloads and API/database restarts. Expose loading, empty, save-failure, stale/conflict and retry states; no offline write queue.
 
 ### Graph modal

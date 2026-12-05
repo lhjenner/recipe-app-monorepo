@@ -153,4 +153,16 @@
   .food-diary-field {
     width: 100%;
   }
+
+  .food-diary-weight-row {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: end;
+    gap: 8px;
+  }
+
+  .food-diary-weight-row .food-diary-field {
+    flex: 1;
+    width: auto;
+  }
 }
