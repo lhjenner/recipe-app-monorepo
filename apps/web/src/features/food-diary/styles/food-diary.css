@@ -28,6 +28,17 @@
   min-width: 0;
 }
 
+.food-diary-date-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.food-diary-date-control input {
+  flex: 1;
+  min-width: 0;
+}
+
 .food-diary-field :where(input, select) {
   width: 100%;
   min-width: 0;

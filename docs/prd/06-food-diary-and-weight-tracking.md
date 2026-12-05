@@ -196,6 +196,7 @@ These are synthetic test fixtures, not nutritional claims or production seed val
 - Keep the selected person prominent in the dropdown and in record/edit dialogs. Profile records share their owner's Ingredient/Recipe catalogue, not each other's food or weight history.
 - Account-scope device preferences so another login on the same browser cannot inherit the previous account's profile selection.
 - Provide date navigation and a date picker; changing date/person prompts before discarding dirty input. Cancel superseded fetches and never render a late response under another person's heading.
+- On mobile only, flank the date picker with accessible previous-day and next-day chevron buttons, using shared icons/styles. Step by calendar day and disable forward navigation on today.
 - Meals show recorded time, derived meal number, entries, energy subtotal and any incompleteness warning. Change time/date, add/remove entries or remove the meal with the appropriate confirmation.
 - Choose Recipe/Ingredient with the shared lookup pattern. Display serving descriptions and calculated grams beside serving input so the conversion is inspectable before saving.
 - Ingredient/Recipe data correction is an explicit action, not an incidental consequence of saving a diary entry.

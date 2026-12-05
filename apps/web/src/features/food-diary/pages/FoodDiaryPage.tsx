@@ -17,6 +17,7 @@ import {
 } from '../services/diaryApi';
 import { useDiaryDay, useDiaryProfiles } from '../hooks/useDiaryData';
 import DiaryMealSection from '../components/DiaryMealSection';
+import DiaryDateSelector from '../components/DiaryDateSelector';
 
 interface FoodDiaryPageProps {
   userId: string;
@@ -150,11 +151,7 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
                     ))}
                   </select>
                 </div>
-                <div className="food-diary-field">
-                  <label htmlFor="diary-date">Date</label>
-                  <input id="diary-date" type="date" max={getAucklandToday()}
-                    value={date} onChange={(event) => setDate(event.target.value)} />
-                </div>
+                <DiaryDateSelector date={date} onChange={setDate} />
               </div>
               {selected?.archivedAtUtc === null && (
                 <section className="food-diary-section" aria-label="Actual weight">

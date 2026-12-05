@@ -15,7 +15,18 @@
   display: none;
 }
 
+.btn-icon.btn-mobile-icon {
+  display: none;
+}
+
 @media (max-width: 700px) {
+  .btn-icon.btn-mobile-icon {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    flex-basis: 44px;
+  }
+
   .btn-responsive-icon {
     width: 44px;
     height: 44px;
