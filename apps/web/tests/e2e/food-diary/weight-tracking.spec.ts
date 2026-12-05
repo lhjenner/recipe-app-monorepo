@@ -85,11 +85,15 @@ test('edits and confirms deletion of a weight while showing average metadata', a
   await page.goto('/food-diary');
   await expect(page.getByRole('heading', { name: 'Food Diary' })).toBeVisible();
   await expect(page.getByRole('spinbutton', { name: 'Weight (kg)' })).toHaveValue('80.1');
-  await expect(page.getByText('Actual measurement: 80.1 kg')).toBeVisible();
+  await expect(page.getByText(/^Actual measurement:/)).toHaveCount(0);
   await expect(page.getByText('Seven-day average: 78.7 kg (4 of 7 days, 2 estimated).')).toBeVisible();
 
   for (const width of [1280, 320, 390]) {
     await page.setViewportSize({ width, height: 844 });
+    const weightSection = page.getByRole('region', { name: 'Actual weight' });
+    await expect(weightSection.getByRole('heading', { name: 'Weight (kg)', exact: true }))
+      .toBeVisible();
+    await expect(weightSection.locator('label')).toHaveCount(0);
     const save = await page.getByRole('button', { name: 'Save weight' }).boundingBox();
     const remove = await page.getByRole('button', { name: 'Delete weight' }).boundingBox();
     expect(save).not.toBeNull();
@@ -140,7 +144,9 @@ test('edits and confirms deletion of a weight while showing average metadata', a
 
   await page.getByRole('spinbutton', { name: 'Weight (kg)' }).fill('80.2');
   await page.getByRole('button', { name: 'Save weight' }).click();
-  await expect(page.getByText('Actual measurement: 80.2 kg')).toBeVisible();
+  await expect.poll(() => weightKg).toBe(80.2);
+  await expect(page.getByRole('spinbutton', { name: 'Weight (kg)' })).toHaveValue('80.2');
+  await expect(page.getByText(/^Actual measurement:/)).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Delete weight' }).click();
   const dialog = page.getByRole('dialog', { name: 'Delete this weight record?' });

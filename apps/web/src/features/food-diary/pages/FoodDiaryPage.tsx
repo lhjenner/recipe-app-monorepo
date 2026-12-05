@@ -155,11 +155,11 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
               </div>
               {selected?.archivedAtUtc === null && (
                 <section className="food-diary-section" aria-label="Actual weight">
-                  <h2>Weight</h2>
+                  <h2 id="diary-weight-heading">Weight (kg)</h2>
                   <div className="food-diary-form-row food-diary-weight-row">
                     <div className="food-diary-field">
-                      <label htmlFor="diary-weight">Weight (kg)</label>
                       <input id="diary-weight" type="number" min="0.1" max="200" step="0.1"
+                        aria-labelledby="diary-weight-heading"
                         value={weight}
                         onChange={(event) => setWeightDraft({
                           profileId: selectedId,
@@ -180,9 +180,6 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
                       </button>
                     )}
                   </div>
-                  {day?.weightKg !== null && day?.weightKg !== undefined && (
-                    <p>Actual measurement: {formatWeightKg(day.weightKg)} kg</p>
-                  )}
                   {day && (
                     <p>
                       {day.weightAverage.averageKg === null
