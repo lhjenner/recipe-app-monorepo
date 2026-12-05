@@ -22,6 +22,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
           weightKg: null,
           weightVersion: null,
           weightAverage: { averageKg: null, availableDays: 0, estimatedDays: 0 },
+          previousWeightAverage: { averageKg: null, availableDays: 0, estimatedDays: 0 },
           meals,
         } });
       } else if (url.pathname.endsWith('/meals') && route.request().method() === 'POST') {

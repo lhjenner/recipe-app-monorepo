@@ -37,3 +37,14 @@ Feature: Daily weight records and trend summaries
     When the user saves the seven-day sample weights
     Then the selected day returns the specified weight average and estimate count
     And changing a gap anchor recomputes the selected-day average
+
+  Scenario: Compare consecutive seven-day windows
+    Given a logged in user
+    And the user creates a profile for weight tracking
+    When the user saves eight days of comparison weights
+    Then the current and previous averages use their respective seven-day windows
+
+  Scenario: No weight history leaves both comparison averages unavailable
+    Given a logged in user
+    And the user creates a profile for weight tracking
+    Then both weight comparison averages are unavailable

@@ -40,6 +40,7 @@ test('edits and confirms deletion of a weight while showing average metadata', a
           weightAverage: weightKg === null
             ? { averageKg: null, availableDays: 0, estimatedDays: 0 }
             : { averageKg: 78.65, availableDays: 4, estimatedDays: 2 },
+          previousWeightAverage: { averageKg: 79.05, availableDays: 3, estimatedDays: 1 },
           meals: [],
         },
       });
@@ -86,7 +87,13 @@ test('edits and confirms deletion of a weight while showing average metadata', a
   await expect(page.getByRole('heading', { name: 'Food Diary' })).toBeVisible();
   await expect(page.getByRole('spinbutton', { name: 'Weight (kg)' })).toHaveValue('80.1');
   await expect(page.getByText(/^Actual measurement:/)).toHaveCount(0);
-  await expect(page.getByText('Seven-day average: 78.7 kg (4 of 7 days, 2 estimated).')).toBeVisible();
+  const currentAverage = page.getByRole('group', { name: '7-day average', exact: true });
+  const previousAverage = page.getByRole('group', { name: 'Previous average', exact: true });
+  await expect(currentAverage.getByText('78.7 kg', { exact: true })).toBeVisible();
+  await expect(page.getByText(/\d+ of 7 days/)).toHaveCount(0);
+  await expect(currentAverage.getByText('2 estimated')).toBeVisible();
+  await expect(previousAverage.getByText('79.1 kg', { exact: true })).toBeVisible();
+  await expect(previousAverage.getByText('1 estimated')).toBeVisible();
 
   for (const width of [1280, 320, 390]) {
     await page.setViewportSize({ width, height: 844 });
@@ -102,6 +109,15 @@ test('edits and confirms deletion of a weight while showing average metadata', a
       .toBeLessThanOrEqual(1);
     expect(remove!.x).toBeGreaterThanOrEqual(save!.x + save!.width);
     expect(remove!.x + remove!.width).toBeLessThanOrEqual(width);
+    const averageBounds = await page.getByRole('group', { name: 'Weight averages', exact: true }).boundingBox();
+    const inputBounds = await page.getByRole('spinbutton', { name: 'Weight (kg)' }).boundingBox();
+    const currentBounds = await currentAverage.boundingBox();
+    const previousBounds = await previousAverage.boundingBox();
+    expect(Math.abs(averageBounds!.x - inputBounds!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs((averageBounds!.x + averageBounds!.width) - (remove!.x + remove!.width)))
+      .toBeLessThanOrEqual(1);
+    expect(Math.abs(currentBounds!.y - previousBounds!.y)).toBeLessThanOrEqual(1);
+    expect(previousBounds!.x).toBeGreaterThanOrEqual(currentBounds!.x + currentBounds!.width);
     if (width <= 700) {
       expect(Math.abs(save!.y - remove!.y)).toBeLessThanOrEqual(1);
       const input = await page.getByRole('spinbutton', { name: 'Weight (kg)' }).boundingBox();
@@ -152,6 +168,17 @@ test('edits and confirms deletion of a weight while showing average metadata', a
   const dialog = page.getByRole('dialog', { name: 'Delete this weight record?' });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Delete weight' }).click();
-  await expect(page.getByText('Seven-day average: unavailable (0 of 7 days).')).toBeVisible();
+  await expect(currentAverage.getByText('Unavailable', { exact: true })).toBeVisible();
+  await expect(page.getByText(/\d+ of 7 days/)).toHaveCount(0);
+  await expect(previousAverage.getByText('79.1 kg', { exact: true })).toBeVisible();
   expect(deleteRequests).toBe(1);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const averages = await page.getByRole('group', { name: 'Weight averages', exact: true }).boundingBox();
+    const input = await page.getByRole('spinbutton', { name: 'Weight (kg)' }).boundingBox();
+    const save = await page.getByRole('button', { name: 'Save weight' }).boundingBox();
+    expect(Math.abs(averages!.x - input!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs((averages!.x + averages!.width) - (save!.x + save!.width)))
+      .toBeLessThanOrEqual(1);
+  }
 });

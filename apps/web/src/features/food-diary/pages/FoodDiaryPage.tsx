@@ -18,6 +18,7 @@ import {
 import { useDiaryDay, useDiaryProfiles } from '../hooks/useDiaryData';
 import DiaryMealSection from '../components/DiaryMealSection';
 import DiaryDateSelector from '../components/DiaryDateSelector';
+import DiaryWeightAverages from '../components/DiaryWeightAverages';
 
 interface FoodDiaryPageProps {
   userId: string;
@@ -156,39 +157,35 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
               {selected?.archivedAtUtc === null && (
                 <section className="food-diary-section" aria-label="Actual weight">
                   <h2 id="diary-weight-heading">Weight (kg)</h2>
-                  <div className="food-diary-form-row food-diary-weight-row">
-                    <div className="food-diary-field">
-                      <input id="diary-weight" type="number" min="0.1" max="200" step="0.1"
-                        aria-labelledby="diary-weight-heading"
-                        value={weight}
-                        onChange={(event) => setWeightDraft({
-                          profileId: selectedId,
-                          date,
-                          value: event.target.value,
-                        })} />
-                    </div>
-                    <button className="btn btn-primary btn-responsive-icon" type="button"
-                      aria-label="Save weight" title="Save weight" onClick={saveWeight}>
-                      <Check aria-hidden="true" />
-                      <span className="icon-button-label">Save weight</span>
-                    </button>
-                    {day?.weightVersion != null && (
-                      <button className="btn btn-danger-secondary btn-responsive-icon" type="button"
-                        aria-label="Delete weight" title="Delete weight" onClick={() => void removeWeight()}>
-                        <Trash2 aria-hidden="true" />
-                        <span className="icon-button-label">Delete weight</span>
+                  <div className="food-diary-weight-content">
+                    <div className="food-diary-form-row food-diary-weight-row">
+                      <div className="food-diary-field">
+                        <input id="diary-weight" type="number" min="0.1" max="200" step="0.1"
+                          aria-labelledby="diary-weight-heading"
+                          value={weight}
+                          onChange={(event) => setWeightDraft({
+                            profileId: selectedId,
+                            date,
+                            value: event.target.value,
+                          })} />
+                      </div>
+                      <button className="btn btn-primary btn-responsive-icon" type="button"
+                        aria-label="Save weight" title="Save weight" onClick={saveWeight}>
+                        <Check aria-hidden="true" />
+                        <span className="icon-button-label">Save weight</span>
                       </button>
+                      {day?.weightVersion != null && (
+                        <button className="btn btn-danger-secondary btn-responsive-icon" type="button"
+                          aria-label="Delete weight" title="Delete weight" onClick={() => void removeWeight()}>
+                          <Trash2 aria-hidden="true" />
+                          <span className="icon-button-label">Delete weight</span>
+                        </button>
+                      )}
+                    </div>
+                    {day && (
+                      <DiaryWeightAverages current={day.weightAverage} previous={day.previousWeightAverage} />
                     )}
                   </div>
-                  {day && (
-                    <p>
-                      {day.weightAverage.averageKg === null
-                        ? `Seven-day average: unavailable (${day.weightAverage.availableDays} of 7 days).`
-                        : `Seven-day average: ${formatWeightKg(day.weightAverage.averageKg)} kg `
-                          + `(${day.weightAverage.availableDays} of 7 days, `
-                          + `${day.weightAverage.estimatedDays} estimated).`}
-                    </p>
-                  )}
                 </section>
               )}
               {day && day.meals.length === 0 && <p role="status">No meals recorded for this date.</p>}

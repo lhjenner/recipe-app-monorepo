@@ -17,7 +17,8 @@ test('shows day arrows only on mobile and navigates calendar days without passin
       requestedDates.push(date);
       await route.fulfill({ json: {
         profileId, date, weightKg: null, weightVersion: null,
-        weightAverage: { averageKg: null, availableDays: 0, estimatedDays: 0 }, meals: [],
+        weightAverage: { averageKg: null, availableDays: 0, estimatedDays: 0 },
+        previousWeightAverage: { averageKg: null, availableDays: 0, estimatedDays: 0 }, meals: [],
       } });
     } else {
       await route.abort();

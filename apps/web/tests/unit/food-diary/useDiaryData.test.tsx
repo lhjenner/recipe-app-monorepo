@@ -26,6 +26,7 @@ const day: DiaryDay = {
   weightKg: 80,
   weightVersion: 1,
   weightAverage: { averageKg: 80, availableDays: 1, estimatedDays: 0 },
+  previousWeightAverage: { averageKg: null, availableDays: 0, estimatedDays: 0 },
   meals: [],
 };
 

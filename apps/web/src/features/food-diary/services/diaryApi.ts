@@ -48,6 +48,7 @@ const daySchema = z.object({
   weightKg: z.number().nullable(),
   weightVersion: z.number().int().nonnegative().nullable(),
   weightAverage: weightAverageSchema,
+  previousWeightAverage: weightAverageSchema,
   meals: z.array(mealSchema),
 });
 

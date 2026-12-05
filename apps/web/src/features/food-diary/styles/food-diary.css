@@ -20,6 +20,48 @@
   gap: 16px;
 }
 
+.food-diary-weight-content {
+  display: grid;
+  gap: 16px;
+  width: max-content;
+  max-width: 100%;
+}
+
+.food-diary-weight-averages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.food-diary-weight-average {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 12px;
+  border-left: 3px solid var(--color-primary);
+  background: var(--color-muted-surface);
+}
+
+.food-diary-weight-average dd {
+  margin: 0;
+}
+
+.food-diary-weight-average dt,
+.food-diary-average-details {
+  font-size: var(--font-size-sm);
+}
+
+.food-diary-average-value {
+  font-weight: var(--font-weight-semibold);
+}
+
+.food-diary-average-details {
+  display: grid;
+  gap: 4px;
+  color: var(--color-text-muted);
+}
+
 .food-diary-field {
   display: grid;
   gap: 6px;
@@ -156,6 +198,10 @@
 }
 
 @media (max-width: 700px) {
+  .food-diary-weight-content {
+    width: 100%;
+  }
+
   .food-diary-form-row {
     align-items: stretch;
     flex-direction: column;

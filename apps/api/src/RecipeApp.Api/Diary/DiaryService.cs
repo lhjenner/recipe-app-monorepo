@@ -155,6 +155,7 @@ public sealed class DiaryService(
             weight.WeightKg,
             weight.WeightVersion,
             weight.Average,
+            weight.PreviousAverage,
             mealResponses);
     }
 
