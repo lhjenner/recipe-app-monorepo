@@ -1304,6 +1304,95 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.SavedMeal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "OwnerUserId")
+                        .HasName("AK_SavedMeals_Id_OwnerUserId");
+
+                    b.HasIndex("OwnerUserId", "NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("IX_SavedMeals_OwnerUserId_NormalizedName");
+
+                    b.ToTable("SavedMeals", (string)null);
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.SavedMealItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DisplayDescription")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid?>("IngredientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("RecipeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RequestedAmountJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("SavedMealId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IngredientId", "OwnerUserId");
+
+                    b.HasIndex("RecipeId", "OwnerUserId");
+
+                    b.HasIndex("SavedMealId", "OwnerUserId", "Position")
+                        .IsUnique();
+
+                    b.ToTable("SavedMealItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SavedMealItems_SourceConsistency", "(\"Kind\" = 0 AND \"IngredientId\" IS NOT NULL AND \"RecipeId\" IS NULL) OR (\"Kind\" = 1 AND \"RecipeId\" IS NOT NULL AND \"IngredientId\" IS NULL) OR (\"Kind\" = 2 AND \"IngredientId\" IS NULL AND \"RecipeId\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.Store", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1869,6 +1958,39 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.SavedMeal", b =>
+                {
+                    b.HasOne("RecipeApp.Api.Auth.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.SavedMealItem", b =>
+                {
+                    b.HasOne("RecipeApp.Api.Infrastructure.Persistence.Ingredient", null)
+                        .WithMany()
+                        .HasForeignKey("IngredientId", "OwnerUserId")
+                        .HasPrincipalKey("Id", "OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("RecipeApp.Api.Infrastructure.Persistence.Recipe", null)
+                        .WithMany()
+                        .HasForeignKey("RecipeId", "OwnerUserId")
+                        .HasPrincipalKey("Id", "OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("RecipeApp.Api.Infrastructure.Persistence.SavedMeal", "SavedMeal")
+                        .WithMany("Items")
+                        .HasForeignKey("SavedMealId", "OwnerUserId")
+                        .HasPrincipalKey("Id", "OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SavedMeal");
+                });
+
             modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.Store", b =>
                 {
                     b.HasOne("RecipeApp.Api.Infrastructure.Persistence.SupermarketChain", "Chain")
@@ -1946,6 +2068,11 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.RecipeStep", b =>
+                {
+                    b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.SavedMeal", b =>
                 {
                     b.Navigation("Items");
                 });

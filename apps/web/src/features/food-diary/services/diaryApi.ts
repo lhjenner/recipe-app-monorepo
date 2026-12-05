@@ -53,6 +53,45 @@ const daySchema = z.object({
 
 export type DiaryProfile = z.infer<typeof profileSchema>;
 export type DiaryDay = z.infer<typeof daySchema>;
+export type DiaryMeal = z.infer<typeof mealSchema>;
+export type DiaryEntry = z.infer<typeof entrySchema>;
+
+const savedMealItemSchema = z.object({
+  id: z.uuid(),
+  kind: z.enum(['ingredient', 'recipe', 'freeText']),
+  ingredientId: z.uuid().nullable(),
+  recipeId: z.uuid().nullable(),
+  displayDescription: z.string(),
+  requestedAmountJson: z.string(),
+  position: z.number().int().nonnegative(),
+});
+
+const savedMealSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  version: z.number().int().nonnegative(),
+  items: z.array(savedMealItemSchema),
+});
+
+export type SavedMeal = z.infer<typeof savedMealSchema>;
+export type SavedMealItem = z.infer<typeof savedMealItemSchema>;
+
+export interface DiaryEntryWrite {
+  kind: DiaryEntry['kind'];
+  ingredientId: string | null;
+  recipeId: string | null;
+  displayDescription: string;
+  requestedAmountJson: string;
+  version?: number;
+}
+
+export interface SavedMealItemWrite {
+  kind: DiaryEntry['kind'];
+  ingredientId: string | null;
+  recipeId: string | null;
+  displayDescription: string;
+  requestedAmountJson: string;
+}
 
 export class DiaryApiError extends Error {
   readonly status: number;
@@ -160,4 +199,106 @@ export async function deleteDiaryWeight(
     'DELETE',
   );
   if (!response.ok) throw await readProblem(response, 'Could not delete the weight.');
+}
+
+export async function createDiaryMeal(
+  profileId: string,
+  diaryDate: string,
+  localTime: string,
+  entries: DiaryEntryWrite[],
+  commandId?: string,
+): Promise<DiaryMeal> {
+  const response = await send(`/api/diary-profiles/${profileId}/meals`, 'POST', {
+    commandId,
+    diaryDate,
+    localTime,
+    entries,
+  });
+  if (!response.ok) throw await readProblem(response, 'Could not save the meal.');
+  const result = mealSchema.safeParse(await response.json());
+  if (!result.success) throw new DiaryApiError('The meal response was invalid.', 502);
+  return result.data;
+}
+
+export async function updateDiaryMeal(
+  id: string,
+  diaryDate: string,
+  localTime: string,
+  version: number,
+): Promise<DiaryMeal> {
+  const response = await send(`/api/diary-meals/${id}`, 'PUT', {
+    diaryDate,
+    localTime,
+    version,
+  });
+  if (!response.ok) throw await readProblem(response, 'Could not update the meal.');
+  const result = mealSchema.safeParse(await response.json());
+  if (!result.success) throw new DiaryApiError('The meal response was invalid.', 502);
+  return result.data;
+}
+
+export async function deleteDiaryMeal(id: string): Promise<void> {
+  const response = await send(`/api/diary-meals/${id}`, 'DELETE');
+  if (!response.ok) throw await readProblem(response, 'Could not delete the meal.');
+}
+
+export async function addDiaryEntry(mealId: string, entry: DiaryEntryWrite): Promise<DiaryEntry> {
+  const response = await send(`/api/diary-meals/${mealId}/entries`, 'POST', entry);
+  if (!response.ok) throw await readProblem(response, 'Could not add the entry.');
+  const result = entrySchema.safeParse(await response.json());
+  if (!result.success) throw new DiaryApiError('The entry response was invalid.', 502);
+  return result.data;
+}
+
+export async function updateDiaryEntry(
+  id: string,
+  entry: DiaryEntryWrite,
+): Promise<DiaryEntry> {
+  const response = await send(`/api/diary-entries/${id}`, 'PUT', entry);
+  if (!response.ok) throw await readProblem(response, 'Could not update the entry.');
+  const result = entrySchema.safeParse(await response.json());
+  if (!result.success) throw new DiaryApiError('The entry response was invalid.', 502);
+  return result.data;
+}
+
+export async function deleteDiaryEntry(id: string): Promise<void> {
+  const response = await send(`/api/diary-entries/${id}`, 'DELETE');
+  if (!response.ok) throw await readProblem(response, 'Could not delete the entry.');
+}
+
+export async function listSavedMeals(): Promise<SavedMeal[]> {
+  const response = await send('/api/diary-saved-meals', 'GET');
+  if (!response.ok) throw await readProblem(response, 'Could not load saved meals.');
+  const result = z.array(savedMealSchema).safeParse(await response.json());
+  if (!result.success) throw new DiaryApiError('The saved-meal response was invalid.', 502);
+  return result.data;
+}
+
+export async function createSavedMeal(
+  name: string,
+  items: SavedMealItemWrite[],
+): Promise<SavedMeal> {
+  const response = await send('/api/diary-saved-meals', 'POST', { name, items });
+  if (!response.ok) throw await readProblem(response, 'Could not save the meal template.');
+  const result = savedMealSchema.safeParse(await response.json());
+  if (!result.success) throw new DiaryApiError('The saved-meal response was invalid.', 502);
+  return result.data;
+}
+
+export async function updateSavedMeal(
+  id: string,
+  name: string,
+  items: SavedMealItemWrite[],
+  version: number,
+): Promise<SavedMeal> {
+  const response = await send(`/api/diary-saved-meals/${id}`, 'PUT', { name, items, version });
+  if (!response.ok) throw await readProblem(response, 'Could not update the meal template.');
+  const result = savedMealSchema.safeParse(await response.json());
+  if (!result.success) throw new DiaryApiError('The saved-meal response was invalid.', 502);
+  return result.data;
+}
+
+export async function deleteSavedMeal(id: string): Promise<void> {
+  const response = await send(`/api/diary-saved-meals/${id}`, 'DELETE');
+  if (!response.ok) throw await readProblem(response, 'Could not delete the meal template.');
 }

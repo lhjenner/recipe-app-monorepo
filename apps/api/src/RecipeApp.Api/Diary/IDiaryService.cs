@@ -34,4 +34,16 @@ public interface IDiaryService
         uint? version,
         CancellationToken cancellationToken);
     Task<(bool Success, int Status)> DeleteEntryAsync(Guid entryId, CancellationToken cancellationToken);
+    Task<(IReadOnlyList<SavedMealResponse> Result, Dictionary<string, string[]>? Errors)> ListSavedMealsAsync(
+        CancellationToken cancellationToken);
+    Task<(SavedMealResponse? Result, int Status, Dictionary<string, string[]>? Errors)> CreateSavedMealAsync(
+        SavedMealWriteRequest request,
+        CancellationToken cancellationToken);
+    Task<(SavedMealResponse? Result, int Status, Dictionary<string, string[]>? Errors)> UpdateSavedMealAsync(
+        Guid id,
+        SavedMealWriteRequest request,
+        CancellationToken cancellationToken);
+    Task<(bool Success, int Status)> DeleteSavedMealAsync(
+        Guid id,
+        CancellationToken cancellationToken);
 }

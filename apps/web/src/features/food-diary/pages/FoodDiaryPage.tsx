@@ -6,6 +6,7 @@ import { getAucklandToday } from '../../grocery-list/models/groceryDate';
 import { formatWeightKg } from '../models/weightDisplay';
 import {
   createDiaryProfile,
+  deleteDiaryMeal,
   deleteDiaryWeight,
   renameDiaryProfile,
   setDiaryProfileArchived,
@@ -14,6 +15,7 @@ import {
   DiaryApiError,
 } from '../services/diaryApi';
 import { useDiaryDay, useDiaryProfiles } from '../hooks/useDiaryData';
+import DiaryMealSection from '../components/DiaryMealSection';
 
 interface FoodDiaryPageProps {
   userId: string;
@@ -189,6 +191,71 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
                 </section>
               )}
               {day && day.meals.length === 0 && <p role="status">No meals recorded for this date.</p>}
+              {day && day.meals.length > 0 && (
+                <section className="food-diary-section" aria-label="Recorded meals">
+                  {day.meals.map((meal) => (
+                    <article className="food-diary-meal" key={meal.id}>
+                      <div className="food-diary-meal-heading">
+                        <h2>{meal.mealNumber}. {meal.localTime}</h2>
+                        <button className="btn btn-danger-secondary" type="button"
+                          onClick={async () => {
+                            const confirmed = await confirm({
+                              title: 'Delete this meal?',
+                              message: 'This removes the meal and all of its entries.',
+                              confirmLabel: 'Delete meal',
+                              tone: 'danger',
+                            });
+                            if (!confirmed) return;
+                            setError('');
+                            try {
+                              await deleteDiaryMeal(meal.id);
+                              reloadDay();
+                            } catch (caught) {
+                              setError(caught instanceof DiaryApiError
+                                ? caught.message
+                                : 'Could not delete the meal.');
+                            }
+                          }}>Delete meal</button>
+                      </div>
+                      <ul className="food-diary-entry-list">
+                        {meal.entries.map((entry) => {
+                          let kcal: number | null = null;
+                          let kj: number | null = null;
+                          if (entry.energySnapshotJson) {
+                            try {
+                              const snapshot = JSON.parse(entry.energySnapshotJson) as
+                                { kcal?: number; kj?: number };
+                              kcal = typeof snapshot.kcal === 'number' ? snapshot.kcal : null;
+                              kj = typeof snapshot.kj === 'number' ? snapshot.kj : null;
+                            } catch {
+                              kcal = null;
+                            }
+                          }
+                          return (
+                            <li key={entry.id}>
+                              <span>{toTitleCase(entry.displayDescription)}</span>
+                              <span>
+                                {kcal === null
+                                  ? entry.completeness === 'Unknown'
+                                    ? 'Energy unknown'
+                                    : 'Known subtotal, incomplete'
+                                  : `${kcal.toFixed(1)} kcal / ${kj?.toFixed(1) ?? '—'} kJ`}
+                              </span>
+                              {entry.completeness !== 'Complete' && (
+                                <span>{entry.completeness}</span>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </article>
+                  ))}
+                </section>
+              )}
+              {selected?.archivedAtUtc === null && (
+                <DiaryMealSection key={`${userId}:${selected.id}:${date}`}
+                  profileId={selected.id} profileName={selected.displayName} date={date} onSaved={reloadDay} />
+              )}
             </>
           )}
           {!loading && profiles.length > 0 && (

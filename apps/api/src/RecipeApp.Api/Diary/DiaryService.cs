@@ -381,9 +381,31 @@ public sealed class DiaryService(
             {
                 if (entry.IngredientId is null)
                     errors[$"{prefix}.ingredientId"] = ["Ingredient ID is required."];
-                else if (!await db.Ingredients.AnyAsync(item =>
-                    item.Id == entry.IngredientId && item.OwnerUserId == _ownerId, cancellationToken))
-                    errors[$"{prefix}.ingredientId"] = ["Ingredient was not found."];
+                else
+                {
+                    var ingredient = await db.Ingredients
+                        .AsNoTracking()
+                        .SingleOrDefaultAsync(item =>
+                            item.Id == entry.IngredientId
+                            && item.OwnerUserId == _ownerId
+                            && item.ArchivedAtUtc == null,
+                            cancellationToken);
+                    if (ingredient is null)
+                    {
+                        errors[$"{prefix}.ingredientId"] = ["Ingredient was not found."];
+                    }
+                    else
+                    {
+                        var calculationErrors = DiaryEntryCalculator.ValidateAndCalculate(
+                            entry,
+                            ingredient,
+                            null,
+                            null,
+                            null);
+                        foreach (var (field, messages) in calculationErrors)
+                            errors[$"{prefix}.{field}"] = messages;
+                    }
+                }
                 if (entry.RecipeId is not null)
                     errors[$"{prefix}.recipeId"] = ["Ingredient entries cannot reference a Recipe."];
             }
@@ -391,9 +413,46 @@ public sealed class DiaryService(
             {
                 if (entry.RecipeId is null)
                     errors[$"{prefix}.recipeId"] = ["Recipe ID is required."];
-                else if (!await db.Recipes.AnyAsync(item =>
-                    item.Id == entry.RecipeId && item.OwnerUserId == _ownerId, cancellationToken))
-                    errors[$"{prefix}.recipeId"] = ["Recipe was not found."];
+                else
+                {
+                    var recipe = await db.Recipes
+                        .Where(item =>
+                            item.Id == entry.RecipeId
+                            && item.OwnerUserId == _ownerId
+                            && !item.IsArchived)
+                        .Include(item => item.Steps)
+                            .ThenInclude(step => step.Items)
+                                .ThenInclude(stepItem => stepItem.Ingredient)
+                        .AsSplitQuery()
+                        .SingleOrDefaultAsync(cancellationToken);
+                    if (recipe is null)
+                    {
+                        errors[$"{prefix}.recipeId"] = ["Recipe was not found."];
+                    }
+                    else
+                    {
+                        var setting = await db.RecipeNutritionSettings
+                            .AsNoTracking()
+                            .SingleOrDefaultAsync(item =>
+                                item.RecipeId == recipe.Id
+                                && item.OwnerUserId == _ownerId,
+                                cancellationToken);
+                        var resolutions = await db.RecipeNutritionResolutions
+                            .AsNoTracking()
+                            .Where(item =>
+                                item.RecipeId == recipe.Id
+                                && item.OwnerUserId == _ownerId)
+                            .ToDictionaryAsync(item => item.RecipeStepItemId, cancellationToken);
+                        var calculationErrors = DiaryEntryCalculator.ValidateAndCalculate(
+                            entry,
+                            null,
+                            recipe,
+                            setting,
+                            resolutions);
+                        foreach (var (field, messages) in calculationErrors)
+                            errors[$"{prefix}.{field}"] = messages;
+                    }
+                }
                 if (entry.IngredientId is not null)
                     errors[$"{prefix}.ingredientId"] = ["Recipe entries cannot reference an Ingredient."];
             }
@@ -401,6 +460,14 @@ public sealed class DiaryService(
             {
                 if (entry.IngredientId is not null || entry.RecipeId is not null)
                     errors[$"{prefix}.kind"] = ["Free-text entries cannot reference a source."];
+                var calculationErrors = DiaryEntryCalculator.ValidateAndCalculate(
+                    entry,
+                    null,
+                    null,
+                    null,
+                    null);
+                foreach (var (field, messages) in calculationErrors)
+                    errors[$"{prefix}.{field}"] = messages;
             }
 
             foreach (var (field, value) in new[]
@@ -540,5 +607,190 @@ public sealed class DiaryService(
         await db.SaveChangesAsync(cancellationToken);
         return (true, StatusCodes.Status204NoContent);
     }
+
+    public async Task<(IReadOnlyList<SavedMealResponse> Result, Dictionary<string, string[]>? Errors)>
+        ListSavedMealsAsync(CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var meals = await db.SavedMeals
+            .AsNoTracking()
+            .Where(meal => meal.OwnerUserId == _ownerId)
+            .Include(meal => meal.Items)
+            .OrderBy(meal => meal.Name)
+            .ToListAsync(cancellationToken);
+        return (meals.Select(ToSavedMeal).ToList(), null);
+    }
+
+    public async Task<(SavedMealResponse? Result, int Status, Dictionary<string, string[]>? Errors)>
+        CreateSavedMealAsync(SavedMealWriteRequest request, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var errors = await ValidateSavedMealAsync(db, request, null, cancellationToken);
+        if (errors.Count > 0)
+            return (null, StatusCodes.Status400BadRequest, errors);
+
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var name = ToTitleCase(request.Name);
+        var meal = new SavedMeal
+        {
+            OwnerUserId = _ownerId,
+            Name = name,
+            NormalizedName = Normalize(name),
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        };
+        db.SavedMeals.Add(meal);
+        await AddSavedMealItemsAsync(db, meal, request, now);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            await db.Entry(meal).Collection(item => item.Items).LoadAsync(cancellationToken);
+            return (ToSavedMeal(meal), StatusCodes.Status201Created, null);
+        }
+        catch (DbUpdateException)
+        {
+            return (null, StatusCodes.Status409Conflict,
+                new Dictionary<string, string[]> { ["name"] = ["A saved meal with this name already exists."] });
+        }
+    }
+
+    public async Task<(SavedMealResponse? Result, int Status, Dictionary<string, string[]>? Errors)>
+        UpdateSavedMealAsync(Guid id, SavedMealWriteRequest request, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var meal = await db.SavedMeals
+            .Include(item => item.Items)
+            .SingleOrDefaultAsync(item => item.Id == id && item.OwnerUserId == _ownerId, cancellationToken);
+        if (meal is null)
+            return (null, StatusCodes.Status404NotFound, null);
+        if (request.Version is not null && meal.Version != request.Version)
+            return (null, StatusCodes.Status409Conflict, null);
+
+        var errors = await ValidateSavedMealAsync(db, request, id, cancellationToken);
+        if (errors.Count > 0)
+            return (null, StatusCodes.Status400BadRequest, errors);
+
+        var name = ToTitleCase(request.Name);
+        meal.Name = name;
+        meal.NormalizedName = Normalize(name);
+        meal.UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
+        db.SavedMealItems.RemoveRange(meal.Items);
+        await db.SaveChangesAsync(cancellationToken);
+        await AddSavedMealItemsAsync(db, meal, request, meal.UpdatedAtUtc);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            await db.Entry(meal).Collection(item => item.Items).LoadAsync(cancellationToken);
+            return (ToSavedMeal(meal), StatusCodes.Status200OK, null);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return (null, StatusCodes.Status409Conflict, null);
+        }
+        catch (DbUpdateException)
+        {
+            return (null, StatusCodes.Status409Conflict,
+                new Dictionary<string, string[]> { ["name"] = ["A saved meal with this name already exists."] });
+        }
+    }
+
+    public async Task<(bool Success, int Status)> DeleteSavedMealAsync(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var meal = await db.SavedMeals
+            .Include(item => item.Items)
+            .SingleOrDefaultAsync(item => item.Id == id && item.OwnerUserId == _ownerId, cancellationToken);
+        if (meal is null)
+            return (false, StatusCodes.Status404NotFound);
+        db.SavedMeals.Remove(meal);
+        await db.SaveChangesAsync(cancellationToken);
+        return (true, StatusCodes.Status204NoContent);
+    }
+
+    private async Task<Dictionary<string, string[]>> ValidateSavedMealAsync(
+        AppDbContext db,
+        SavedMealWriteRequest request,
+        Guid? excludedId,
+        CancellationToken cancellationToken)
+    {
+        var errors = new Dictionary<string, string[]>();
+        var name = request.Name?.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+            errors["name"] = ["Saved meal name is required."];
+        else if (name.Length > 200)
+            errors["name"] = ["Saved meal name must be at most 200 characters."];
+        else
+        {
+            var normalized = Normalize(name);
+            var duplicate = await db.SavedMeals.AnyAsync(meal =>
+                meal.OwnerUserId == _ownerId
+                && meal.NormalizedName == normalized
+                && (!excludedId.HasValue || meal.Id != excludedId.Value),
+                cancellationToken);
+            if (duplicate)
+                errors["name"] = ["A saved meal with this name already exists."];
+        }
+
+        if (request.Items.Count == 0)
+            errors["items"] = ["A saved meal must contain at least one item."];
+
+        for (var index = 0; index < request.Items.Count; index++)
+        {
+            var item = request.Items[index];
+            var entry = new DiaryEntryWriteRequest(
+                item.Kind,
+                item.IngredientId,
+                item.RecipeId,
+                item.DisplayDescription,
+                item.RequestedAmountJson);
+            var entryErrors = await ValidateEntriesAsync(db, [entry], cancellationToken);
+            foreach (var (field, messages) in entryErrors)
+                errors[$"items[{index}].{field}"] = messages;
+        }
+        return errors;
+    }
+
+    private async Task AddSavedMealItemsAsync(
+        AppDbContext db,
+        SavedMeal meal,
+        SavedMealWriteRequest request,
+        DateTime now)
+    {
+        for (var index = 0; index < request.Items.Count; index++)
+        {
+            var item = request.Items[index];
+            db.SavedMealItems.Add(new SavedMealItem
+            {
+                OwnerUserId = _ownerId,
+                SavedMealId = meal.Id,
+                SavedMeal = meal,
+                Position = index,
+                Kind = item.Kind,
+                IngredientId = item.IngredientId,
+                RecipeId = item.RecipeId,
+                DisplayDescription = item.DisplayDescription.Trim(),
+                RequestedAmountJson = item.RequestedAmountJson
+            });
+        }
+    }
+
+    private static SavedMealResponse ToSavedMeal(SavedMeal meal) =>
+        new(
+            meal.Id,
+            meal.Name,
+            meal.Version,
+            meal.Items
+                .OrderBy(item => item.Position)
+                .Select(item => new SavedMealItemResponse(
+                    item.Id,
+                    item.Kind,
+                    item.IngredientId,
+                    item.RecipeId,
+                    item.DisplayDescription,
+                    item.RequestedAmountJson,
+                    item.Position))
+                .ToList());
 
 }

@@ -66,7 +66,18 @@ public sealed record DiaryEntryWriteRequest(
     string? EnergySnapshotJson = null,
     string Completeness = "Unknown",
     string CalculationSnapshotJson = "{}",
-    uint? Version = null);
+    uint? Version = null)
+{
+    public DiaryEntryKind Kind { get; set; } = Kind;
+    public Guid? IngredientId { get; set; } = IngredientId;
+    public Guid? RecipeId { get; set; } = RecipeId;
+    public string DisplayDescription { get; set; } = DisplayDescription;
+    public string RequestedAmountJson { get; set; } = RequestedAmountJson;
+    public string? EnergySnapshotJson { get; set; } = EnergySnapshotJson;
+    public string Completeness { get; set; } = Completeness;
+    public string CalculationSnapshotJson { get; set; } = CalculationSnapshotJson;
+    public uint? Version { get; set; } = Version;
+}
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CreateDiaryMealRequest(
@@ -85,3 +96,32 @@ public sealed record UpdateDiaryMealRequest(
 public sealed record UpdateDiaryWeightRequest(
     decimal WeightKg,
     uint? Version);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SavedMealItemRequest(
+    DiaryEntryKind Kind,
+    Guid? IngredientId,
+    Guid? RecipeId,
+    string DisplayDescription,
+    string RequestedAmountJson);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SavedMealWriteRequest(
+    string Name,
+    IReadOnlyList<SavedMealItemRequest> Items,
+    uint? Version = null);
+
+public sealed record SavedMealItemResponse(
+    Guid Id,
+    DiaryEntryKind Kind,
+    Guid? IngredientId,
+    Guid? RecipeId,
+    string DisplayDescription,
+    string RequestedAmountJson,
+    int Position);
+
+public sealed record SavedMealResponse(
+    Guid Id,
+    string Name,
+    uint Version,
+    IReadOnlyList<SavedMealItemResponse> Items);
