@@ -153,16 +153,44 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
       }
       await page.setViewportSize(viewport);
     } else {
-      await expect(dialog.locator('label[for="manual-unit"]')).toBeVisible();
-      await expect(dialog.locator('label[for="manual-energy"]')).toBeVisible();
-      for (const [left, right] of [
-        [dialog.getByLabel('Amount basis'), dialog.getByLabel('Amount', { exact: true })],
-        [dialog.getByLabel('Manual energy unit'), dialog.getByLabel('Manual energy (optional)')],
-      ]) {
-        const leftBounds = await left.boundingBox();
-        const rightBounds = await right.boundingBox();
-        expect(rightBounds!.x).toBeGreaterThanOrEqual(leftBounds!.x + leftBounds!.width);
+      const energy = dialog.getByRole('group', { name: 'Manual energy fields', exact: true });
+      await expect(energy.locator('#manual-energy-heading')).toBeVisible();
+      await expect(dialog.locator('label[for="manual-unit"], label[for="manual-energy"]')).toHaveCount(0);
+      const controls = [
+        dialog.getByLabel('Amount', { exact: true }),
+        dialog.getByLabel('Amount basis'),
+        dialog.getByLabel('Manual energy (optional)'),
+        dialog.getByLabel('Manual energy unit'),
+        dialog.getByRole('button', { name: 'Add item', exact: true }),
+      ];
+      const bounds = await Promise.all(controls.map((control) => control.boundingBox()));
+      for (let index = 1; index < bounds.length; index++) {
+        expect(Math.abs(bounds[index]!.y + bounds[index]!.height - bounds[0]!.y - bounds[0]!.height))
+          .toBeLessThanOrEqual(1);
+        expect(bounds[index]!.x).toBeGreaterThanOrEqual(bounds[index - 1]!.x + bounds[index - 1]!.width);
       }
+      expect(bounds[0]!.width).toBeGreaterThanOrEqual(96);
+      expect(Math.abs(bounds[2]!.width - bounds[0]!.width)).toBeLessThanOrEqual(1);
+      const gap = (left: number) => bounds[left + 1]!.x - bounds[left]!.x - bounds[left]!.width;
+      expect(gap(1)).toBeGreaterThanOrEqual(2 * gap(0));
+      expect(gap(1)).toBeGreaterThanOrEqual(2 * gap(2));
+      const cancelBounds = await dialog.getByRole('button', { name: 'Cancel', exact: true }).boundingBox();
+      expect(Math.abs(bounds[4]!.x + bounds[4]!.width - cancelBounds!.x - cancelBounds!.width))
+        .toBeLessThanOrEqual(1);
+      const headingTop = (await energy.locator('#manual-energy-heading').boundingBox())!.y;
+      const amountLabelTop = (await dialog.locator('label[for="entry-amount"]').boundingBox())!.y;
+      expect(Math.abs(headingTop - amountLabelTop)).toBeLessThanOrEqual(1);
+      const fittedWidth = (select: typeof controls[number]) => select.evaluate((element) => {
+        const clone = element.cloneNode(true) as HTMLSelectElement;
+        clone.removeAttribute('id');
+        Object.assign(clone.style, { position: 'absolute', visibility: 'hidden', width: 'max-content' });
+        element.parentElement!.append(clone);
+        const width = clone.getBoundingClientRect().width;
+        clone.remove();
+        return width;
+      });
+      expect(bounds[1]!.width).toBeGreaterThanOrEqual(await fittedWidth(controls[1]) - 1);
+      expect(Math.abs(bounds[3]!.width - await fittedWidth(controls[3]))).toBeLessThanOrEqual(1);
     }
     await dialog.getByRole('combobox', { name: 'Ingredient', exact: true }).fill('Ingredient 101');
     await dialog.getByRole('option', { name: 'Ingredient 101', exact: true }).click();

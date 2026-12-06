@@ -237,8 +237,15 @@
   gap: 12px;
 }
 
-.food-diary-manual-energy-heading {
-  display: none;
+.food-diary-quantity-row {
+  display: grid;
+  gap: 16px;
+}
+
+.food-diary-manual-energy {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
 }
 
 @media (min-width: 701px) {
@@ -291,6 +298,42 @@
   .food-diary-controls .food-diary-weight-row .btn {
     min-height: 44px;
   }
+
+  .food-diary-quantity-row {
+    display: flex;
+    align-items: end;
+    gap: 32px;
+  }
+
+  .food-diary-quantity-row .food-diary-form-row {
+    flex-wrap: nowrap;
+    align-items: end;
+  }
+
+  .food-diary-quantity-row .food-diary-manual-energy {
+    flex: 1;
+  }
+
+  .food-diary-manual-energy-row > .btn {
+    margin-inline-start: auto;
+  }
+
+  .food-diary-meal-dialog .food-diary-quantity-row .food-diary-field {
+    flex: none;
+    width: max-content;
+  }
+
+  .food-diary-amount-row .food-diary-field:first-child,
+  .food-diary-meal-dialog .food-diary-quantity-row .food-diary-manual-energy-value {
+    min-width: 6rem;
+  }
+
+  /* Size the number fields from their label or minimum width, not the inputs' intrinsic width. */
+  .food-diary-amount-row input,
+  .food-diary-manual-energy-value input {
+    width: 0;
+    min-width: 100%;
+  }
 }
 
 @media (max-width: 700px) {
@@ -325,27 +368,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .food-diary-manual-energy {
-    display: grid;
-    gap: 6px;
-    min-width: 0;
-  }
-
-  .food-diary-manual-energy-heading {
-    display: block;
-  }
-
   .food-diary-manual-energy-row {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .food-diary-manual-energy-row label {
-    display: none;
-  }
-
-  .food-diary-manual-energy-value {
-    order: -1;
   }
 
   .food-diary-manual-energy-row > .btn {
@@ -366,7 +391,7 @@
   }
 
   .food-diary-amount-row {
-    flex-direction: row-reverse;
+    flex-direction: row;
     flex-wrap: nowrap;
   }
 

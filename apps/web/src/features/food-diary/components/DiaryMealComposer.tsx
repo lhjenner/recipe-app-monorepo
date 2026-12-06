@@ -163,8 +163,14 @@ function DiaryMealComposer({ profileId, date, onSaved, onClose }: DiaryMealCompo
             onChange={(event) => setDescription(event.target.value)} />
         </div>
       )}
+      <div className="food-diary-quantity-row">
       {kind !== 'freeText' && (
         <div className="food-diary-form-row food-diary-amount-row">
+          <div className="food-diary-field">
+            <label htmlFor="entry-amount">{kind === 'recipe' ? 'Recipe servings' : 'Amount'}</label>
+            <input id="entry-amount" type="number" min="0.001" step="0.001" placeholder="1"
+              value={amount} onChange={(event) => setAmount(event.target.value)} />
+          </div>
           {kind === 'ingredient' && (
             <div className="food-diary-field">
               <label htmlFor="ingredient-basis">Amount basis</label>
@@ -175,31 +181,25 @@ function DiaryMealComposer({ profileId, date, onSaved, onClose }: DiaryMealCompo
               </select>
             </div>
           )}
-          <div className="food-diary-field">
-            <label htmlFor="entry-amount">{kind === 'recipe' ? 'Recipe servings' : 'Amount'}</label>
-            <input id="entry-amount" type="number" min="0.001" step="0.001" placeholder="1"
-              value={amount} onChange={(event) => setAmount(event.target.value)} />
-          </div>
         </div>
       )}
       <div className="food-diary-manual-energy" role="group" aria-label="Manual energy fields">
         <p id="manual-energy-heading" className="food-diary-manual-energy-heading">Manual energy (optional)</p>
         <div className="food-diary-form-row food-diary-manual-energy-row">
-          <div className="food-diary-field">
-            <label htmlFor="manual-unit">Manual energy unit</label>
-            <select id="manual-unit" className="dropdown" value={manualUnit}
+          <div className="food-diary-field food-diary-manual-energy-value">
+            <input id="manual-energy" type="number" min="0" step="0.001" aria-labelledby="manual-energy-heading"
+              value={manualValue} onChange={(event) => setManualValue(event.target.value)} />
+          </div>
+          <div className="food-diary-field food-diary-manual-energy-unit">
+            <select id="manual-unit" className="dropdown" value={manualUnit} aria-label="Manual energy unit"
               onChange={(event) => setManualUnit(event.target.value as 'kcal' | 'kJ')}>
               <option value="kcal">calories</option>
               <option value="kJ">kJ</option>
             </select>
           </div>
-          <div className="food-diary-field food-diary-manual-energy-value">
-            <label htmlFor="manual-energy">Manual energy (optional)</label>
-            <input id="manual-energy" type="number" min="0" step="0.001"
-              value={manualValue} onChange={(event) => setManualValue(event.target.value)} />
-          </div>
           <button className="btn btn-secondary" type="button" onClick={addEntry}>Add item</button>
         </div>
+      </div>
       </div>
       {entries.length > 0 && (
         <DiaryMealEntries entries={entries} disabled={isSaving}
