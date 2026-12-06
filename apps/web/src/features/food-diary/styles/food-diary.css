@@ -76,6 +76,13 @@
   gap: 8px;
 }
 
+.food-diary-profile-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .food-diary-date-control input {
   flex: 1;
   min-width: 0;
@@ -94,7 +101,8 @@
 }
 
 .food-diary-page [role='alert'],
-.food-diary-meal-dialog [role='alert'] {
+.food-diary-meal-dialog [role='alert'],
+.food-diary-people-dialog [role='alert'] {
   color: var(--color-danger);
 }
 
@@ -156,7 +164,8 @@
   border-bottom: 0;
 }
 
-.food-diary-meal-dialog {
+.food-diary-meal-dialog,
+.food-diary-people-dialog {
   width: min(680px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   box-sizing: border-box;
@@ -168,16 +177,20 @@
   color: var(--color-text);
 }
 
-.food-diary-meal-dialog::backdrop {
+.food-diary-meal-dialog::backdrop,
+.food-diary-people-dialog::backdrop {
   background: var(--color-overlay);
 }
 
 .food-diary-meal-dialog h2,
-.food-diary-meal-dialog p {
+.food-diary-meal-dialog p,
+.food-diary-people-dialog h2,
+.food-diary-people-dialog p {
   margin: 0;
 }
 
-.food-diary-meal-fields {
+.food-diary-meal-fields,
+.food-diary-people-fields {
   display: grid;
   gap: 16px;
   min-width: 0;
@@ -186,7 +199,8 @@
   border: 0;
 }
 
-.food-diary-meal-dialog .food-diary-field {
+.food-diary-meal-dialog .food-diary-field,
+.food-diary-people-dialog .food-diary-field {
   flex: 1;
 }
 

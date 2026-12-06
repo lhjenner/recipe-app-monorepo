@@ -9,16 +9,14 @@ import {
   createDiaryProfile,
   deleteDiaryMeal,
   deleteDiaryWeight,
-  renameDiaryProfile,
-  setDiaryProfileArchived,
   setDiaryWeight,
-  type DiaryProfile,
   DiaryApiError,
 } from '../services/diaryApi';
 import { useDiaryDay, useDiaryProfiles } from '../hooks/useDiaryData';
 import DiaryMealSection from '../components/DiaryMealSection';
 import DiaryDateSelector from '../components/DiaryDateSelector';
 import DiaryWeightAverages from '../components/DiaryWeightAverages';
+import DiaryPeopleModal from '../components/DiaryPeopleModal';
 
 interface FoodDiaryPageProps {
   userId: string;
@@ -31,6 +29,7 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
   const [date, setDate] = useState(getAucklandToday);
   const { day, error: dayError, reloadDay } = useDiaryDay(selectedId, date);
   const [name, setName] = useState('');
+  const [managingPeople, setManagingPeople] = useState(false);
   const [weightDraft, setWeightDraft] = useState<{
     profileId: string;
     date: string;
@@ -51,29 +50,6 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
       reloadProfiles(profile.id);
     } catch (caught) {
       setError(caught instanceof DiaryApiError ? caught.message : 'Could not create the profile.');
-    }
-  }
-
-  async function renameProfile(profile: DiaryProfile) {
-    const nextName = window.prompt('Profile name', profile.displayName);
-    if (!nextName) return;
-    setError('');
-    try {
-      await renameDiaryProfile(profile.id, nextName, profile.version);
-      reloadProfiles(profile.id);
-    } catch (caught) {
-      setError(caught instanceof DiaryApiError ? caught.message : 'Could not rename the profile.');
-    }
-  }
-
-  async function changeArchive(profile: DiaryProfile) {
-    setError('');
-    const archived = profile.archivedAtUtc !== null;
-    try {
-      await setDiaryProfileArchived(profile.id, !archived);
-      reloadProfiles(profile.id);
-    } catch (caught) {
-      setError(caught instanceof DiaryApiError ? caught.message : 'Could not update the profile.');
     }
   }
 
@@ -140,20 +116,33 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
               </div>
             </div>
           )}
+          {((!loading && profiles.length > 0) || managingPeople) && (
+            <div className="food-diary-form-row">
+              <div className="food-diary-field">
+                <div className="food-diary-profile-label">
+                  <label htmlFor="diary-profile">Profile</label>
+                  <button className="btn btn-link" type="button" aria-haspopup="dialog"
+                    onClick={() => setManagingPeople(true)}>Manage</button>
+                </div>
+                <select id="diary-profile" className="dropdown" value={selectedId}
+                  disabled={loading || activeProfiles.length === 0}
+                  onChange={(event) => selectProfile(event.target.value)}>
+                  {activeProfiles.length === 0 && <option value="">No active people</option>}
+                  {activeProfiles.map((profile) => (
+                    <option key={profile.id} value={profile.id}>{toTitleCase(profile.displayName)}</option>
+                  ))}
+                </select>
+              </div>
+              {activeProfiles.length > 0 && <DiaryDateSelector date={date} onChange={setDate} />}
+            </div>
+          )}
+          {!loading && profiles.length > 0 && activeProfiles.length === 0 && (
+            <div className="warning-banner" role="status">
+              <p>Create or restore a profile to start recording food and weight.</p>
+            </div>
+          )}
           {!loading && activeProfiles.length > 0 && (
             <>
-              <div className="food-diary-form-row">
-                <div className="food-diary-field">
-                  <label htmlFor="diary-profile">Profile</label>
-                  <select id="diary-profile" className="dropdown" value={selectedId}
-                    onChange={(event) => selectProfile(event.target.value)}>
-                    {activeProfiles.map((profile) => (
-                      <option key={profile.id} value={profile.id}>{toTitleCase(profile.displayName)}</option>
-                    ))}
-                  </select>
-                </div>
-                <DiaryDateSelector date={date} onChange={setDate} />
-              </div>
               {selected?.archivedAtUtc === null && (
                 <section className="food-diary-section" aria-label="Actual weight">
                   <h2 id="diary-weight-heading">Weight (kg)</h2>
@@ -260,36 +249,12 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
               )}
             </>
           )}
-          {!loading && profiles.length > 0 && (
-            <section className="food-diary-section" aria-labelledby="manage-profiles-heading">
-              <h2 id="manage-profiles-heading">Manage people</h2>
-              <div className="food-diary-form-row">
-                <div className="food-diary-field">
-                  <label htmlFor="new-profile-name">Add person</label>
-                  <input id="new-profile-name" value={name} onBlur={() => setName(toTitleCase(name))}
-                    onChange={(event) => setName(event.target.value)} />
-                </div>
-                <button className="btn btn-secondary" type="button" onClick={createProfile}
-                  disabled={!name.trim()}>Add person</button>
-              </div>
-              <ul className="food-diary-profiles">
-                {profiles.map((profile) => (
-                  <li key={profile.id}>
-                    <span>{toTitleCase(profile.displayName)}
-                      {profile.archivedAtUtc ? ' (Archived)' : ''}</span>
-                    <div className="food-diary-profile-actions">
-                      <button className="btn btn-secondary" type="button" onClick={() => void renameProfile(profile)}>Rename</button>
-                      <button className="btn btn-secondary" type="button" onClick={() => void changeArchive(profile)}>
-                        {profile.archivedAtUtc ? 'Restore' : 'Archive'}
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
         </section>
       </main>
+      {managingPeople && (
+        <DiaryPeopleModal profiles={profiles} loading={loading} loadError={profileError}
+          onChanged={reloadProfiles} onClose={() => setManagingPeople(false)} />
+      )}
       {confirmDialog}
     </>
   );
