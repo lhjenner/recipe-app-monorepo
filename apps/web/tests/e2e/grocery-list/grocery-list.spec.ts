@@ -382,6 +382,12 @@ test(`purchase history displays responsive Undo and requires confirmation at ${w
   await undo.click();
   const dialog = page.getByRole('dialog', { name: 'Undo purchase?' });
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button')).toHaveText(['Undo purchase', 'Cancel']);
+  const [titleBox, confirmBox] = await Promise.all([
+    dialog.getByRole('heading', { name: 'Undo purchase?' }).boundingBox(),
+    dialog.getByRole('button', { name: 'Undo purchase' }).boundingBox(),
+  ]);
+  expect(Math.abs(confirmBox!.x - titleBox!.x)).toBeLessThanOrEqual(1);
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   expect(reversals).toBe(0);
   await undo.click();

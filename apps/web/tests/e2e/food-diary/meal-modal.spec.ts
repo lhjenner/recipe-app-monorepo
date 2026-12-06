@@ -115,6 +115,8 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
     const initialSaveBounds = await dialog.getByRole('button', { name: 'Save meal', exact: true }).boundingBox();
     const initialCancelBounds = await dialog.getByRole('button', { name: 'Cancel', exact: true }).boundingBox();
     expect(initialSaveBounds!.x + initialSaveBounds!.width).toBeLessThanOrEqual(initialCancelBounds!.x);
+    const timeBounds = await dialog.getByLabel('Time', { exact: true }).boundingBox();
+    expect(Math.abs(initialSaveBounds!.x - timeBounds!.x)).toBeLessThanOrEqual(1);
     await expect(dialog.getByLabel('Food type')).toBeVisible();
     await expect(dialog.getByLabel('Amount', { exact: true })).toHaveValue('');
     await expect(dialog.getByLabel('Amount', { exact: true })).toHaveAttribute('placeholder', '1');
@@ -174,8 +176,8 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
       const gap = (left: number) => bounds[left + 1]!.x - bounds[left]!.x - bounds[left]!.width;
       expect(gap(1)).toBeGreaterThanOrEqual(2 * gap(0));
       expect(gap(1)).toBeGreaterThanOrEqual(2 * gap(2));
-      const cancelBounds = await dialog.getByRole('button', { name: 'Cancel', exact: true }).boundingBox();
-      expect(Math.abs(bounds[4]!.x + bounds[4]!.width - cancelBounds!.x - cancelBounds!.width))
+      const contentRight = await dialog.getByLabel('Food type').boundingBox();
+      expect(Math.abs(bounds[4]!.x + bounds[4]!.width - contentRight!.x - contentRight!.width))
         .toBeLessThanOrEqual(1);
       const headingTop = (await energy.locator('#manual-energy-heading').boundingBox())!.y;
       const amountLabelTop = (await dialog.locator('label[for="entry-amount"]').boundingBox())!.y;
