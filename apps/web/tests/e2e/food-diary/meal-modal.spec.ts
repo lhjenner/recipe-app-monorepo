@@ -65,6 +65,10 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
     await page.goto('/food-diary');
     const trigger = page.getByRole('button', { name: 'Add Meal', exact: true });
     await expect(trigger).toBeVisible();
+    const emptyMeals = page.getByRole('status')
+      .filter({ hasText: 'No meals recorded for this date.' });
+    await expect(emptyMeals).toBeVisible();
+    await expect(emptyMeals).toHaveClass('warning-banner');
     await expect(page.getByLabel('Food type')).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await trigger.click();
@@ -98,6 +102,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
     await expect(dialog).toHaveCount(0);
     await expect(trigger).toBeFocused();
     await expect(page.getByRole('region', { name: 'Recorded meals' }).getByText('Snack')).toBeVisible();
+    await expect(emptyMeals).toHaveCount(0);
     expect(meals[0].localTime).toBe('08:05');
     expect(saveRequests).toBe(1);
   });

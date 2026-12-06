@@ -188,7 +188,11 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
                   </div>
                 </section>
               )}
-              {day && day.meals.length === 0 && <p role="status">No meals recorded for this date.</p>}
+              {day && day.meals.length === 0 && (
+                <div className="warning-banner" role="status">
+                  <p>No meals recorded for this date.</p>
+                </div>
+              )}
               {day && day.meals.length > 0 && (
                 <section className="food-diary-section" aria-label="Recorded meals">
                   {day.meals.map((meal) => (
