@@ -116,6 +116,7 @@ test.each([
     fireEvent.change(amount, { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
     expect(amount).toHaveValue(null);
+    expect(screen.getAllByText(basis === 'grams' ? '2 g' : '2 servings').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'Save meal' }));
     expect(createDiaryMeal).toHaveBeenCalledWith(props.profileId, props.date, expect.any(String), [{
       kind,
@@ -148,8 +149,8 @@ test('retains a failed draft and prevents dismissal or duplicate submission duri
 
   rejectSave(new DiaryApiError('Could not save the meal.', 503));
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not save the meal.'));
-  expect(within(screen.getByRole('list', { name: 'Meal entries' })).getByText('Snack'))
-    .toBeInTheDocument();
+  expect(within(screen.getByRole('list', { name: 'Meal entries' })).getAllByText('Snack'))
+    .not.toHaveLength(0);
   expect(screen.getByRole('button', { name: 'Save meal' })).toBeEnabled();
   expect(createDiaryMeal).toHaveBeenCalledOnce();
   expect(onSaved).not.toHaveBeenCalled();

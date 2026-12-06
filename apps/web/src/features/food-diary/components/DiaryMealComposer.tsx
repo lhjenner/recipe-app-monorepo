@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import LookupTypeahead from '../../ingredients/components/LookupTypeahead';
 import { toTitleCase } from '../../../shared/utils/titleCase';
-import IconButton from '../../../shared/components/IconButton';
-import { Trash2 } from '../../../shared/components/icons';
 import ModalContainer from '../../../shared/components/ModalContainer';
 import { useDiaryFoodChoices } from '../hooks/useDiaryFoodChoices';
+import DiaryMealEntries, { type DraftMealEntry } from './DiaryMealEntries';
 import {
   createDiaryMeal,
   DiaryApiError,
@@ -34,7 +33,7 @@ function DiaryMealComposer({ profileId, date, onSaved, onClose }: DiaryMealCompo
     minute: '2-digit',
     hourCycle: 'h23',
   }).format(new Date()));
-  const [entries, setEntries] = useState<DiaryEntryWrite[]>([]);
+  const [entries, setEntries] = useState<DraftMealEntry[]>([]);
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
@@ -76,13 +75,17 @@ function DiaryMealComposer({ profileId, date, onSaved, onClose }: DiaryMealCompo
       requestedAmountJson = JSON.stringify(manualValue.trim() ? manualEnergy() : {});
     }
 
-    setEntries((current) => [...current, {
+    const entry: DiaryEntryWrite = {
       kind,
       ingredientId: kind === 'ingredient' ? sourceId : null,
       recipeId: kind === 'recipe' ? sourceId : null,
       displayDescription: name,
       requestedAmountJson,
-    }]);
+    };
+    const amountLabel = kind === 'freeText' ? null
+      : kind === 'ingredient' && basis === 'grams' ? `${amount} g`
+        : `${amount} ${Number(amount) === 1 ? 'serving' : 'servings'}`;
+    setEntries((current) => [...current, { id: crypto.randomUUID(), entry, amountLabel }]);
     setDescription('');
     setSourceId(null);
     setSourceName('');
@@ -104,7 +107,7 @@ function DiaryMealComposer({ profileId, date, onSaved, onClose }: DiaryMealCompo
     setError('');
     setIsSaving(true);
     try {
-      await createDiaryMeal(profileId, date, time, entries, crypto.randomUUID());
+      await createDiaryMeal(profileId, date, time, entries.map(({ entry }) => entry), crypto.randomUUID());
       onSaved();
       onClose();
     } catch (caught) {
@@ -199,21 +202,8 @@ function DiaryMealComposer({ profileId, date, onSaved, onClose }: DiaryMealCompo
         </div>
       </div>
       {entries.length > 0 && (
-        <ul className="food-diary-entry-list" aria-label="Meal entries">
-          {entries.map((entry, index) => (
-            <li key={`${entry.displayDescription}-${index}`}>
-              <span>{entry.displayDescription}</span>
-              <button className="btn btn-danger-secondary food-diary-entry-remove-text" type="button"
-                onClick={() => setEntries((current) => current.filter((_, itemIndex) => itemIndex !== index))}>
-                Remove
-              </button>
-              <IconButton label={`Remove ${entry.displayDescription}`} tooltip="Remove"
-                icon={<Trash2 aria-hidden="true" />} variant="btn-danger-secondary btn-mobile-icon"
-                disabled={isSaving}
-                onClick={() => setEntries((current) => current.filter((_, itemIndex) => itemIndex !== index))} />
-            </li>
-          ))}
-        </ul>
+        <DiaryMealEntries entries={entries} disabled={isSaving}
+          onRemove={(id) => setEntries((current) => current.filter((item) => item.id !== id))} />
       )}
       </fieldset>
       <div className="food-diary-meal-actions">

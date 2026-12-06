@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { mockAuthApi } from '../support/mockAuthApi.ts';
+import { expectAccordionChevron } from '../support/accordionAssertions.ts';
 
 const profileId = '019a0000-0000-7000-8000-000000000001';
 
@@ -180,28 +181,52 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
     if (viewport.width <= 700) {
       for (const width of [320, 390]) {
         await page.setViewportSize({ width, height: 844 });
+        const ingredientDetails = ingredientEntry.locator('details');
+        const recipeDetails = recipeEntry.locator('details');
+        await expectAccordionChevron(ingredientDetails.locator('summary'), true);
+        await expect(ingredientDetails).toHaveAttribute('open', '');
+        await expect(recipeDetails).toHaveAttribute('open', '');
+        await expect(ingredientDetails.getByText('2 g', { exact: true })).toBeVisible();
+        await expect(recipeDetails.getByText('3 servings', { exact: true })).toBeVisible();
+        const summaryBounds = await ingredientDetails.locator('summary').boundingBox();
+        const quantityBounds = await ingredientDetails.getByText('2 g', { exact: true }).boundingBox();
+        expect(quantityBounds!.y).toBeGreaterThanOrEqual(summaryBounds!.y + summaryBounds!.height);
         const remove = ingredientEntry.getByRole('button', { name: 'Remove Ingredient 101', exact: true });
         await expect(remove).toBeVisible();
         await expect(remove).toHaveClass(/btn-danger-secondary/);
         await expect(remove.locator('svg')).toBeVisible();
         const removeBounds = await remove.boundingBox();
-        const rowBounds = await ingredientEntry.boundingBox();
-        const nextRemoveBounds = await recipeEntry
-          .getByRole('button', { name: 'Remove Recipe 101', exact: true }).boundingBox();
         expect(removeBounds!.width).toBeGreaterThanOrEqual(44);
         expect(removeBounds!.height).toBeGreaterThanOrEqual(44);
-        expect(removeBounds!.y - rowBounds!.y).toBeGreaterThanOrEqual(6);
-        expect((rowBounds!.y + rowBounds!.height) - (removeBounds!.y + removeBounds!.height))
-          .toBeGreaterThanOrEqual(6);
-        expect(nextRemoveBounds!.y - (removeBounds!.y + removeBounds!.height)).toBeGreaterThanOrEqual(12);
+        expect(removeBounds!.y).toBeGreaterThanOrEqual(summaryBounds!.y + summaryBounds!.height);
+        await ingredientDetails.locator('summary').click();
+        await expectAccordionChevron(ingredientDetails.locator('summary'), false);
+        await expect(ingredientDetails).not.toHaveAttribute('open', '');
+        await expect(ingredientDetails.getByText('2 g', { exact: true })).toBeHidden();
+        await expect(remove).toBeHidden();
+        await expect(ingredientDetails.locator('summary')).toBeVisible();
+        await ingredientDetails.locator('summary').focus();
+        await page.keyboard.press('Enter');
+        await expect(ingredientDetails).toHaveAttribute('open', '');
       }
       await page.setViewportSize(viewport);
+      await recipeEntry.locator('summary').click();
+      await expect(recipeEntry.locator('details')).not.toHaveAttribute('open', '');
       await ingredientEntry.getByRole('button', { name: 'Remove Ingredient 101', exact: true }).click();
+      await expect(recipeEntry.locator('details')).not.toHaveAttribute('open', '');
     } else {
       const remove = ingredientEntry.getByRole('button', { name: 'Remove', exact: true });
       await expect(remove).toHaveClass(/btn-danger-secondary/);
       await expect(remove).toBeVisible();
+      const desktopIngredient = ingredientEntry.locator('.food-diary-entry-desktop');
+      const desktopRecipe = recipeEntry.locator('.food-diary-entry-desktop');
+      await expect(desktopIngredient.getByText('2 g', { exact: true })).toBeVisible();
+      await expect(desktopRecipe.getByText('3 servings', { exact: true })).toBeVisible();
+      const nameBounds = await desktopIngredient.getByText('Ingredient 101', { exact: true }).boundingBox();
+      const quantityBounds = await desktopIngredient.getByText('2 g', { exact: true }).boundingBox();
       const removeBounds = await remove.boundingBox();
+      expect(quantityBounds!.x).toBeGreaterThanOrEqual(nameBounds!.x + nameBounds!.width);
+      expect(removeBounds!.x).toBeGreaterThanOrEqual(quantityBounds!.x + quantityBounds!.width);
       const rowBounds = await ingredientEntry.boundingBox();
       const nextRemoveBounds = await recipeEntry.getByRole('button', { name: 'Remove', exact: true })
         .boundingBox();

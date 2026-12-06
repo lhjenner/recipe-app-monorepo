@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mockAuthApi } from '../support/mockAuthApi.ts';
+import { expectAccordionChevron } from '../support/accordionAssertions.ts';
 import { mockRecipeApi, recipeDetail, recipeId } from '../support/mockRecipeApi.ts';
 
 test.beforeEach(async ({ page }) => {
@@ -46,8 +47,10 @@ for (const width of [320, 375, 1280]) {
     const ingredient = included.getByText('Firm Tofu', { exact: true });
     const toggle = included.locator('summary');
     await expect(toggle).toHaveText('Included (1)');
+    await expectAccordionChevron(toggle, false);
     await expect(ingredient).toBeHidden();
     await toggle.click();
+    await expectAccordionChevron(toggle, true);
     await expect(ingredient).toBeVisible();
     await expect(included).not.toContainText('pressed');
     await toggle.press('Enter');
