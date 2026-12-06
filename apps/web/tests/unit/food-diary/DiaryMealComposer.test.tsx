@@ -83,9 +83,13 @@ test('contains the meal fields in a named modal and cancels without saving', asy
   expect(createDiaryMeal).not.toHaveBeenCalled();
 });
 
-test.each(['ingredient', 'recipe'] as const)(
-  'requires an entered %s amount instead of treating its placeholder as a value',
-  async (kind) => {
+test.each([
+  { kind: 'ingredient', basis: 'grams' },
+  { kind: 'ingredient', basis: 'servings' },
+  { kind: 'recipe', basis: null },
+] as const)(
+  'requires and clears an entered $kind amount with basis $basis',
+  async ({ kind, basis }) => {
     const food = { id: '019a0000-0000-7000-8000-000000000004', name: 'Sample Food' };
     vi.mocked(getIngredientList).mockResolvedValue({
       items: [{ ...food, categoryName: null, excludeFromGroceryList: false, archived: false, stores: [] }],
@@ -96,9 +100,14 @@ test.each(['ingredient', 'recipe'] as const)(
     });
     render(<DiaryMealComposer {...props} onClose={vi.fn()} onSaved={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Food type'), { target: { value: kind } });
+    const amount = screen.getByLabelText(kind === 'recipe' ? 'Recipe servings' : 'Amount');
+    fireEvent.change(amount, { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+    expect(amount).toHaveValue(2);
+    fireEvent.change(amount, { target: { value: '' } });
+    if (basis) fireEvent.change(screen.getByLabelText('Amount basis'), { target: { value: basis } });
     fireEvent.click(screen.getByRole('combobox', { name: kind === 'ingredient' ? 'Ingredient' : 'Recipe' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Sample Food' }));
-    const amount = screen.getByLabelText(kind === 'recipe' ? 'Recipe servings' : 'Amount');
     expect(amount).toHaveValue(null);
     expect(amount).toHaveAttribute('placeholder', '1');
     fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
@@ -106,13 +115,15 @@ test.each(['ingredient', 'recipe'] as const)(
     expect(screen.queryByRole('list', { name: 'Meal entries' })).not.toBeInTheDocument();
     fireEvent.change(amount, { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+    expect(amount).toHaveValue(null);
     fireEvent.click(screen.getByRole('button', { name: 'Save meal' }));
     expect(createDiaryMeal).toHaveBeenCalledWith(props.profileId, props.date, expect.any(String), [{
       kind,
       ingredientId: kind === 'ingredient' ? food.id : null,
       recipeId: kind === 'recipe' ? food.id : null,
       displayDescription: food.name,
-      requestedAmountJson: JSON.stringify(kind === 'ingredient' ? { basis: 'grams', grams: 2 } : { servings: 2 }),
+      requestedAmountJson: JSON.stringify(kind === 'recipe' ? { servings: 2 }
+        : basis === 'grams' ? { basis: 'grams', grams: 2 } : { basis: 'servings', servings: '2' }),
     }], expect.any(String));
   },
 );

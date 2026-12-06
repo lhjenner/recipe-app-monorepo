@@ -167,10 +167,13 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
     await dialog.getByRole('option', { name: 'Ingredient 101', exact: true }).click();
     await dialog.getByLabel('Amount', { exact: true }).fill('2');
     await dialog.getByRole('button', { name: 'Add item', exact: true }).click();
+    await expect(dialog.getByLabel('Amount', { exact: true })).toHaveValue('');
     await dialog.getByLabel('Food type').selectOption('recipe');
     await dialog.getByRole('combobox', { name: 'Recipe', exact: true }).fill('Recipe 101');
     await dialog.getByRole('option', { name: 'Recipe 101', exact: true }).click();
+    await dialog.getByLabel('Recipe servings', { exact: true }).fill('3');
     await dialog.getByRole('button', { name: 'Add item', exact: true }).click();
+    await expect(dialog.getByLabel('Recipe servings', { exact: true })).toHaveValue('');
     const entries = dialog.getByRole('list', { name: 'Meal entries' });
     const ingredientEntry = entries.getByRole('listitem').filter({ hasText: 'Ingredient 101' });
     const recipeEntry = entries.getByRole('listitem').filter({ hasText: 'Recipe 101' });

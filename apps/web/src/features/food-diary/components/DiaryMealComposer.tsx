@@ -86,6 +86,7 @@ function DiaryMealComposer({ profileId, date, onSaved, onClose }: DiaryMealCompo
     setDescription('');
     setSourceId(null);
     setSourceName('');
+    if (kind !== 'freeText') setAmount('');
     setManualValue('');
   }
 
