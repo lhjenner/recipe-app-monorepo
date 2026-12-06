@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, expect, test, vi } from 'vitest';
 import DiaryMealComposer from '../../../src/features/food-diary/components/DiaryMealComposer';
 import { createDiaryMeal, DiaryApiError } from '../../../src/features/food-diary/services/diaryApi';
+import { getIngredientList } from '../../../src/features/ingredients/services/ingredientsApi';
+import { getRecipeList } from '../../../src/features/recipes/services/recipesApi';
 
 vi.mock('../../../src/features/food-diary/services/diaryApi', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../../src/features/food-diary/services/diaryApi')>(),
@@ -22,6 +24,30 @@ const props = {
 
 beforeEach(() => {
   vi.mocked(createDiaryMeal).mockReset();
+  vi.mocked(getIngredientList).mockReset().mockResolvedValue({
+    items: [], totalCount: 0, page: 1, pageSize: 100,
+  });
+  vi.mocked(getRecipeList).mockReset().mockResolvedValue({
+    items: [], totalCount: 0, page: 1, pageSize: 100,
+  });
+});
+
+test('surfaces a later catalogue-page failure without publishing an incomplete list', async () => {
+  vi.mocked(getRecipeList)
+    .mockResolvedValueOnce({
+      items: Array.from({ length: 100 }, (_, index) => ({
+        id: `019a0000-0000-7000-8000-${String(index + 1).padStart(12, '0')}`,
+        name: `Recipe ${index + 1}`,
+      })),
+      totalCount: 101, page: 1, pageSize: 100,
+    })
+    .mockRejectedValueOnce(new Error('Could not load the next recipe page.'));
+  render(<DiaryMealComposer {...props} onClose={vi.fn()} onSaved={vi.fn()} />);
+  await waitFor(() => expect(screen.getByRole('alert'))
+    .toHaveTextContent('Could not load the next recipe page.'));
+  fireEvent.change(screen.getByLabelText('Food type'), { target: { value: 'recipe' } });
+  fireEvent.click(screen.getByRole('combobox', { name: 'Recipe' }));
+  expect(screen.queryByRole('option', { name: 'Recipe 1' })).not.toBeInTheDocument();
 });
 
 test('contains the meal fields in a named modal and cancels without saving', async () => {

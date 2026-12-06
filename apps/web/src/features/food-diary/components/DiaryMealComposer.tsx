@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import LookupTypeahead from '../../ingredients/components/LookupTypeahead';
-import { getIngredientList, type LookupValue } from '../../ingredients/services/ingredientsApi';
-import { getRecipeList } from '../../recipes/services/recipesApi';
 import { toTitleCase } from '../../../shared/utils/titleCase';
 import ModalContainer from '../../../shared/components/ModalContainer';
+import { useDiaryFoodChoices } from '../hooks/useDiaryFoodChoices';
 import {
   createDiaryMeal,
   DiaryApiError,
@@ -19,8 +18,7 @@ interface DiaryMealComposerProps {
 }
 
 function DiaryMealComposer({ profileId, profileName, date, onSaved, onClose }: DiaryMealComposerProps) {
-  const [ingredients, setIngredients] = useState<LookupValue[]>([]);
-  const [recipes, setRecipes] = useState<LookupValue[]>([]);
+  const { ingredients, recipes, error: foodChoicesError } = useDiaryFoodChoices();
   const [kind, setKind] = useState<'ingredient' | 'recipe' | 'freeText'>('ingredient');
   const [sourceId, setSourceId] = useState<string | null>(null);
   const [sourceName, setSourceName] = useState('');
@@ -33,22 +31,6 @@ function DiaryMealComposer({ profileId, profileName, date, onSaved, onClose }: D
   const [entries, setEntries] = useState<DiaryEntryWrite[]>([]);
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void Promise.all([
-      getIngredientList({ search: '', page: 1, pageSize: 200, archived: false }, controller.signal),
-      getRecipeList({ search: '', page: 1, pageSize: 200 }, controller.signal),
-    ]).then(([ingredientList, recipeList]) => {
-      setIngredients(ingredientList.items.map((item) => ({ id: item.id, name: item.name })));
-      setRecipes(recipeList.items.map((item) => ({ id: item.id, name: item.name })));
-    }).catch((caught: unknown) => {
-      if (!controller.signal.aborted) {
-        setError(caught instanceof Error ? caught.message : 'Could not load food choices.');
-      }
-    });
-    return () => controller.abort();
-  }, []);
 
   function addEntry() {
     setError('');
@@ -127,7 +109,7 @@ function DiaryMealComposer({ profileId, profileName, date, onSaved, onClose }: D
       <div className="food-diary-section">
       <h2 id="add-meal-heading">Add Meal</h2>
       <p>{toTitleCase(profileName)} - {date}</p>
-      {error && <p role="alert">{error}</p>}
+      {(error || foodChoicesError) && <p role="alert">{error || foodChoicesError}</p>}
       <fieldset className="food-diary-meal-fields" aria-label="Meal details" disabled={isSaving}>
       <div className="food-diary-form-row">
         <div className="food-diary-field">
