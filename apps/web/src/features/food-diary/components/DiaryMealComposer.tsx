@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import LookupTypeahead from '../../ingredients/components/LookupTypeahead';
 import { toTitleCase } from '../../../shared/utils/titleCase';
+import IconButton from '../../../shared/components/IconButton';
+import { Trash2 } from '../../../shared/components/icons';
 import ModalContainer from '../../../shared/components/ModalContainer';
 import { useDiaryFoodChoices } from '../hooks/useDiaryFoodChoices';
 import {
@@ -11,23 +13,27 @@ import {
 
 interface DiaryMealComposerProps {
   profileId: string;
-  profileName: string;
   date: string;
   onSaved: () => void;
   onClose: () => void;
 }
 
-function DiaryMealComposer({ profileId, profileName, date, onSaved, onClose }: DiaryMealComposerProps) {
+function DiaryMealComposer({ profileId, date, onSaved, onClose }: DiaryMealComposerProps) {
   const { ingredients, recipes, error: foodChoicesError } = useDiaryFoodChoices();
   const [kind, setKind] = useState<'ingredient' | 'recipe' | 'freeText'>('ingredient');
   const [sourceId, setSourceId] = useState<string | null>(null);
   const [sourceName, setSourceName] = useState('');
   const [description, setDescription] = useState('');
-  const [amount, setAmount] = useState('1');
+  const [amount, setAmount] = useState('');
   const [basis, setBasis] = useState<'grams' | 'servings'>('grams');
   const [manualUnit, setManualUnit] = useState<'kcal' | 'kJ'>('kcal');
   const [manualValue, setManualValue] = useState('');
-  const [time, setTime] = useState('12:00');
+  const [time, setTime] = useState(() => new Intl.DateTimeFormat('en-NZ', {
+    timeZone: 'Pacific/Auckland',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date()));
   const [entries, setEntries] = useState<DiaryEntryWrite[]>([]);
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -39,6 +45,10 @@ function DiaryMealComposer({ profileId, profileName, date, onSaved, onClose }: D
       : toTitleCase(sourceName);
     if (!name.trim()) {
       setError('Enter a description or choose a source.');
+      return;
+    }
+    if (kind !== 'freeText' && !amount.trim()) {
+      setError('Enter an amount.');
       return;
     }
 
@@ -105,10 +115,9 @@ function DiaryMealComposer({ profileId, profileName, date, onSaved, onClose }: D
 
   return (
     <ModalContainer labelledBy="add-meal-heading" className="food-diary-meal-dialog"
-      initialFocusSelector="#meal-time" locked={isSaving} onClose={onClose}>
+      initialFocusSelector="#add-meal-heading" locked={isSaving} onClose={onClose}>
       <div className="food-diary-section">
-      <h2 id="add-meal-heading">Add Meal</h2>
-      <p>{toTitleCase(profileName)} - {date}</p>
+      <h2 id="add-meal-heading" tabIndex={-1} autoFocus>Add Meal</h2>
       {(error || foodChoicesError) && <p role="alert">{error || foodChoicesError}</p>}
       <fieldset className="food-diary-meal-fields" aria-label="Meal details" disabled={isSaving}>
       <div className="food-diary-form-row">
@@ -151,7 +160,7 @@ function DiaryMealComposer({ profileId, profileName, date, onSaved, onClose }: D
         </div>
       )}
       {kind !== 'freeText' && (
-        <div className="food-diary-form-row">
+        <div className="food-diary-form-row food-diary-amount-row">
           {kind === 'ingredient' && (
             <div className="food-diary-field">
               <label htmlFor="ingredient-basis">Amount basis</label>
@@ -164,46 +173,53 @@ function DiaryMealComposer({ profileId, profileName, date, onSaved, onClose }: D
           )}
           <div className="food-diary-field">
             <label htmlFor="entry-amount">{kind === 'recipe' ? 'Recipe servings' : 'Amount'}</label>
-            <input id="entry-amount" type="number" min="0.001" step="0.001"
+            <input id="entry-amount" type="number" min="0.001" step="0.001" placeholder="1"
               value={amount} onChange={(event) => setAmount(event.target.value)} />
           </div>
         </div>
       )}
-      <div className="food-diary-form-row">
-        <div className="food-diary-field">
-          <label htmlFor="manual-unit">Manual energy unit</label>
-          <select id="manual-unit" className="dropdown" value={manualUnit}
-            onChange={(event) => setManualUnit(event.target.value as 'kcal' | 'kJ')}>
-            <option value="kcal">kcal</option>
-            <option value="kJ">kJ</option>
-          </select>
+      <div className="food-diary-manual-energy" role="group" aria-label="Manual energy fields">
+        <p id="manual-energy-heading" className="food-diary-manual-energy-heading">Manual energy (optional)</p>
+        <div className="food-diary-form-row food-diary-manual-energy-row">
+          <div className="food-diary-field">
+            <label htmlFor="manual-unit">Manual energy unit</label>
+            <select id="manual-unit" className="dropdown" value={manualUnit}
+              onChange={(event) => setManualUnit(event.target.value as 'kcal' | 'kJ')}>
+              <option value="kcal">calories</option>
+              <option value="kJ">kJ</option>
+            </select>
+          </div>
+          <div className="food-diary-field food-diary-manual-energy-value">
+            <label htmlFor="manual-energy">Manual energy (optional)</label>
+            <input id="manual-energy" type="number" min="0" step="0.001"
+              value={manualValue} onChange={(event) => setManualValue(event.target.value)} />
+          </div>
+          <button className="btn btn-secondary" type="button" onClick={addEntry}>Add item</button>
         </div>
-        <div className="food-diary-field">
-          <label htmlFor="manual-energy">Manual energy (optional)</label>
-          <input id="manual-energy" type="number" min="0" step="0.001"
-            value={manualValue} onChange={(event) => setManualValue(event.target.value)} />
-        </div>
-        <button className="btn btn-secondary" type="button" onClick={addEntry}>Add item</button>
       </div>
       {entries.length > 0 && (
         <ul className="food-diary-entry-list" aria-label="Meal entries">
           {entries.map((entry, index) => (
             <li key={`${entry.displayDescription}-${index}`}>
               <span>{entry.displayDescription}</span>
-              <button className="btn btn-secondary" type="button"
+              <button className="btn btn-danger-secondary food-diary-entry-remove-text" type="button"
                 onClick={() => setEntries((current) => current.filter((_, itemIndex) => itemIndex !== index))}>
                 Remove
               </button>
+              <IconButton label={`Remove ${entry.displayDescription}`} tooltip="Remove"
+                icon={<Trash2 aria-hidden="true" />} variant="btn-danger-secondary btn-mobile-icon"
+                disabled={isSaving}
+                onClick={() => setEntries((current) => current.filter((_, itemIndex) => itemIndex !== index))} />
             </li>
           ))}
         </ul>
       )}
       </fieldset>
       <div className="food-diary-meal-actions">
-        <button className="btn btn-secondary" type="button" onClick={onClose}
-          disabled={isSaving}>Cancel</button>
         <button className="btn btn-primary" type="button" onClick={() => void saveMeal()}
           disabled={isSaving || entries.length === 0}>{isSaving ? 'Saving…' : 'Save meal'}</button>
+        <button className="btn btn-danger-secondary" type="button" onClick={onClose}
+          disabled={isSaving}>Cancel</button>
       </div>
       </div>
     </ModalContainer>

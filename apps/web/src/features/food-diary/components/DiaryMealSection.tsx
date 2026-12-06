@@ -3,7 +3,6 @@ import DiaryMealComposer from './DiaryMealComposer';
 
 interface DiaryMealSectionProps {
   profileId: string;
-  profileName: string;
   date: string;
   onSaved: () => void;
 }

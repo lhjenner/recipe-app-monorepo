@@ -247,7 +247,7 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
               )}
               {selected?.archivedAtUtc === null && (
                 <DiaryMealSection key={`${userId}:${selected.id}:${date}`}
-                  profileId={selected.id} profileName={selected.displayName} date={date} onSaved={reloadDay} />
+                  profileId={selected.id} date={date} onSaved={reloadDay} />
               )}
             </>
           )}

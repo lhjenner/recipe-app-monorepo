@@ -6,6 +6,7 @@ const profileId = '019a0000-0000-7000-8000-000000000001';
 for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
   test(`adds meals through a dismissible modal at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
+    await page.clock.setFixedTime(new Date('2026-12-06T00:37:00Z'));
     await mockAuthApi(page, { hasSession: true });
     const meals: { localTime: string }[] = [];
     const lookupRequests: { kind: string; page: number; pageSize: number }[] = [];
@@ -99,15 +100,116 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
     await trigger.click();
     const dialog = page.getByRole('dialog', { name: 'Add Meal', exact: true });
     await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: 'Add Meal', exact: true })).toBeFocused();
+    await expect(dialog.getByLabel('Time', { exact: true })).not.toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(dialog.getByLabel('Time', { exact: true })).toBeFocused();
-    await expect(dialog.getByText(/Sample Person/)).toBeVisible();
+    await expect(dialog.getByText(/Sample Person/)).toHaveCount(0);
+    await expect(dialog.getByText(/\d{4}-\d{2}-\d{2}/)).toHaveCount(0);
+    await expect(dialog.getByLabel('Time', { exact: true })).toHaveValue('13:37');
+    await expect(dialog.getByRole('button', { name: 'Cancel', exact: true }))
+      .toHaveClass(/btn-danger-secondary/);
+    await expect(dialog.getByLabel('Manual energy unit').getByRole('option', { name: 'calories', exact: true }))
+      .toHaveCount(1);
+    const initialSaveBounds = await dialog.getByRole('button', { name: 'Save meal', exact: true }).boundingBox();
+    const initialCancelBounds = await dialog.getByRole('button', { name: 'Cancel', exact: true }).boundingBox();
+    expect(initialSaveBounds!.x + initialSaveBounds!.width).toBeLessThanOrEqual(initialCancelBounds!.x);
     await expect(dialog.getByLabel('Food type')).toBeVisible();
+    await expect(dialog.getByLabel('Amount', { exact: true })).toHaveValue('');
+    await expect(dialog.getByLabel('Amount', { exact: true })).toHaveAttribute('placeholder', '1');
     await expect(dialog.getByRole('combobox', { name: 'Ingredient', exact: true })).toBeVisible();
+    if (viewport.width <= 700) {
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const [left, right] of [
+          [dialog.getByLabel('Amount', { exact: true }), dialog.getByLabel('Amount basis')],
+          [dialog.getByLabel('Manual energy (optional)'), dialog.getByLabel('Manual energy unit')],
+        ]) {
+          const leftBounds = await left.boundingBox();
+          const rightBounds = await right.boundingBox();
+          expect(Math.abs(leftBounds!.y - rightBounds!.y)).toBeLessThanOrEqual(1);
+          expect(rightBounds!.x).toBeGreaterThanOrEqual(leftBounds!.x + leftBounds!.width);
+          expect(rightBounds!.x + rightBounds!.width).toBeLessThanOrEqual(width);
+        }
+        const energy = dialog.getByRole('group', { name: 'Manual energy fields', exact: true });
+        const heading = energy.locator('#manual-energy-heading');
+        await expect(heading).toBeVisible();
+        await expect(energy.locator('label[for="manual-unit"]')).toBeHidden();
+        await expect(energy.locator('label[for="manual-energy"]')).toBeHidden();
+        const headingBounds = await heading.boundingBox();
+        const valueBounds = await energy.getByLabel('Manual energy (optional)').boundingBox();
+        expect(Math.abs(headingBounds!.x - valueBounds!.x)).toBeLessThanOrEqual(1);
+        expect(headingBounds!.y + headingBounds!.height).toBeLessThanOrEqual(valueBounds!.y);
+        const addBounds = await energy.getByRole('button', { name: 'Add item' }).boundingBox();
+        expect(addBounds!.y).toBeGreaterThanOrEqual(valueBounds!.y + valueBounds!.height);
+        const cancelBounds = await dialog.getByRole('button', { name: 'Cancel', exact: true }).boundingBox();
+        const saveBounds = await dialog.getByRole('button', { name: 'Save meal', exact: true }).boundingBox();
+        expect(Math.abs(cancelBounds!.y - saveBounds!.y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(cancelBounds!.width - saveBounds!.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(saveBounds!.x - addBounds!.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs((cancelBounds!.x + cancelBounds!.width) - (addBounds!.x + addBounds!.width)))
+          .toBeLessThanOrEqual(1);
+      }
+      await page.setViewportSize(viewport);
+    } else {
+      await expect(dialog.locator('label[for="manual-unit"]')).toBeVisible();
+      await expect(dialog.locator('label[for="manual-energy"]')).toBeVisible();
+      for (const [left, right] of [
+        [dialog.getByLabel('Amount basis'), dialog.getByLabel('Amount', { exact: true })],
+        [dialog.getByLabel('Manual energy unit'), dialog.getByLabel('Manual energy (optional)')],
+      ]) {
+        const leftBounds = await left.boundingBox();
+        const rightBounds = await right.boundingBox();
+        expect(rightBounds!.x).toBeGreaterThanOrEqual(leftBounds!.x + leftBounds!.width);
+      }
+    }
     await dialog.getByRole('combobox', { name: 'Ingredient', exact: true }).fill('Ingredient 101');
     await dialog.getByRole('option', { name: 'Ingredient 101', exact: true }).click();
+    await dialog.getByLabel('Amount', { exact: true }).fill('2');
+    await dialog.getByRole('button', { name: 'Add item', exact: true }).click();
     await dialog.getByLabel('Food type').selectOption('recipe');
     await dialog.getByRole('combobox', { name: 'Recipe', exact: true }).fill('Recipe 101');
     await dialog.getByRole('option', { name: 'Recipe 101', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Add item', exact: true }).click();
+    const entries = dialog.getByRole('list', { name: 'Meal entries' });
+    const ingredientEntry = entries.getByRole('listitem').filter({ hasText: 'Ingredient 101' });
+    const recipeEntry = entries.getByRole('listitem').filter({ hasText: 'Recipe 101' });
+    if (viewport.width <= 700) {
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        const remove = ingredientEntry.getByRole('button', { name: 'Remove Ingredient 101', exact: true });
+        await expect(remove).toBeVisible();
+        await expect(remove).toHaveClass(/btn-danger-secondary/);
+        await expect(remove.locator('svg')).toBeVisible();
+        const removeBounds = await remove.boundingBox();
+        const rowBounds = await ingredientEntry.boundingBox();
+        const nextRemoveBounds = await recipeEntry
+          .getByRole('button', { name: 'Remove Recipe 101', exact: true }).boundingBox();
+        expect(removeBounds!.width).toBeGreaterThanOrEqual(44);
+        expect(removeBounds!.height).toBeGreaterThanOrEqual(44);
+        expect(removeBounds!.y - rowBounds!.y).toBeGreaterThanOrEqual(6);
+        expect((rowBounds!.y + rowBounds!.height) - (removeBounds!.y + removeBounds!.height))
+          .toBeGreaterThanOrEqual(6);
+        expect(nextRemoveBounds!.y - (removeBounds!.y + removeBounds!.height)).toBeGreaterThanOrEqual(12);
+      }
+      await page.setViewportSize(viewport);
+      await ingredientEntry.getByRole('button', { name: 'Remove Ingredient 101', exact: true }).click();
+    } else {
+      const remove = ingredientEntry.getByRole('button', { name: 'Remove', exact: true });
+      await expect(remove).toHaveClass(/btn-danger-secondary/);
+      await expect(remove).toBeVisible();
+      const removeBounds = await remove.boundingBox();
+      const rowBounds = await ingredientEntry.boundingBox();
+      const nextRemoveBounds = await recipeEntry.getByRole('button', { name: 'Remove', exact: true })
+        .boundingBox();
+      expect(removeBounds!.y - rowBounds!.y).toBeGreaterThanOrEqual(6);
+      expect((rowBounds!.y + rowBounds!.height) - (removeBounds!.y + removeBounds!.height))
+        .toBeGreaterThanOrEqual(6);
+      expect(nextRemoveBounds!.y - (removeBounds!.y + removeBounds!.height)).toBeGreaterThanOrEqual(12);
+      await remove.click();
+    }
+    await expect(ingredientEntry).toHaveCount(0);
+    await expect(recipeEntry).toBeVisible();
     await expect(dialog.getByRole('alert')).toHaveCount(0);
     for (const kind of ['Ingredient', 'Recipe']) {
       const requests = lookupRequests.filter((request) => request.kind === kind);
@@ -127,7 +229,9 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
     await expect(dialog).toHaveCount(0);
     await expect(trigger).toBeFocused();
 
+    await page.clock.setFixedTime(new Date('2026-12-06T01:42:00Z'));
     await trigger.click();
+    await expect(dialog.getByLabel('Time', { exact: true })).toHaveValue('14:42');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toHaveCount(0);
     expect(saveRequests).toBe(0);
