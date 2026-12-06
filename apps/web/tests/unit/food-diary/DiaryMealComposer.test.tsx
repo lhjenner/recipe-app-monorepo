@@ -117,7 +117,7 @@ test.each([
     fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
     expect(amount).toHaveValue(null);
     expect(screen.getAllByText(basis === 'grams' ? '2 g' : '2 servings').length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Save meal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add to diary' }));
     expect(createDiaryMeal).toHaveBeenCalledWith(props.profileId, props.date, expect.any(String), [{
       kind,
       ingredientId: kind === 'ingredient' ? food.id : null,
@@ -141,7 +141,7 @@ test('retains a failed draft and prevents dismissal or duplicate submission duri
   fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Snack' } });
   fireEvent.change(screen.getByLabelText('Manual energy (optional)'), { target: { value: '100' } });
   fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Save meal' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add to diary' }));
   expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
   fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
@@ -151,7 +151,7 @@ test('retains a failed draft and prevents dismissal or duplicate submission duri
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not save the meal.'));
   expect(within(screen.getByRole('list', { name: 'Meal entries' })).getAllByText('Snack'))
     .not.toHaveLength(0);
-  expect(screen.getByRole('button', { name: 'Save meal' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Add to diary' })).toBeEnabled();
   expect(createDiaryMeal).toHaveBeenCalledOnce();
   expect(onSaved).not.toHaveBeenCalled();
 });

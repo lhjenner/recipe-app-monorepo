@@ -112,7 +112,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
       .toHaveClass(/btn-danger-secondary/);
     await expect(dialog.getByLabel('Manual energy unit').getByRole('option', { name: 'calories', exact: true }))
       .toHaveCount(1);
-    const initialSaveBounds = await dialog.getByRole('button', { name: 'Save meal', exact: true }).boundingBox();
+    const initialSaveBounds = await dialog.getByRole('button', { name: 'Add to diary', exact: true }).boundingBox();
     const initialCancelBounds = await dialog.getByRole('button', { name: 'Cancel', exact: true }).boundingBox();
     expect(initialSaveBounds!.x + initialSaveBounds!.width).toBeLessThanOrEqual(initialCancelBounds!.x);
     const timeBounds = await dialog.getByLabel('Time', { exact: true }).boundingBox();
@@ -146,7 +146,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
         const addBounds = await energy.getByRole('button', { name: 'Add item' }).boundingBox();
         expect(addBounds!.y).toBeGreaterThanOrEqual(valueBounds!.y + valueBounds!.height);
         const cancelBounds = await dialog.getByRole('button', { name: 'Cancel', exact: true }).boundingBox();
-        const saveBounds = await dialog.getByRole('button', { name: 'Save meal', exact: true }).boundingBox();
+        const saveBounds = await dialog.getByRole('button', { name: 'Add to diary', exact: true }).boundingBox();
         expect(Math.abs(cancelBounds!.y - saveBounds!.y)).toBeLessThanOrEqual(1);
         expect(Math.abs(cancelBounds!.width - saveBounds!.width)).toBeLessThanOrEqual(1);
         expect(Math.abs(saveBounds!.x - addBounds!.x)).toBeLessThanOrEqual(1);
@@ -299,7 +299,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
     await dialog.getByLabel('Food type').selectOption('freeText');
     await dialog.getByLabel('Description', { exact: true }).fill('Snack');
     await dialog.getByRole('button', { name: 'Add item' }).click();
-    await dialog.getByRole('button', { name: 'Save meal' }).click();
+    await dialog.getByRole('button', { name: 'Add to diary' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(trigger).toBeFocused();
     await expect(page.getByRole('region', { name: 'Recorded meals' }).getByText('Snack')).toBeVisible();

@@ -208,7 +208,7 @@ function DiaryMealComposer({ profileId, date, onSaved, onClose }: DiaryMealCompo
       </fieldset>
       <div className="food-diary-meal-actions">
         <button className="btn btn-primary" type="button" onClick={() => void saveMeal()}
-          disabled={isSaving || entries.length === 0}>{isSaving ? 'Saving…' : 'Save meal'}</button>
+          disabled={isSaving || entries.length === 0}>{isSaving ? 'Saving…' : 'Add to diary'}</button>
         <button className="btn btn-danger-secondary" type="button" onClick={onClose}
           disabled={isSaving}>Cancel</button>
       </div>
