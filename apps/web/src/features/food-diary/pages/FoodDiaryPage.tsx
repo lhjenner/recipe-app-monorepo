@@ -117,33 +117,26 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
             </div>
           )}
           {((!loading && profiles.length > 0) || managingPeople) && (
-            <div className="food-diary-form-row">
-              <div className="food-diary-field">
-                <div className="food-diary-profile-label">
-                  <label htmlFor="diary-profile">Profile</label>
-                  <button className="btn btn-link" type="button" aria-haspopup="dialog"
-                    onClick={() => setManagingPeople(true)}>Manage</button>
+            <div className="food-diary-controls">
+              <div className="food-diary-form-row">
+                <div className="food-diary-field">
+                  <div className="food-diary-profile-label">
+                    <label htmlFor="diary-profile">Profile</label>
+                    <button className="btn btn-link" type="button" aria-haspopup="dialog"
+                      onClick={() => setManagingPeople(true)}>Manage</button>
+                  </div>
+                  <select id="diary-profile" className="dropdown" value={selectedId}
+                    disabled={loading || activeProfiles.length === 0}
+                    onChange={(event) => selectProfile(event.target.value)}>
+                    {activeProfiles.length === 0 && <option value="">No active people</option>}
+                    {activeProfiles.map((profile) => (
+                      <option key={profile.id} value={profile.id}>{toTitleCase(profile.displayName)}</option>
+                    ))}
+                  </select>
                 </div>
-                <select id="diary-profile" className="dropdown" value={selectedId}
-                  disabled={loading || activeProfiles.length === 0}
-                  onChange={(event) => selectProfile(event.target.value)}>
-                  {activeProfiles.length === 0 && <option value="">No active people</option>}
-                  {activeProfiles.map((profile) => (
-                    <option key={profile.id} value={profile.id}>{toTitleCase(profile.displayName)}</option>
-                  ))}
-                </select>
+                {activeProfiles.length > 0 && <DiaryDateSelector date={date} onChange={setDate} />}
               </div>
-              {activeProfiles.length > 0 && <DiaryDateSelector date={date} onChange={setDate} />}
-            </div>
-          )}
-          {!loading && profiles.length > 0 && activeProfiles.length === 0 && (
-            <div className="warning-banner" role="status">
-              <p>Create or restore a profile to start recording food and weight.</p>
-            </div>
-          )}
-          {!loading && activeProfiles.length > 0 && (
-            <>
-              {selected?.archivedAtUtc === null && (
+              {!loading && selected?.archivedAtUtc === null && (
                 <section className="food-diary-section" aria-label="Actual weight">
                   <h2 id="diary-weight-heading">Weight (kg)</h2>
                   <div className="food-diary-weight-content">
@@ -177,6 +170,15 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
                   </div>
                 </section>
               )}
+            </div>
+          )}
+          {!loading && profiles.length > 0 && activeProfiles.length === 0 && (
+            <div className="warning-banner" role="status">
+              <p>Create or restore a profile to start recording food and weight.</p>
+            </div>
+          )}
+          {!loading && activeProfiles.length > 0 && (
+            <>
               {day && day.meals.length === 0 && (
                 <div className="warning-banner" role="status">
                   <p>No meals recorded for this date.</p>

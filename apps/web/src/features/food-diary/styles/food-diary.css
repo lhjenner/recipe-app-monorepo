@@ -20,6 +20,11 @@
   gap: 16px;
 }
 
+.food-diary-controls {
+  display: grid;
+  gap: 24px;
+}
+
 .food-diary-weight-content {
   display: grid;
   gap: 16px;
@@ -209,6 +214,58 @@
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 12px;
+}
+
+@media (min-width: 701px) {
+  .food-diary-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    gap: 24px 16px;
+  }
+
+  .food-diary-controls > .food-diary-form-row {
+    flex: 1 1 360px;
+    flex-wrap: nowrap;
+    align-items: start;
+    min-width: 0;
+  }
+
+  .food-diary-controls > .food-diary-form-row .food-diary-field,
+  .food-diary-controls .food-diary-weight-row .food-diary-field {
+    flex: 1;
+    width: auto;
+  }
+
+  .food-diary-controls > .food-diary-section {
+    flex: 1 1 420px;
+    min-width: 0;
+    gap: 6px;
+  }
+
+  .food-diary-controls .food-diary-weight-content {
+    width: 100%;
+  }
+
+  .food-diary-controls .food-diary-weight-row {
+    flex-wrap: nowrap;
+  }
+
+  .food-diary-controls label[for='diary-date'],
+  .food-diary-controls #diary-weight-heading {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .food-diary-controls #diary-weight-heading {
+    font: inherit;
+  }
+
+  .food-diary-controls :where(input, select),
+  .food-diary-controls .food-diary-weight-row .btn {
+    min-height: 44px;
+  }
 }
 
 @media (max-width: 700px) {

@@ -95,7 +95,7 @@ test('edits and confirms deletion of a weight while showing average metadata', a
   await expect(previousAverage.getByText('79.1 kg', { exact: true })).toBeVisible();
   await expect(previousAverage.getByText('1 estimated')).toBeVisible();
 
-  for (const width of [1280, 320, 390]) {
+  for (const width of [1280, 1627, 768, 320, 390]) {
     await page.setViewportSize({ width, height: 844 });
     const weightSection = page.getByRole('region', { name: 'Actual weight' });
     await expect(weightSection.getByRole('heading', { name: 'Weight (kg)', exact: true }))
@@ -119,6 +119,14 @@ test('edits and confirms deletion of a weight while showing average metadata', a
     expect(Math.abs(currentBounds!.y - previousBounds!.y)).toBeLessThanOrEqual(1);
     expect(previousBounds!.x).toBeGreaterThanOrEqual(currentBounds!.x + currentBounds!.width);
     if (width <= 700) {
+      const date = await page.getByRole('group', { name: 'Date navigation', exact: true }).boundingBox();
+      const heading = weightSection.getByRole('heading');
+      const headingBounds = await heading.boundingBox();
+      expect(headingBounds!.y).toBeGreaterThan(date!.y + date!.height);
+      const headingWeight = await heading.evaluate((element) => Number(getComputedStyle(element).fontWeight));
+      const labelWeight = await page.locator('label[for="diary-profile"]')
+        .evaluate((element) => Number(getComputedStyle(element).fontWeight));
+      expect(headingWeight).toBeGreaterThan(labelWeight);
       expect(Math.abs(save!.y - remove!.y)).toBeLessThanOrEqual(1);
       const input = await page.getByRole('spinbutton', { name: 'Weight (kg)' }).boundingBox();
       expect(input).not.toBeNull();
@@ -145,6 +153,23 @@ test('edits and confirms deletion of a weight while showing average metadata', a
         expect(bounds!.height).toBeGreaterThanOrEqual(44);
       }
     } else {
+      const profile = await page.getByRole('combobox', { name: 'Profile', exact: true }).boundingBox();
+      const date = await page.getByLabel('Date', { exact: true }).boundingBox();
+      if (width >= 1000) {
+        expect(Math.abs(profile!.y - inputBounds!.y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(date!.y - inputBounds!.y)).toBeLessThanOrEqual(1);
+        expect(inputBounds!.x).toBeGreaterThanOrEqual(date!.x + date!.width);
+      }
+      expect(Math.abs(save!.y - inputBounds!.y)).toBeLessThanOrEqual(1);
+      const labelTypography = await page.locator('label[for="diary-profile"]').evaluate((label) => {
+        const style = getComputedStyle(label);
+        return { size: style.fontSize, weight: style.fontWeight, family: style.fontFamily };
+      });
+      const headingTypography = await weightSection.getByRole('heading').evaluate((heading) => {
+        const style = getComputedStyle(heading);
+        return { size: style.fontSize, weight: style.fontWeight, family: style.fontFamily };
+      });
+      expect(headingTypography).toEqual(labelTypography);
       for (const name of ['Save weight', 'Delete weight']) {
         const button = page.getByRole('button', { name });
         await expect(button.getByText(name, { exact: true })).toBeVisible();
