@@ -183,6 +183,26 @@
   list-style: none;
 }
 
+.food-diary-meal-heading h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.food-diary-meal-time {
+  font-size: 0.65em;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.food-diary-meal-total {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
 .food-diary-entry-list li {
   min-height: 44px;
   border-bottom: 1px solid var(--color-border-subtle);

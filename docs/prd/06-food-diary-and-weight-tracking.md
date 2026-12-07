@@ -198,6 +198,7 @@ These are synthetic test fixtures, not nutritional claims or production seed val
 - Provide date navigation and a date picker; changing date/person prompts before discarding dirty input. Cancel superseded fetches and never render a late response under another person's heading.
 - On mobile only, flank the date picker with accessible previous-day and next-day chevron buttons, using shared icons/styles. Step by calendar day and disable forward navigation on today.
 - Meals show recorded time, derived meal number, entries, energy subtotal and any incompleteness warning. Change time/date, add/remove entries or remove the meal with the appropriate confirmation.
+- Label recorded meal containers Meal 1, Meal 2, etc. Show their time as HH:mm in smaller, lighter-weight text. Display entry calories and the meal total rounded to whole calories; calculate the total from unrounded snapshots before rounding for display. Label incomplete totals as known subtotals, and show unknown energy rather than zero when no entry energy is known.
 - Choose Recipe/Ingredient with the shared lookup pattern. Display serving descriptions and calculated grams beside serving input so the conversion is inspectable before saving.
 - Ingredient/Recipe data correction is an explicit action, not an incidental consequence of saving a diary entry.
 - Adding a multi-entry meal is atomic; a failure must not save an unexplained subset. Existing meals support explicit individual entry changes.
