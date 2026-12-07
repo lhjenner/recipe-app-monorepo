@@ -113,7 +113,7 @@ These fill details not explicitly settled during planning. For S5 (#98), P1, P4,
 - As a user, I want to record timed meals and insert forgotten meals so that meal order reflects when I ate, not when I logged it.
 - As a user, I want a meal to contain Recipes, individual Ingredients and free text so that I can describe what I actually ate.
 - As a user, I want to save and reuse a named combination of foods in any of my diary profiles so that I can log a frequent meal without creating an app Recipe or re-entering each item.
-- As a user, I want to log Ingredient grams or servings so that a partial serving is calculated consistently.
+- As a user, I want to log Ingredient grams, servings or units so that partial servings and fractional items are calculated consistently.
 - As a user, I want to log fractional Recipe servings so that a larger or smaller portion has proportionate energy.
 - As a user, I want a stored average banana or a saved chocolate-bar serving so that repeated logging does not invent different values.
 - As a user, I want to record a meal even when I do not know its energy so that dining out does not leave my diary unusable.
@@ -150,7 +150,8 @@ These fill details not explicitly settled during planning. For S5 (#98), P1, P4,
 - Volume becomes mass only through that Ingredient's explicit positive grams-per-ml value. Never assume 1 ml = 1 g, including milk, oil or dry Ingredients measured by volume.
 - Count becomes mass only through a matching saved count/serving relationship or an explicit Recipe-line mass resolution. Do not equate slices, bars, tins, cloves or whole items.
 - Thus 1 tbsp olive oil is 15 ml, then grams using the saved oil density, then energy using its per-100-g nutrition. Missing density produces unresolved energy, not an oil-specific heuristic.
-- The diary entry UI offers grams and servings; recipe conversion supports the recognized source units. A saved serving can describe a glass or other volume once its edible gram weight is known.
+- The diary entry UI offers grams, servings and units, including when editing items and saving/reusing meal templates. Units counts the Ingredient's saved count unit independently of serving size: consumed grams = units × recommended-serving grams ÷ count-per-serving. For example, 0.5 Units is half an average avocado, not half a recommended serving. A source-backed average edible item weight can be represented by a count of 1 and its gram weight without implying a suggested portion. Require an explicit saved count unit/count/weight relationship; do not assume one serving equals one item. Missing conversion or nutrition remains explicitly unknown. Unit counts must be positive, at most 100000, and exactly representable to three decimal places.
+- Recipe conversion supports the recognized source units. A saved serving can describe a glass or other volume once its edible gram weight is known. This Units addition does not backfill reference data or require a schema migration.
 - Do not infer nutrition from ProductLink URLs, grocery purchase quantities, product names or unrelated Ingredients.
 
 ### 6.4 Recipe nutrition readiness

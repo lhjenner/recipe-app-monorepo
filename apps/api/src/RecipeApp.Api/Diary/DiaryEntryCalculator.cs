@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using RecipeApp.Api.Grocery;
 using RecipeApp.Api.Infrastructure.Persistence;
 using RecipeApp.Api.Ingredients;
 using RecipeApp.Api.Recipes;
@@ -117,9 +118,25 @@ public static class DiaryEntryCalculator
             conversion = IngredientNutritionConversion.FromServing(
                 servings ?? string.Empty, ingredient.Nutrition?.EnergyKcal, metadata);
         }
+        else if (basis == "units")
+        {
+            var units = amount.GetString("units") ?? string.Empty;
+            var quantity = QuantityInterpreter.Interpret(units, "item");
+            if (quantity.Status != QuantityInterpretationStatus.Known
+                || quantity.Amount is null
+                || quantity.Amount.Value > 100_000
+                || decimal.Round(quantity.Amount.Value, 3) != quantity.Amount.Value)
+            {
+                AddError(errors, "requestedAmountJson",
+                    "Unit quantity must be positive, at most 100000, and use at most three decimal places.");
+                return;
+            }
+            conversion = IngredientNutritionConversion.FromCount(
+                units, metadata.CountUnit ?? string.Empty, ingredient.Nutrition?.EnergyKcal, metadata);
+        }
         else
         {
-            AddError(errors, "requestedAmountJson", "Use 'grams' or 'servings' as the Ingredient amount basis.");
+            AddError(errors, "requestedAmountJson", "Use 'grams', 'servings' or 'units' as the Ingredient amount basis.");
             return;
         }
 

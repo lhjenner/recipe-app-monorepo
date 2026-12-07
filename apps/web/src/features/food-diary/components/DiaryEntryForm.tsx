@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import LookupTypeahead from '../../ingredients/components/LookupTypeahead';
 import type { LookupValue } from '../../ingredients/services/ingredientsApi';
 import { toTitleCase } from '../../../shared/utils/titleCase';
-import { validateDraftEntry, copySavedMealItems } from '../models/savedMealDraft';
+import { amountLabel, ingredientAmount, validateDraftEntry, copySavedMealItems, type IngredientAmountBasis } from '../models/savedMealDraft';
 import { listSavedMeals, type DiaryEntryWrite, type SavedMeal } from '../services/diaryApi';
 import type { DraftMealEntry } from './DiaryMealEntries';
 
@@ -25,7 +25,7 @@ export default function DiaryEntryForm({
   const [sourceName, setSourceName] = useState('');
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
-  const [basis, setBasis] = useState<'grams' | 'servings'>('grams');
+  const [basis, setBasis] = useState<IngredientAmountBasis>('grams');
   const [manualUnit, setManualUnit] = useState<'kcal' | 'kJ'>('kcal');
   const [manualValue, setManualValue] = useState('');
   const [savedMeals, setSavedMeals] = useState<SavedMeal[]>([]);
@@ -67,8 +67,7 @@ export default function DiaryEntryForm({
     if (kind !== 'freeText' && !sourceId) { onError(`Choose ${kind === 'ingredient' ? 'an Ingredient' : 'a Recipe'}.`); return; }
     const energy = manualValue.trim() ? { [manualUnit === 'kJ' ? 'manualKj' : 'manualKcal']: Number(manualValue) } : {};
     const requested = kind === 'freeText' ? energy : kind === 'recipe'
-      ? { servings: Number(amount), ...energy } : basis === 'grams'
-        ? { basis, grams: Number(amount), ...energy } : { basis, servings: amount, ...energy };
+      ? { servings: Number(amount), ...energy } : { ...ingredientAmount(basis, amount), ...energy };
     const entry: DiaryEntryWrite = {
       kind, ingredientId: kind === 'ingredient' ? sourceId : null,
       recipeId: kind === 'recipe' ? sourceId : null, displayDescription: name,
@@ -76,9 +75,7 @@ export default function DiaryEntryForm({
     };
     const issue = validateDraftEntry(entry);
     if (issue) { onError(issue); return; }
-    const amountLabel = kind === 'freeText' ? null : kind === 'ingredient' && basis === 'grams'
-      ? `${amount} g` : `${amount} ${Number(amount) === 1 ? 'serving' : 'servings'}`;
-    onAdd([{ id: crypto.randomUUID(), entry, amountLabel }]);
+    onAdd([{ id: crypto.randomUUID(), entry, amountLabel: amountLabel(entry) }]);
     setDescription(''); setSourceId(null); setSourceName(''); setAmount(''); setManualValue('');
   }
 
@@ -119,8 +116,9 @@ export default function DiaryEntryForm({
           {kind === 'ingredient' && <div className="food-diary-field">
             <label htmlFor="ingredient-basis">Amount basis</label>
             <select id="ingredient-basis" className="dropdown" value={basis}
-              onChange={(event) => setBasis(event.target.value as 'grams' | 'servings')}>
+              onChange={(event) => setBasis(event.target.value as IngredientAmountBasis)}>
               <option value="grams">Grams</option><option value="servings">Servings</option>
+              <option value="units">Units</option>
             </select>
           </div>}
         </div>}

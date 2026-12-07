@@ -9,17 +9,30 @@ const energy = z.object({
 }).refine((value) => !(value.manualKcal !== undefined && value.manualKj !== undefined));
 const positive = z.number().finite().positive().max(100000)
   .refine((value) => Math.abs(value * 1000 - Math.round(value * 1000)) < 0.000001);
-const serving = z.string().trim().min(1).refine((value) => {
+function quantityValue(value: string): number {
   if (/^\d+(?:\.\d{1,3})?$/.test(value)) {
-    const number = Number(value);
-    return Number.isFinite(number) && number > 0 && number <= 100000;
+    return Number(value);
   }
   const fraction = /^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/.exec(value);
-  if (!fraction) return false;
+  if (!fraction) return NaN;
   const denominator = Number(fraction[3]);
-  const number = Number(fraction[1] ?? 0) + Number(fraction[2]) / denominator;
-  return denominator > 0 && number > 0 && number <= 100000;
+  return denominator > 0 ? Number(fraction[1] ?? 0) + Number(fraction[2]) / denominator : NaN;
+}
+const serving = z.string().trim().min(1).refine((value) => {
+  const quantity = quantityValue(value);
+  return Number.isFinite(quantity) && quantity > 0 && quantity <= 100000;
 });
+const units = serving.refine((value) => {
+  const quantity = quantityValue(value);
+  return Math.round(quantity * 1000) / 1000 === quantity;
+});
+
+export type IngredientAmountBasis = 'grams' | 'servings' | 'units';
+
+export function ingredientAmount(basis: IngredientAmountBasis, amount: string) {
+  return basis === 'grams' ? { basis, grams: Number(amount) }
+    : basis === 'units' ? { basis, units: amount } : { basis, servings: amount };
+}
 
 export function validateDraftEntry(entry: DiaryEntryWrite): string {
   let amount: unknown;
@@ -28,6 +41,7 @@ export function validateDraftEntry(entry: DiaryEntryWrite): string {
     ? z.union([
       z.object({ basis: z.literal('grams'), grams: positive }),
       z.object({ basis: z.literal('servings'), servings: serving }),
+      z.object({ basis: z.literal('units'), units }),
     ])
     : entry.kind === 'recipe' ? z.object({ servings: positive }) : z.object({});
   if (!schema.safeParse(amount).success || !energy.safeParse(amount).success) {
@@ -60,9 +74,13 @@ export function amountLabel(entry: DiaryEntryWrite): string | null {
   try {
     const value: unknown = JSON.parse(entry.requestedAmountJson);
     if (!value || typeof value !== 'object') return null;
-    const amount = value as { basis?: unknown; grams?: unknown; servings?: unknown };
+    const amount = value as { basis?: unknown; grams?: unknown; servings?: unknown; units?: unknown };
     if (entry.kind === 'ingredient' && amount.basis === 'grams' && typeof amount.grams === 'number') {
       return `${amount.grams} g`;
+    }
+    if (entry.kind === 'ingredient' && amount.basis === 'units'
+      && (typeof amount.units === 'number' || typeof amount.units === 'string')) {
+      return `${amount.units} ${Number(amount.units) === 1 ? 'unit' : 'units'}`;
     }
     if (typeof amount.servings === 'number' || typeof amount.servings === 'string') {
       return `${amount.servings} ${Number(amount.servings) === 1 ? 'serving' : 'servings'}`;

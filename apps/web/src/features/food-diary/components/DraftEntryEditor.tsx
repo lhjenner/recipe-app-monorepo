@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import LookupTypeahead from '../../ingredients/components/LookupTypeahead';
 import type { LookupValue } from '../../ingredients/services/ingredientsApi';
 import type { DiaryEntryWrite } from '../services/diaryApi';
-import { validateDraftEntry } from '../models/savedMealDraft';
+import { amountLabel, ingredientAmount, validateDraftEntry, type IngredientAmountBasis } from '../models/savedMealDraft';
 import { toTitleCase } from '../../../shared/utils/titleCase';
 
 interface Props {
@@ -20,8 +20,10 @@ export default function DraftEntryEditor({ entry, onSave, onCancel, ingredients,
     const value: unknown = JSON.parse(entry.requestedAmountJson);
     if (value && typeof value === 'object' && !Array.isArray(value)) parsed = value as Record<string, unknown>;
   } catch { /* Invalid data is repaired through the fields below. */ }
-  const [basis, setBasis] = useState(parsed.basis === 'servings' ? 'servings' : 'grams');
-  const [amount, setAmount] = useState(String(parsed.basis === 'grams' ? parsed.grams ?? '' : parsed.servings ?? ''));
+  const [basis, setBasis] = useState<IngredientAmountBasis>(
+    parsed.basis === 'units' ? 'units' : parsed.basis === 'servings' ? 'servings' : 'grams');
+  const [amount, setAmount] = useState(String(parsed.basis === 'grams' ? parsed.grams ?? ''
+    : parsed.basis === 'units' ? parsed.units ?? '' : parsed.servings ?? ''));
   const [unit, setUnit] = useState(parsed.manualKj !== undefined ? 'kJ' : 'kcal');
   const [manual, setManual] = useState(String(parsed.manualKj ?? parsed.manualKcal ?? ''));
   const [error, setError] = useState('');
@@ -36,7 +38,7 @@ export default function DraftEntryEditor({ entry, onSave, onCancel, ingredients,
     const energy = manual.trim() ? { [unit === 'kJ' ? 'manualKj' : 'manualKcal']: Number(manual) } : {};
     const requested = entry.kind === 'freeText' ? energy : entry.kind === 'recipe'
       ? { servings: Number(amount), ...energy }
-      : basis === 'grams' ? { basis, grams: Number(amount), ...energy } : { basis, servings: amount, ...energy };
+      : { ...ingredientAmount(basis, amount), ...energy };
     const options = entry.kind === 'ingredient' ? ingredients : recipes;
     if (entry.kind !== 'freeText' && !options.some((source) => source.id === sourceId)) {
       setError('Choose an available replacement source.');
@@ -51,8 +53,7 @@ export default function DraftEntryEditor({ entry, onSave, onCancel, ingredients,
     };
     const issue = validateDraftEntry(updated);
     if (issue) { setError(issue); return; }
-    onSave(updated, entry.kind === 'freeText' ? null : basis === 'grams' && entry.kind === 'ingredient'
-      ? `${amount} g` : `${amount} ${Number(amount) === 1 ? 'serving' : 'servings'}`);
+    onSave(updated, amountLabel(updated));
   }
 
   return (
@@ -80,8 +81,9 @@ export default function DraftEntryEditor({ entry, onSave, onCancel, ingredients,
           {entry.kind === 'ingredient' && <div className="food-diary-field">
             <label htmlFor={`${prefix}-basis`}>Amount basis</label>
             <select id={`${prefix}-basis`} className="dropdown" value={basis}
-              onChange={(event) => setBasis(event.target.value)}>
+              onChange={(event) => setBasis(event.target.value as IngredientAmountBasis)}>
               <option value="grams">Grams</option><option value="servings">Servings</option>
+              <option value="units">Units</option>
             </select>
           </div>}
         </div>

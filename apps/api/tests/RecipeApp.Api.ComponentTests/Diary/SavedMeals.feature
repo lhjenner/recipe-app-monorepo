@@ -7,6 +7,11 @@ Feature: Account-wide saved meals
     And a saved meal containing an Ingredient, a Recipe and free text
     Then the mixed saved meal survives an API restart without adding a Recipe
 
+  Scenario: Preserve fractional unit amounts through template reuse and diary edits
+    Given a logged in user
+    And a saved meal containing an Ingredient, a Recipe and free text
+    Then fractional unit amounts survive template reuse and diary edits
+
   Scenario: Require two items and retain templates on invalid updates
     Given a logged in user
     And a saved meal containing an Ingredient, a Recipe and free text

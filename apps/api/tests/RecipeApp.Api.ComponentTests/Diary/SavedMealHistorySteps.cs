@@ -19,6 +19,44 @@ public sealed partial class SavedMealSteps
     private DiaryMealResponse _secondLogged = null!;
     private DateOnly DiaryDate => DateOnly.FromDateTime(context.Time.GetUtcNow().UtcDateTime).AddDays(-1);
 
+    [Then("fractional unit amounts survive template reuse and diary edits")]
+    public async Task ReusesFractionalUnits()
+    {
+        await using (var scope = context.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var ingredient = await db.Ingredients.SingleAsync(item => item.Id == _ingredientId);
+            ingredient.RecommendedServingGrams = 88;
+            ingredient.CountPerServing = 2;
+            ingredient.CountUnit = "slice";
+            await db.SaveChangesAsync();
+        }
+        var items = MixedItems();
+        items[0] = items[0] with { RequestedAmountJson = """{"basis":"units","units":"0.5"}""" };
+        using var update = await context.Client.PutAsJsonAsync($"/api/diary-saved-meals/{_meal.Id}",
+            new SavedMealWriteRequest(_meal.Name, items, _meal.Version));
+        update.StatusCode.Should().Be(HttpStatusCode.OK);
+        _meal = (await update.Content.ReadFromJsonAsync<SavedMealResponse>(JsonOptions))!;
+        await context.RestartApiAsync();
+        (await ReadMeal()).Should().BeEquivalentTo(_meal);
+        var profileId = await CreateProfile("Unit Counts");
+        var logged = await LogMeal(profileId, Guid.NewGuid());
+        Energy(logged, DiaryEntryKind.Ingredient).Should().Be(22);
+        logged.Entries.Single(entry => entry.Kind == DiaryEntryKind.Ingredient)
+            .RequestedAmountJson.Should().Contain("\"units\":\"0.5\"");
+
+        var copied = logged.Entries.Single(entry => entry.Kind == DiaryEntryKind.Ingredient);
+        using var edit = await context.Client.PutAsJsonAsync($"/api/diary-entries/{copied.Id}",
+            new DiaryEntryWriteRequest(copied.Kind, copied.IngredientId, copied.RecipeId,
+                copied.DisplayDescription, """{"basis":"units","units":"1"}""", Version: copied.Version));
+        edit.StatusCode.Should().Be(HttpStatusCode.OK);
+        var edited = (await ReadDay(profileId)).Meals.Single();
+        Energy(edited, DiaryEntryKind.Ingredient).Should().Be(44);
+        (await ReadMeal()).Should().BeEquivalentTo(_meal);
+        var reused = await LogMeal(profileId, Guid.NewGuid());
+        Energy(reused, DiaryEntryKind.Ingredient).Should().Be(22);
+    }
+
     private async Task<Guid> CreateProfile(string name)
     {
         using var response = await context.Client.PostAsJsonAsync("/api/diary-profiles",

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { copySavedMealItems, validateDraftEntry } from '../../../src/features/food-diary/models/savedMealDraft';
+import { amountLabel, copySavedMealItems, validateDraftEntry } from '../../../src/features/food-diary/models/savedMealDraft';
 import type { SavedMealItem } from '../../../src/features/food-diary/services/diaryApi';
 
 const item: SavedMealItem = {
@@ -21,5 +21,23 @@ test('detects malformed and invalid amounts without throwing', () => {
   expect(validateDraftEntry({ ...item, requestedAmountJson: '{"basis":"grams","grams":0}' })).toMatch(/amount/i);
   expect(validateDraftEntry(item)).toBe('');
   expect(validateDraftEntry({ ...item, requestedAmountJson: '{"basis":"servings","servings":"0.1234"}' }))
+    .toMatch(/amount/i);
+});
+
+test('preserves fractional units when copying a saved meal', () => {
+  const units = { ...item, requestedAmountJson: '{"basis":"units","units":"0.5"}' };
+  const copied = copySavedMealItems([units], [{ id: item.ingredientId!, name: 'Oats' }], [])[0];
+  expect(validateDraftEntry(copied.entry)).toBe('');
+  expect(copied.entry.requestedAmountJson).toBe(units.requestedAmountJson);
+  expect(copied.amountLabel).toBe('0.5 units');
+  expect(amountLabel({ ...units, requestedAmountJson: '{"basis":"units","units":"1"}' })).toBe('1 unit');
+});
+
+test('accepts exactly representable fractional unit counts', () => {
+  expect(validateDraftEntry({ ...item, requestedAmountJson: '{"basis":"units","units":"1/2"}' })).toBe('');
+});
+
+test.each(['0', '-1', '0.1234', '100001', '1/3', '1/400', '1/10000000000000'])('rejects invalid unit counts: %s', (units) => {
+  expect(validateDraftEntry({ ...item, requestedAmountJson: JSON.stringify({ basis: 'units', units }) }))
     .toMatch(/amount/i);
 });

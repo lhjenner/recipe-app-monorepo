@@ -90,6 +90,7 @@ test('contains the meal fields in a named modal and cancels without saving', asy
 test.each([
   { kind: 'ingredient', basis: 'grams' },
   { kind: 'ingredient', basis: 'servings' },
+  { kind: 'ingredient', basis: 'units' },
   { kind: 'recipe', basis: null },
 ] as const)(
   'requires and clears an entered $kind amount with basis $basis',
@@ -120,7 +121,8 @@ test.each([
     fireEvent.change(amount, { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
     expect(amount).toHaveValue(null);
-    expect(screen.getAllByText(basis === 'grams' ? '2 g' : '2 servings').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(basis === 'grams' ? '2 g' : basis === 'units' ? '2 units' : '2 servings').length)
+      .toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'Add to diary' }));
     expect(createDiaryMeal).toHaveBeenCalledWith(props.profileId, props.date, expect.any(String), [{
       kind,
@@ -128,7 +130,8 @@ test.each([
       recipeId: kind === 'recipe' ? food.id : null,
       displayDescription: food.name,
       requestedAmountJson: JSON.stringify(kind === 'recipe' ? { servings: 2 }
-        : basis === 'grams' ? { basis: 'grams', grams: 2 } : { basis: 'servings', servings: '2' }),
+        : basis === 'grams' ? { basis: 'grams', grams: 2 }
+          : basis === 'units' ? { basis: 'units', units: '2' } : { basis: 'servings', servings: '2' }),
     }], expect.any(String));
   },
 );
