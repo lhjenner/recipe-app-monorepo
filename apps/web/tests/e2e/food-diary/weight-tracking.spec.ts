@@ -94,6 +94,13 @@ test('edits and confirms deletion of a weight while showing average metadata', a
   await expect(currentAverage.getByText('2 estimated')).toBeVisible();
   await expect(previousAverage.getByText('79.1 kg', { exact: true })).toBeVisible();
   await expect(previousAverage.getByText('1 estimated')).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await page.evaluate(() => document.fonts.ready);
+  const desktopTypography = await page.getByRole('heading', { name: 'Weight (kg)', exact: true })
+    .evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { size: style.fontSize, weight: style.fontWeight, family: style.fontFamily };
+    });
 
   for (const width of [1280, 1627, 768, 320, 390]) {
     await page.setViewportSize({ width, height: 844 });
@@ -113,7 +120,9 @@ test('edits and confirms deletion of a weight while showing average metadata', a
     const inputBounds = await page.getByRole('spinbutton', { name: 'Weight (kg)' }).boundingBox();
     const currentBounds = await currentAverage.boundingBox();
     const previousBounds = await previousAverage.boundingBox();
-    expect(Math.abs(averageBounds!.x - inputBounds!.x)).toBeLessThanOrEqual(1);
+    const headingBounds = await weightSection.getByRole('heading').boundingBox();
+    expect(Math.abs(averageBounds!.x - (width <= 700 ? headingBounds!.x : inputBounds!.x)))
+      .toBeLessThanOrEqual(1);
     expect(Math.abs((averageBounds!.x + averageBounds!.width) - (remove!.x + remove!.width)))
       .toBeLessThanOrEqual(1);
     expect(Math.abs(currentBounds!.y - previousBounds!.y)).toBeLessThanOrEqual(1);
@@ -121,18 +130,32 @@ test('edits and confirms deletion of a weight while showing average metadata', a
     if (width <= 700) {
       const date = await page.getByRole('group', { name: 'Date navigation', exact: true }).boundingBox();
       const heading = weightSection.getByRole('heading');
-      const headingBounds = await heading.boundingBox();
       expect(headingBounds!.y).toBeGreaterThan(date!.y + date!.height);
-      const headingWeight = await heading.evaluate((element) => Number(getComputedStyle(element).fontWeight));
-      const labelWeight = await page.locator('label[for="diary-profile"]')
-        .evaluate((element) => Number(getComputedStyle(element).fontWeight));
-      expect(headingWeight).toBeGreaterThan(labelWeight);
+      const headingTypography = await heading.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { size: style.fontSize, weight: style.fontWeight, family: style.fontFamily };
+      });
+      expect(headingTypography).toEqual(desktopTypography);
       expect(Math.abs(save!.y - remove!.y)).toBeLessThanOrEqual(1);
       const input = await page.getByRole('spinbutton', { name: 'Weight (kg)' }).boundingBox();
       expect(input).not.toBeNull();
+      expect(headingBounds!.x + headingBounds!.width).toBeLessThanOrEqual(input!.x);
       expect(input!.x + input!.width).toBeLessThanOrEqual(save!.x);
-      expect(Math.abs((input!.y + input!.height) - (save!.y + save!.height)))
-        .toBeLessThanOrEqual(1);
+      const [previousDay, dateInput] = await Promise.all([
+        page.getByRole('button', { name: 'Previous day', exact: true }), page.getByLabel('Date', { exact: true }),
+      ].map((locator) => locator.boundingBox()));
+      const dateGap = dateInput!.x - previousDay!.x - previousDay!.width;
+      for (const gap of [
+        input!.x - headingBounds!.x - headingBounds!.width,
+        save!.x - input!.x - input!.width,
+        remove!.x - save!.x - save!.width,
+      ]) {
+        expect(Math.abs(gap - dateGap)).toBeLessThanOrEqual(1);
+      }
+      for (const bounds of [input!, save!, remove!]) {
+        expect(Math.abs(bounds.y + bounds.height / 2 - headingBounds!.y - headingBounds!.height / 2))
+          .toBeLessThanOrEqual(1);
+      }
       for (const control of [
         page.getByRole('combobox', { name: 'Profile', exact: true }),
         page.getByRole('group', { name: 'Date navigation', exact: true }),
@@ -140,7 +163,7 @@ test('edits and confirms deletion of a weight while showing average metadata', a
       ]) {
         const bounds = await control.boundingBox();
         expect(bounds).not.toBeNull();
-        expect(Math.abs(input!.x - bounds!.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(headingBounds!.x - bounds!.x)).toBeLessThanOrEqual(1);
         expect(Math.abs((remove!.x + remove!.width) - (bounds!.x + bounds!.width)))
           .toBeLessThanOrEqual(1);
       }
@@ -202,8 +225,14 @@ test('edits and confirms deletion of a weight while showing average metadata', a
     const averages = await page.getByRole('group', { name: 'Weight averages', exact: true }).boundingBox();
     const input = await page.getByRole('spinbutton', { name: 'Weight (kg)' }).boundingBox();
     const save = await page.getByRole('button', { name: 'Save weight' }).boundingBox();
-    expect(Math.abs(averages!.x - input!.x)).toBeLessThanOrEqual(1);
+    const heading = await page.getByRole('heading', { name: 'Weight (kg)', exact: true }).boundingBox();
+    expect(Math.abs(averages!.x - (width <= 700 ? heading!.x : input!.x))).toBeLessThanOrEqual(1);
     expect(Math.abs((averages!.x + averages!.width) - (save!.x + save!.width)))
       .toBeLessThanOrEqual(1);
+    if (width <= 700) {
+      expect(heading!.x + heading!.width).toBeLessThanOrEqual(input!.x);
+      expect(Math.abs(save!.y + save!.height / 2 - heading!.y - heading!.height / 2))
+        .toBeLessThanOrEqual(1);
+    }
   }
 });

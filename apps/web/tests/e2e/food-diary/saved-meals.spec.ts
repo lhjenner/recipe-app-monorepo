@@ -32,13 +32,15 @@ for (const width of [1280, 390, 320]) {
     const create = page.getByRole('button', { name: 'Create Meal', exact: true });
     const edit = page.getByRole('button', { name: 'Edit Meals', exact: true });
     await expect(create).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await create.evaluate((element) => getComputedStyle(element).backgroundColor))
+      .toBe(await add.evaluate((element) => getComputedStyle(element).backgroundColor));
     const bounds = await Promise.all([add, create, edit].map((button) => button.boundingBox()));
     expect(Math.abs(bounds[1]!.y - bounds[2]!.y)).toBeLessThan(2);
     expect(bounds[1]!.x + bounds[1]!.width).toBeLessThanOrEqual(bounds[2]!.x);
     if (width <= 700) {
       const actions = page.getByRole('group', { name: 'Meal actions', exact: true });
       await expect(actions.getByRole('button')).toHaveText(['Create Meal', 'Edit Meals']);
-      await page.evaluate(() => document.fonts.ready);
       const [row, createBounds, editBounds, addBounds, empty] = await Promise.all([
         actions, create, edit, add, page.getByText('No meals recorded for this date.', { exact: true }),
       ].map((locator) => locator.boundingBox()));
@@ -49,8 +51,14 @@ for (const width of [1280, 390, 320]) {
       expect(Math.abs(addBounds!.width - row!.width)).toBeLessThanOrEqual(1);
       expect(addBounds!.y).toBeGreaterThanOrEqual(empty!.y + empty!.height);
     } else {
-      const profile = await page.getByLabel('Profile', { exact: true }).boundingBox();
+      const [profile, date] = await Promise.all([
+        page.getByLabel('Profile', { exact: true }), page.getByLabel('Date', { exact: true }),
+      ].map((locator) => locator.boundingBox()));
       expect(bounds[1]!.y).toBeGreaterThanOrEqual(profile!.y + profile!.height);
+      expect(Math.abs(bounds[1]!.x - profile!.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(bounds[1]!.width - profile!.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(bounds[2]!.x - date!.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(bounds[2]!.width - date!.width)).toBeLessThanOrEqual(1);
     }
 
     await create.click();

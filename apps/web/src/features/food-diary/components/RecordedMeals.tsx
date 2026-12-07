@@ -1,21 +1,9 @@
 import { useState } from 'react';
-import { z } from 'zod';
+import { Trash2 } from '../../../shared/components/icons';
 import { useConfirmDialog } from '../../../shared/hooks/useConfirmDialog';
 import { toTitleCase } from '../../../shared/utils/titleCase';
 import { deleteDiaryMeal, DiaryApiError, type DiaryMeal } from '../services/diaryApi';
-
-const energySchema = z.object({ kcal: z.number().nonnegative() });
-
-function readCalories(energySnapshotJson: string | null): number | null {
-  if (energySnapshotJson === null) return null;
-  try {
-    const snapshot = energySchema.safeParse(JSON.parse(energySnapshotJson));
-    return snapshot.success ? snapshot.data.kcal : null;
-  } catch (caught) {
-    if (caught instanceof SyntaxError) return null;
-    throw caught;
-  }
-}
+import { summarizeEnergy } from '../models/energySummary';
 
 export default function RecordedMeals({ meals, onChanged }: { meals: DiaryMeal[]; onChanged: () => void }) {
   const [error, setError] = useState('');
@@ -37,17 +25,16 @@ export default function RecordedMeals({ meals, onChanged }: { meals: DiaryMeal[]
     {error && <p role="alert">{error}</p>}
     <section className="food-diary-section" aria-label="Recorded meals">
       {meals.map((meal) => {
-        const entries = meal.entries.map((entry) => ({ entry, kcal: readCalories(entry.energySnapshotJson) }));
-        const hasKnownEnergy = entries.some(({ kcal }) => kcal !== null);
-        const incomplete = entries.some(({ entry, kcal }) => kcal === null || entry.completeness !== 'Complete');
-        const total = entries.reduce((sum, { kcal }) => sum + (kcal ?? 0), 0);
+        const { entries, total, incomplete } = summarizeEnergy(meal.entries);
         return <article className="food-diary-meal" key={meal.id}>
         <div className="food-diary-meal-heading">
           <h2>Meal {meal.mealNumber}{' '}
             <time className="food-diary-meal-time" dateTime={meal.localTime}>{meal.localTime.slice(0, 5)}</time>
           </h2>
-          <button className="btn btn-danger-secondary" type="button" onClick={() => void remove(meal.id)}>
-            Delete meal
+          <button className="btn btn-danger-secondary btn-responsive-icon" type="button"
+            aria-label="Delete meal" title="Delete meal" onClick={() => void remove(meal.id)}>
+            <Trash2 aria-hidden="true" />
+            <span className="icon-button-label">Delete meal</span>
           </button>
         </div>
         <ul className="food-diary-entry-list">
@@ -58,7 +45,7 @@ export default function RecordedMeals({ meals, onChanged }: { meals: DiaryMeal[]
               {entry.completeness !== 'Complete' && <span>{entry.completeness}</span>}
             </li>)}
         </ul>
-        <p className="food-diary-meal-total">{!hasKnownEnergy
+        <p className="food-diary-meal-total">{total === null
           ? 'Total: Energy unknown'
           : incomplete
             ? `Known subtotal: ${total.toFixed(0)} calories (incomplete)`

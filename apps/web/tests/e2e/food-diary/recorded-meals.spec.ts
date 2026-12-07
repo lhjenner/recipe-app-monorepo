@@ -38,5 +38,21 @@ for (const width of [1280, 390, 320]) {
     await page.evaluate(() => document.fonts.ready);
     const article = recorded.getByRole('article');
     expect(await article.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    const remove = recorded.getByRole('button', { name: 'Delete meal', exact: true });
+    if (width <= 700) {
+      await expect(remove.locator('svg')).toBeVisible();
+      await expect(remove.getByText('Delete meal', { exact: true })).toBeHidden();
+      const bounds = await remove.boundingBox();
+      expect(bounds!.width).toBeGreaterThanOrEqual(44);
+      expect(bounds!.height).toBeGreaterThanOrEqual(44);
+    } else {
+      await expect(remove.getByText('Delete meal', { exact: true })).toBeVisible();
+      await expect(remove.locator('svg')).toBeHidden();
+    }
+    await remove.click();
+    const confirmation = page.getByRole('dialog', { name: 'Delete this meal?' });
+    await expect(confirmation).toBeVisible();
+    await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(article).toBeVisible();
   });
 }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import PageTitle from '../../../shared/components/PageTitle';
 import { Check, Trash2 } from '../../../shared/components/icons';
 import { useConfirmDialog } from '../../../shared/hooks/useConfirmDialog';
+import { useIsMobile } from '../../../shared/hooks/useIsMobile';
 import { toTitleCase } from '../../../shared/utils/titleCase';
 import { getAucklandToday } from '../../grocery-list/models/groceryDate';
 import { formatWeightKg } from '../models/weightDisplay';
@@ -19,12 +20,14 @@ import DiaryPeopleModal from '../components/DiaryPeopleModal';
 import DiaryMealComposer from '../components/DiaryMealComposer';
 import SavedMealsManager from '../components/SavedMealsManager';
 import RecordedMeals from '../components/RecordedMeals';
+import DiaryCaloriesBanner from '../components/DiaryCaloriesBanner';
 
 interface FoodDiaryPageProps {
   userId: string;
 }
 
 function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
+  const isMobile = useIsMobile();
   const preferenceKey = `recipe-app:food-diary:selected-profile:${userId}`;
   const { profiles, selectedId, loading, error: profileError, selectProfile, reloadProfiles } =
     useDiaryProfiles(preferenceKey);
@@ -141,9 +144,10 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
                 {activeProfiles.length > 0 && <DiaryDateSelector date={date} onChange={setDate} />}
               </div>
               {activeProfiles.length > 0 && <div className="food-diary-template-actions" role="group" aria-label="Meal actions">
-                <button className="btn btn-secondary" type="button" onClick={() => setMealDialog('create')}>Create Meal</button>
+                <button className="btn btn-primary" type="button" onClick={() => setMealDialog('create')}>Create Meal</button>
                 <button className="btn btn-secondary" type="button" onClick={() => setMealDialog('manage')}>Edit Meals</button>
               </div>}
+              {!isMobile && day && <DiaryCaloriesBanner meals={day.meals} />}
               </div>
               {!loading && selected?.archivedAtUtc === null && (
                 <section className="food-diary-section" aria-label="Actual weight">
@@ -176,6 +180,7 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
                     {day && (
                       <DiaryWeightAverages current={day.weightAverage} previous={day.previousWeightAverage} />
                     )}
+                    {isMobile && day && <DiaryCaloriesBanner meals={day.meals} />}
                   </div>
                 </section>
               )}
