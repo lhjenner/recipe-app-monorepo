@@ -12,7 +12,7 @@ for (const width of [1280, 390]) {
     await create.getByRole('combobox', { name: 'Ingredient', exact: true }).click();
     await create.getByRole('option', { name: 'Oats', exact: true }).click();
     await create.getByLabel('Amount basis', { exact: true }).selectOption('units');
-    await create.getByLabel('Amount', { exact: true }).fill('0.5');
+    await create.getByLabel('Amount', { exact: true }).fill('.5');
     await create.getByRole('button', { name: 'Add item', exact: true }).click();
     await expect(create.getByRole('list', { name: 'Meal entries' })).toContainText('0.5 units');
     await create.getByLabel('Food type').selectOption('freeText');
@@ -27,7 +27,7 @@ for (const width of [1280, 390]) {
     await editor.getByRole('button', { name: 'Edit Oats', exact: true }).click();
     await expect(editor.getByLabel('Amount basis', { exact: true }).last()).toHaveValue('units');
     await expect(editor.getByLabel('Amount for Oats')).toHaveValue('0.5');
-    await editor.getByLabel('Amount for Oats').fill('0.25');
+    await editor.getByLabel('Amount for Oats').fill('.25');
     await editor.getByRole('button', { name: 'Save item', exact: true }).click();
     await editor.getByRole('button', { name: 'Save As Meal', exact: true }).click();
     await expect(editor).toHaveCount(0);
@@ -44,7 +44,7 @@ for (const width of [1280, 390]) {
     await expect(diary.getByRole('list', { name: 'Meal entries' })).toContainText('0.25 units');
     await diary.getByRole('button', { name: 'Edit Oats', exact: true }).click();
     await expect(diary.getByLabel('Amount basis', { exact: true })).toHaveValue('units');
-    await diary.getByLabel('Amount for Oats').fill('0.5');
+    await diary.getByLabel('Amount for Oats').fill('.5');
     await diary.getByRole('button', { name: 'Save item', exact: true }).click();
     await expect(diary.getByLabel('Time', { exact: true })).toHaveValue('08:15');
     await diary.getByRole('button', { name: 'Add to diary', exact: true }).click();

@@ -30,8 +30,9 @@ const units = serving.refine((value) => {
 export type IngredientAmountBasis = 'grams' | 'servings' | 'units';
 
 export function ingredientAmount(basis: IngredientAmountBasis, amount: string) {
-  return basis === 'grams' ? { basis, grams: Number(amount) }
-    : basis === 'units' ? { basis, units: amount } : { basis, servings: amount };
+  const normalized = amount.trim().replace(/^\./, '0.');
+  return basis === 'grams' ? { basis, grams: Number(normalized) }
+    : basis === 'units' ? { basis, units: normalized } : { basis, servings: normalized };
 }
 
 export function validateDraftEntry(entry: DiaryEntryWrite): string {

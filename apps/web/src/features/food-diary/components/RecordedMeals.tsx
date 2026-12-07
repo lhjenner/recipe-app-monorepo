@@ -53,9 +53,8 @@ export default function RecordedMeals({ meals, onChanged }: { meals: DiaryMeal[]
         <ul className="food-diary-entry-list">
           {entries.map(({ entry, kcal }) => <li key={entry.id}>
               <span>{toTitleCase(entry.displayDescription)}</span>
-              <span>{kcal === null
-                ? entry.completeness === 'Unknown' ? 'Energy unknown' : 'Known subtotal, incomplete'
-                : `${kcal.toFixed(0)} calories`}</span>
+              {(kcal !== null || entry.completeness !== 'Unknown') && <span>{kcal === null
+                ? 'Known subtotal, incomplete' : `${kcal.toFixed(0)} calories`}</span>}
               {entry.completeness !== 'Complete' && <span>{entry.completeness}</span>}
             </li>)}
         </ul>

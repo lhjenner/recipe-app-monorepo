@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { amountLabel, copySavedMealItems, validateDraftEntry } from '../../../src/features/food-diary/models/savedMealDraft';
+import { amountLabel, copySavedMealItems, ingredientAmount, validateDraftEntry } from '../../../src/features/food-diary/models/savedMealDraft';
 import type { SavedMealItem } from '../../../src/features/food-diary/services/diaryApi';
 
 const item: SavedMealItem = {
@@ -35,6 +35,15 @@ test('preserves fractional units when copying a saved meal', () => {
 
 test('accepts exactly representable fractional unit counts', () => {
   expect(validateDraftEntry({ ...item, requestedAmountJson: '{"basis":"units","units":"1/2"}' })).toBe('');
+});
+
+test.each(['grams', 'servings', 'units'] as const)('normalizes a leading decimal point for %s', (basis) => {
+  const amount = ingredientAmount(basis, '.5');
+  const entry = { ...item, requestedAmountJson: JSON.stringify(amount) };
+  expect(validateDraftEntry(entry)).toBe('');
+  expect(amount).toEqual(basis === 'grams' ? { basis, grams: 0.5 }
+    : basis === 'servings' ? { basis, servings: '0.5' } : { basis, units: '0.5' });
+  expect(amountLabel(entry)).toBe(basis === 'grams' ? '0.5 g' : `0.5 ${basis}`);
 });
 
 test.each(['0', '-1', '0.1234', '100001', '1/3', '1/400', '1/10000000000000'])('rejects invalid unit counts: %s', (units) => {

@@ -30,6 +30,7 @@ export default function DiaryEntryForm({
   const [manualValue, setManualValue] = useState('');
   const [savedMeals, setSavedMeals] = useState<SavedMeal[]>([]);
   const savedMealsRequest = useRef<AbortController | null>(null);
+  const entryInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => () => savedMealsRequest.current?.abort(), []);
 
@@ -59,6 +60,7 @@ export default function DiaryEntryForm({
       if (selected.items.length < 2) { onError('This saved meal has fewer than two items; edit or cancel.'); return; }
       onAdd(copySavedMealItems(selected.items, ingredients, recipes));
       setSourceId(null); setSourceName('');
+      entryInputRef.current?.focus();
       return;
     }
     const name = toTitleCase(kind === 'freeText' ? description : sourceName);
@@ -77,6 +79,7 @@ export default function DiaryEntryForm({
     if (issue) { onError(issue); return; }
     onAdd([{ id: crypto.randomUUID(), entry, amountLabel: amountLabel(entry) }]);
     setDescription(''); setSourceId(null); setSourceName(''); setAmount(''); setManualValue('');
+    entryInputRef.current?.focus();
   }
 
   return <>
@@ -96,13 +99,14 @@ export default function DiaryEntryForm({
     </div>
     </div>
     {kind !== 'freeText' ? <LookupTypeahead
+      inputRef={entryInputRef}
       label={kind === 'ingredient' ? 'Ingredient' : kind === 'recipe' ? 'Recipe' : 'Saved meal'}
       accessibleLabel={kind === 'ingredient' ? 'Ingredient' : kind === 'recipe' ? 'Recipe' : 'Saved meal'}
       options={kind === 'ingredient' ? ingredients : kind === 'recipe' ? recipes : savedMeals}
       value={sourceName} selectedId={sourceId}
       onChange={(id, name) => { setSourceId(id); setSourceName(name); }} />
       : <div className="food-diary-field"><label htmlFor="free-text-description">Description</label>
-        <input id="free-text-description" value={description} maxLength={200}
+        <input ref={entryInputRef} id="free-text-description" value={description} maxLength={200}
           onBlur={() => setDescription(toTitleCase(description))}
           onChange={(event) => setDescription(event.target.value)} /></div>}
     {kind === 'savedMeal' ? <button className="btn btn-secondary" type="button" onClick={addEntry}>Add item</button> :

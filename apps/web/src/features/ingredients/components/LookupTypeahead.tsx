@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import type { LookupValue } from '../services/ingredientsApi';
 import { toTitleCase } from '../../../shared/utils/titleCase';
 
@@ -11,6 +11,7 @@ interface LookupTypeaheadProps {
   selectedId?: string | null;
   maxLength?: number;
   disabled?: boolean;
+  inputRef?: RefObject<HTMLInputElement | null>;
   onChange: (id: string | null, name: string) => void;
   onCreate?: (name: string) => Promise<LookupValue>;
 }
@@ -27,12 +28,14 @@ function LookupTypeahead({
   selectedId,
   maxLength,
   disabled = false,
+  inputRef: providedInputRef,
   onChange,
   onCreate,
 }: LookupTypeaheadProps) {
   const inputId = useId();
   const listId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const internalInputRef = useRef<HTMLInputElement>(null);
+  const inputRef = providedInputRef ?? internalInputRef;
   const [error, setError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [isOpen, setIsOpen] = useState(false);

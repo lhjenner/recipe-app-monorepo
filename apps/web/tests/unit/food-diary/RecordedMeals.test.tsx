@@ -47,7 +47,8 @@ test('retains unknown energy and partial status without treating missing energy 
   partial.entries.push({ ...unknown.entries[0], id: 'unknown-entry' });
   render(<RecordedMeals meals={[unknown, { ...partial, id: '019a0000-0000-7000-8000-000000000003' }]}
     onChanged={vi.fn()} />);
-  expect(screen.getAllByText('Energy unknown')).toHaveLength(2);
+  expect(screen.queryByText('Energy unknown', { exact: true })).not.toBeInTheDocument();
+  expect(screen.getAllByText('Unknown', { exact: true })).toHaveLength(2);
   expect(screen.getByText('Total: Energy unknown')).toBeVisible();
   expect(screen.getByText('25 calories')).toBeVisible();
   expect(screen.getByText('Known subtotal: 25 calories (incomplete)')).toBeVisible();
