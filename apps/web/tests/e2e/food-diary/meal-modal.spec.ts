@@ -101,6 +101,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
     await trigger.click();
     const dialog = page.getByRole('dialog', { name: 'Add Meal', exact: true });
     await expect(dialog).toBeVisible();
+    await page.evaluate(async () => { await document.fonts.ready; });
     await expect(dialog.getByRole('heading', { name: 'Add Meal', exact: true })).toBeFocused();
     await expect(dialog.getByLabel('Time', { exact: true })).not.toBeFocused();
     await page.keyboard.press('Tab');

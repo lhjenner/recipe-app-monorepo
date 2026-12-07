@@ -136,7 +136,7 @@ test('edits and confirms deletion of a weight while showing average metadata', a
       for (const control of [
         page.getByRole('combobox', { name: 'Profile', exact: true }),
         page.getByRole('group', { name: 'Date navigation', exact: true }),
-        page.getByRole('button', { name: 'Add Meal', exact: true }),
+        page.getByRole('group', { name: 'Meal actions', exact: true }),
       ]) {
         const bounds = await control.boundingBox();
         expect(bounds).not.toBeNull();

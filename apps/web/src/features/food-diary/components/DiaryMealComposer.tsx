@@ -1,220 +1,129 @@
-import { useState } from 'react';
-import LookupTypeahead from '../../ingredients/components/LookupTypeahead';
-import { toTitleCase } from '../../../shared/utils/titleCase';
+import { useEffect, useRef, useState } from 'react';
 import ModalContainer from '../../../shared/components/ModalContainer';
+import { toTitleCase } from '../../../shared/utils/titleCase';
 import { useDiaryFoodChoices } from '../hooks/useDiaryFoodChoices';
+import { copySavedMealItems, validateDraftEntry } from '../models/savedMealDraft';
+import { createDiaryMeal, createSavedMeal, updateSavedMeal, type SavedMeal } from '../services/diaryApi';
+import DiaryEntryForm from './DiaryEntryForm';
 import DiaryMealEntries, { type DraftMealEntry } from './DiaryMealEntries';
-import {
-  createDiaryMeal,
-  DiaryApiError,
-  type DiaryEntryWrite,
-} from '../services/diaryApi';
 
 interface DiaryMealComposerProps {
   profileId: string;
   date: string;
   onSaved: () => void;
   onClose: () => void;
+  templateMode?: boolean;
+  template?: SavedMeal;
+  onTemplateSaved?: () => void;
 }
 
-function DiaryMealComposer({ profileId, date, onSaved, onClose }: DiaryMealComposerProps) {
-  const { ingredients, recipes, error: foodChoicesError } = useDiaryFoodChoices();
-  const [kind, setKind] = useState<'ingredient' | 'recipe' | 'freeText'>('ingredient');
-  const [sourceId, setSourceId] = useState<string | null>(null);
-  const [sourceName, setSourceName] = useState('');
-  const [description, setDescription] = useState('');
-  const [amount, setAmount] = useState('');
-  const [basis, setBasis] = useState<'grams' | 'servings'>('grams');
-  const [manualUnit, setManualUnit] = useState<'kcal' | 'kJ'>('kcal');
-  const [manualValue, setManualValue] = useState('');
+export default function DiaryMealComposer({
+  profileId, date, onSaved, onClose, templateMode = false, template, onTemplateSaved,
+}: DiaryMealComposerProps) {
+  const { ingredients, recipes, error: foodChoicesError, loading: choicesLoading } = useDiaryFoodChoices();
   const [time, setTime] = useState(() => new Intl.DateTimeFormat('en-NZ', {
-    timeZone: 'Pacific/Auckland',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
+    timeZone: 'Pacific/Auckland', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   }).format(new Date()));
-  const [entries, setEntries] = useState<DraftMealEntry[]>([]);
+  const [entries, setEntries] = useState<DraftMealEntry[]>(() => template
+    ? copySavedMealItems(template.items, [], []).map((item) => ({ ...item, issue: '' })) : []);
+  const [name, setName] = useState(template ? toTitleCase(template.name) : '');
+  const [naming, setNaming] = useState(templateMode);
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [editingEntry, setEditingEntry] = useState(false);
+  const command = useRef<{ payload: string; id: string } | null>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
 
-  function addEntry() {
-    setError('');
-    const name = kind === 'freeText'
-      ? toTitleCase(description)
-      : toTitleCase(sourceName);
-    if (!name.trim()) {
-      setError('Enter a description or choose a source.');
-      return;
-    }
-    if (kind !== 'freeText' && !amount.trim()) {
-      setError('Enter an amount.');
-      return;
-    }
+  useEffect(() => {
+    if (naming && !templateMode) nameInput.current?.focus();
+  }, [naming, templateMode]);
 
-    let requestedAmountJson: string;
-    if (kind === 'ingredient') {
-      if (!sourceId) {
-        setError('Choose an Ingredient.');
-        return;
-      }
-      requestedAmountJson = JSON.stringify(
-        basis === 'grams'
-          ? { basis: 'grams', grams: Number(amount), ...(manualValue.trim() ? manualEnergy() : {}) }
-          : { basis: 'servings', servings: amount, ...(manualValue.trim() ? manualEnergy() : {}) },
-      );
-    } else if (kind === 'recipe') {
-      if (!sourceId) {
-        setError('Choose a Recipe.');
-        return;
-      }
-      requestedAmountJson = JSON.stringify({
-        servings: Number(amount),
-        ...(manualValue.trim() ? manualEnergy() : {}),
-      });
-    } else {
-      requestedAmountJson = JSON.stringify(manualValue.trim() ? manualEnergy() : {});
+  function issues() {
+    if (choicesLoading && entries.some(({ entry }) => entry.kind !== 'freeText')) {
+      return 'Wait for food choices to finish loading.';
     }
-
-    const entry: DiaryEntryWrite = {
-      kind,
-      ingredientId: kind === 'ingredient' ? sourceId : null,
-      recipeId: kind === 'recipe' ? sourceId : null,
-      displayDescription: name,
-      requestedAmountJson,
-    };
-    const amountLabel = kind === 'freeText' ? null
-      : kind === 'ingredient' && basis === 'grams' ? `${amount} g`
-        : `${amount} ${Number(amount) === 1 ? 'serving' : 'servings'}`;
-    setEntries((current) => [...current, { id: crypto.randomUUID(), entry, amountLabel }]);
-    setDescription('');
-    setSourceId(null);
-    setSourceName('');
-    if (kind !== 'freeText') setAmount('');
-    setManualValue('');
+    for (const item of entries) {
+      const sourceMissing = item.entry.kind === 'ingredient'
+        ? !ingredients.some((source) => source.id === item.entry.ingredientId)
+        : item.entry.kind === 'recipe' && !recipes.some((source) => source.id === item.entry.recipeId);
+      const issue = item.issue || (sourceMissing ? 'Source is unavailable or archived; edit or remove this item, or cancel.' : '')
+        || validateDraftEntry(item.entry);
+      if (issue) return `${item.entry.displayDescription}: ${issue}`;
+    }
+    return '';
   }
 
-  function manualEnergy(): Record<string, number> {
-    return manualUnit === 'kJ'
-      ? { manualKj: Number(manualValue) }
-      : { manualKcal: Number(manualValue) };
-  }
-
-  async function saveMeal() {
-    if (entries.length === 0) {
-      setError('Add at least one entry.');
+  async function save(asTemplate: boolean) {
+    if (editingEntry) { setError('Save or cancel the item edit first.'); return; }
+    if (entries.length < (asTemplate ? 2 : 1)) {
+      setError(asTemplate ? 'Add at least two items to save a meal.' : 'Add at least one entry.');
       return;
     }
-    setError('');
-    setIsSaving(true);
+    if (asTemplate && !name.trim()) { setError('Enter a meal name.'); return; }
+    const issue = issues();
+    if (issue || foodChoicesError) { setError(issue || foodChoicesError); return; }
+    setError(''); setIsSaving(true);
     try {
-      await createDiaryMeal(profileId, date, time, entries.map(({ entry }) => entry), crypto.randomUUID());
-      onSaved();
-      onClose();
+      const items = entries.map(({ entry }) => entry);
+      if (asTemplate) {
+        const title = toTitleCase(name.trim());
+        if (template) await updateSavedMeal(template.id, title, items, template.version);
+        else await createSavedMeal(title, items);
+        setName(title);
+        onTemplateSaved?.();
+        if (templateMode) onClose(); else setNaming(false);
+      } else {
+        const payload = JSON.stringify({ profileId, date, time, items });
+        if (command.current?.payload !== payload) command.current = { payload, id: crypto.randomUUID() };
+        await createDiaryMeal(profileId, date, time, items, command.current.id);
+        onSaved(); onClose();
+      }
     } catch (caught) {
-      setError(caught instanceof DiaryApiError ? caught.message : 'Could not save the meal.');
-    } finally {
-      setIsSaving(false);
-    }
+      setError(caught instanceof Error ? caught.message : 'Could not save the meal.');
+    } finally { setIsSaving(false); }
   }
 
-  return (
-    <ModalContainer labelledBy="add-meal-heading" className="food-diary-meal-dialog"
-      initialFocusSelector="#add-meal-heading" locked={isSaving} onClose={onClose}>
-      <div className="food-diary-section">
-      <h2 id="add-meal-heading" tabIndex={-1} autoFocus>Add Meal</h2>
+  const heading = templateMode ? template ? 'Edit Meal' : 'Create Meal' : 'Add Meal';
+  return <ModalContainer labelledBy="add-meal-heading" className="food-diary-meal-dialog"
+    initialFocusSelector="#add-meal-heading" locked={isSaving} onClose={onClose}>
+    <div className="food-diary-section">
+      <h2 id="add-meal-heading" tabIndex={-1} autoFocus>{heading}</h2>
       {(error || foodChoicesError) && <p role="alert">{error || foodChoicesError}</p>}
       <fieldset className="food-diary-meal-fields" aria-label="Meal details" disabled={isSaving}>
-      <div className="food-diary-form-row">
-        <div className="food-diary-field">
-          <label htmlFor="meal-time">Time</label>
-          <input id="meal-time" type="time" value={time} onChange={(event) => setTime(event.target.value)} />
-        </div>
-        <div className="food-diary-field">
-          <label htmlFor="entry-kind">Food type</label>
-          <select id="entry-kind" className="dropdown" value={kind}
-            onChange={(event) => {
-              setKind(event.target.value as 'ingredient' | 'recipe' | 'freeText');
-              setSourceId(null);
-              setSourceName('');
-            }}>
-            <option value="ingredient">Ingredient</option>
-            <option value="recipe">Recipe</option>
-            <option value="freeText">Free text</option>
-          </select>
-        </div>
-      </div>
-      {kind !== 'freeText' ? (
-        <LookupTypeahead
-          label={kind === 'ingredient' ? 'Ingredient' : 'Recipe'}
-          accessibleLabel={kind === 'ingredient' ? 'Ingredient' : 'Recipe'}
-          options={kind === 'ingredient' ? ingredients : recipes}
-          value={sourceName}
-          selectedId={sourceId}
-          onChange={(id, name) => {
-            setSourceId(id);
-            setSourceName(name);
-          }}
-        />
-      ) : (
-        <div className="food-diary-field">
-          <label htmlFor="free-text-description">Description</label>
-          <input id="free-text-description" value={description} maxLength={200}
-            onBlur={() => setDescription(toTitleCase(description))}
-            onChange={(event) => setDescription(event.target.value)} />
-        </div>
-      )}
-      <div className="food-diary-quantity-row">
-      {kind !== 'freeText' && (
-        <div className="food-diary-form-row food-diary-amount-row">
-          <div className="food-diary-field">
-            <label htmlFor="entry-amount">{kind === 'recipe' ? 'Recipe servings' : 'Amount'}</label>
-            <input id="entry-amount" type="number" min="0.001" step="0.001" placeholder="1"
-              value={amount} onChange={(event) => setAmount(event.target.value)} />
-          </div>
-          {kind === 'ingredient' && (
-            <div className="food-diary-field">
-              <label htmlFor="ingredient-basis">Amount basis</label>
-              <select id="ingredient-basis" className="dropdown" value={basis}
-                onChange={(event) => setBasis(event.target.value as 'grams' | 'servings')}>
-                <option value="grams">Grams</option>
-                <option value="servings">Servings</option>
-              </select>
-            </div>
-          )}
-        </div>
-      )}
-      <div className="food-diary-manual-energy" role="group" aria-label="Manual energy fields">
-        <p id="manual-energy-heading" className="food-diary-manual-energy-heading">Manual energy (optional)</p>
-        <div className="food-diary-form-row food-diary-manual-energy-row">
-          <div className="food-diary-field food-diary-manual-energy-value">
-            <input id="manual-energy" type="number" min="0" step="0.001" aria-labelledby="manual-energy-heading"
-              value={manualValue} onChange={(event) => setManualValue(event.target.value)} />
-          </div>
-          <div className="food-diary-field food-diary-manual-energy-unit">
-            <select id="manual-unit" className="dropdown" value={manualUnit} aria-label="Manual energy unit"
-              onChange={(event) => setManualUnit(event.target.value as 'kcal' | 'kJ')}>
-              <option value="kcal">calories</option>
-              <option value="kJ">kJ</option>
-            </select>
-          </div>
-          <button className="btn btn-secondary" type="button" onClick={addEntry}>Add item</button>
-        </div>
-      </div>
-      </div>
-      {entries.length > 0 && (
-        <DiaryMealEntries entries={entries} disabled={isSaving}
-          onRemove={(id) => setEntries((current) => current.filter((item) => item.id !== id))} />
-      )}
+        {naming && <div className="food-diary-field">
+          <label htmlFor="saved-meal-name">Meal name</label>
+          <input id="saved-meal-name" ref={nameInput} maxLength={200} value={name}
+            onBlur={() => setName(toTitleCase(name))}
+            onChange={(event) => setName(event.target.value)} />
+        </div>}
+        <DiaryEntryForm ingredients={ingredients} recipes={recipes} templateMode={templateMode} choicesLoading={choicesLoading}
+          time={time} onTimeChange={setTime}
+          onError={setError} onAdd={(items) => setEntries((current) => [...current, ...items])} />
+        {!templateMode && <button className="btn btn-secondary food-diary-save-template-mobile" type="button"
+          onClick={() => { if (naming) void save(true); else setNaming(true); }}>
+          Save As Meal
+        </button>}
+        {entries.length > 0 && <DiaryMealEntries entries={entries.map((item) => ({
+          ...item,
+          issue: item.issue || (!choicesLoading && !foodChoicesError && (
+            item.entry.kind === 'ingredient' ? !ingredients.some((source) => source.id === item.entry.ingredientId)
+              : item.entry.kind === 'recipe' && !recipes.some((source) => source.id === item.entry.recipeId)
+          ) ? 'Source is unavailable or archived; edit or remove this item, or cancel.' : ''),
+        }))} disabled={isSaving} ingredients={ingredients} recipes={recipes} onEditingChange={setEditingEntry}
+          onRemove={(id) => setEntries((current) => current.filter((item) => item.id !== id))}
+          onUpdate={(id, entry, amountLabel) => setEntries((current) =>
+            current.map((item) => item.id === id ? { ...item, entry, amountLabel, issue: '' } : item))} />}
       </fieldset>
       <div className="food-diary-meal-actions">
-        <button className="btn btn-primary" type="button" onClick={() => void saveMeal()}
-          disabled={isSaving || entries.length === 0}>{isSaving ? 'Saving…' : 'Add to diary'}</button>
-        <button className="btn btn-danger-secondary" type="button" onClick={onClose}
-          disabled={isSaving}>Cancel</button>
+        {!templateMode && <button className="btn btn-primary" type="button" onClick={() => void save(false)}
+          disabled={isSaving || entries.length === 0}>{isSaving ? 'Saving…' : 'Add to diary'}</button>}
+        <button className={`btn ${templateMode ? 'btn-primary' : 'btn-secondary food-diary-save-template-desktop'}`}
+          type="button" disabled={isSaving}
+          onClick={() => { if (naming) void save(true); else setNaming(true); }}>
+          {isSaving && templateMode ? 'Saving…' : 'Save As Meal'}
+        </button>
+        <button className="btn btn-danger-secondary" type="button" onClick={onClose} disabled={isSaving}>Cancel</button>
       </div>
-      </div>
-    </ModalContainer>
-  );
+    </div>
+  </ModalContainer>;
 }
-
-export default DiaryMealComposer;

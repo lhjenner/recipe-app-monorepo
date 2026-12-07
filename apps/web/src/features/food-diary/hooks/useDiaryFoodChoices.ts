@@ -21,6 +21,7 @@ export function useDiaryFoodChoices() {
   const [ingredients, setIngredients] = useState<LookupValue[]>([]);
   const [recipes, setRecipes] = useState<LookupValue[]>([]);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -35,15 +36,17 @@ export function useDiaryFoodChoices() {
       if (!controller.signal.aborted) {
         setIngredients(ingredientOptions);
         setRecipes(recipeOptions);
+        setLoading(false);
       }
     }).catch((caught: unknown) => {
       if (!controller.signal.aborted) {
         setError(caught instanceof Error ? caught.message : 'Could not load food choices.');
+        setLoading(false);
         controller.abort();
       }
     });
     return () => controller.abort();
   }, []);
 
-  return { ingredients, recipes, error };
+  return { ingredients, recipes, error, loading };
 }

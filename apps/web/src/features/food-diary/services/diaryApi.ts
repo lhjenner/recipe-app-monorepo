@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { apiFetch } from '../../../shared/services/apiClient';
+import { apiFetch } from '../../../shared/services/apiClient.js';
 
 const profileSchema = z.object({
   id: z.uuid(),
@@ -119,15 +119,17 @@ async function readProblem(response: Response, fallback: string): Promise<DiaryA
   return new DiaryApiError(detail ?? fallback, response.status, errors);
 }
 
-async function send(path: string, method: string, body?: object): Promise<Response> {
+async function send(path: string, method: string, body?: object, signal?: AbortSignal): Promise<Response> {
   try {
     return await apiFetch(path, {
       method,
+      signal,
       ...(body === undefined
         ? {}
         : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
     });
   } catch {
+    signal?.throwIfAborted();
     throw new DiaryApiError('The food diary service is unavailable.', 0);
   }
 }
@@ -267,8 +269,8 @@ export async function deleteDiaryEntry(id: string): Promise<void> {
   if (!response.ok) throw await readProblem(response, 'Could not delete the entry.');
 }
 
-export async function listSavedMeals(): Promise<SavedMeal[]> {
-  const response = await send('/api/diary-saved-meals', 'GET');
+export async function listSavedMeals(signal?: AbortSignal): Promise<SavedMeal[]> {
+  const response = await send('/api/diary-saved-meals', 'GET', undefined, signal);
   if (!response.ok) throw await readProblem(response, 'Could not load saved meals.');
   const result = z.array(savedMealSchema).safeParse(await response.json());
   if (!result.success) throw new DiaryApiError('The saved-meal response was invalid.', 502);
@@ -299,7 +301,7 @@ export async function updateSavedMeal(
   return result.data;
 }
 
-export async function deleteSavedMeal(id: string): Promise<void> {
-  const response = await send(`/api/diary-saved-meals/${id}`, 'DELETE');
+export async function deleteSavedMeal(id: string, version: number): Promise<void> {
+  const response = await send(`/api/diary-saved-meals/${id}?version=${version}`, 'DELETE');
   if (!response.ok) throw await readProblem(response, 'Could not delete the meal template.');
 }

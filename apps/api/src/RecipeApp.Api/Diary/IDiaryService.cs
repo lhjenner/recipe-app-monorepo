@@ -45,5 +45,6 @@ public interface IDiaryService
         CancellationToken cancellationToken);
     Task<(bool Success, int Status)> DeleteSavedMealAsync(
         Guid id,
+        uint? version,
         CancellationToken cancellationToken);
 }

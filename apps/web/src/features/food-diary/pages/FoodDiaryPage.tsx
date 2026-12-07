@@ -7,7 +7,6 @@ import { getAucklandToday } from '../../grocery-list/models/groceryDate';
 import { formatWeightKg } from '../models/weightDisplay';
 import {
   createDiaryProfile,
-  deleteDiaryMeal,
   deleteDiaryWeight,
   setDiaryWeight,
   DiaryApiError,
@@ -17,6 +16,9 @@ import DiaryMealSection from '../components/DiaryMealSection';
 import DiaryDateSelector from '../components/DiaryDateSelector';
 import DiaryWeightAverages from '../components/DiaryWeightAverages';
 import DiaryPeopleModal from '../components/DiaryPeopleModal';
+import DiaryMealComposer from '../components/DiaryMealComposer';
+import SavedMealsManager from '../components/SavedMealsManager';
+import RecordedMeals from '../components/RecordedMeals';
 
 interface FoodDiaryPageProps {
   userId: string;
@@ -30,6 +32,7 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
   const { day, error: dayError, reloadDay } = useDiaryDay(selectedId, date);
   const [name, setName] = useState('');
   const [managingPeople, setManagingPeople] = useState(false);
+  const [mealDialog, setMealDialog] = useState<'add' | 'create' | 'manage' | null>(null);
   const [weightDraft, setWeightDraft] = useState<{
     profileId: string;
     date: string;
@@ -118,6 +121,7 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
           )}
           {((!loading && profiles.length > 0) || managingPeople) && (
             <div className="food-diary-controls">
+              <div className="food-diary-profile-controls">
               <div className="food-diary-form-row">
                 <div className="food-diary-field">
                   <div className="food-diary-profile-label">
@@ -135,6 +139,13 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
                   </select>
                 </div>
                 {activeProfiles.length > 0 && <DiaryDateSelector date={date} onChange={setDate} />}
+              </div>
+              {activeProfiles.length > 0 && <div className="food-diary-template-actions" role="group" aria-label="Meal actions">
+                <button className="btn btn-primary food-diary-add-mobile" type="button"
+                  onClick={() => setMealDialog('add')}>Add Meal</button>
+                <button className="btn btn-secondary" type="button" onClick={() => setMealDialog('create')}>Create Meal</button>
+                <button className="btn btn-secondary" type="button" onClick={() => setMealDialog('manage')}>Edit Meals</button>
+              </div>}
               </div>
               {!loading && selected?.archivedAtUtc === null && (
                 <section className="food-diary-section" aria-label="Actual weight">
@@ -184,70 +195,9 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
                   <p>No meals recorded for this date.</p>
                 </div>
               )}
-              {day && day.meals.length > 0 && (
-                <section className="food-diary-section" aria-label="Recorded meals">
-                  {day.meals.map((meal) => (
-                    <article className="food-diary-meal" key={meal.id}>
-                      <div className="food-diary-meal-heading">
-                        <h2>{meal.mealNumber}. {meal.localTime}</h2>
-                        <button className="btn btn-danger-secondary" type="button"
-                          onClick={async () => {
-                            const confirmed = await confirm({
-                              title: 'Delete this meal?',
-                              message: 'This removes the meal and all of its entries.',
-                              confirmLabel: 'Delete meal',
-                              tone: 'danger',
-                            });
-                            if (!confirmed) return;
-                            setError('');
-                            try {
-                              await deleteDiaryMeal(meal.id);
-                              reloadDay();
-                            } catch (caught) {
-                              setError(caught instanceof DiaryApiError
-                                ? caught.message
-                                : 'Could not delete the meal.');
-                            }
-                          }}>Delete meal</button>
-                      </div>
-                      <ul className="food-diary-entry-list">
-                        {meal.entries.map((entry) => {
-                          let kcal: number | null = null;
-                          let kj: number | null = null;
-                          if (entry.energySnapshotJson) {
-                            try {
-                              const snapshot = JSON.parse(entry.energySnapshotJson) as
-                                { kcal?: number; kj?: number };
-                              kcal = typeof snapshot.kcal === 'number' ? snapshot.kcal : null;
-                              kj = typeof snapshot.kj === 'number' ? snapshot.kj : null;
-                            } catch {
-                              kcal = null;
-                            }
-                          }
-                          return (
-                            <li key={entry.id}>
-                              <span>{toTitleCase(entry.displayDescription)}</span>
-                              <span>
-                                {kcal === null
-                                  ? entry.completeness === 'Unknown'
-                                    ? 'Energy unknown'
-                                    : 'Known subtotal, incomplete'
-                                  : `${kcal.toFixed(1)} kcal / ${kj?.toFixed(1) ?? '—'} kJ`}
-                              </span>
-                              {entry.completeness !== 'Complete' && (
-                                <span>{entry.completeness}</span>
-                              )}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </article>
-                  ))}
-                </section>
-              )}
+              {day && day.meals.length > 0 && <RecordedMeals meals={day.meals} onChanged={reloadDay} />}
               {selected?.archivedAtUtc === null && (
-                <DiaryMealSection key={`${userId}:${selected.id}:${date}`}
-                  profileId={selected.id} date={date} onSaved={reloadDay} />
+                <DiaryMealSection onOpen={() => setMealDialog('add')} />
               )}
             </>
           )}
@@ -257,6 +207,11 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
         <DiaryPeopleModal profiles={profiles} loading={loading} loadError={profileError}
           onChanged={reloadProfiles} onClose={() => setManagingPeople(false)} />
       )}
+      {mealDialog === 'manage' && <SavedMealsManager profileId={selectedId} date={date}
+        onClose={() => setMealDialog(null)} />}
+      {(mealDialog === 'add' || mealDialog === 'create') && <DiaryMealComposer
+        profileId={selectedId} date={date} templateMode={mealDialog === 'create'}
+        onSaved={reloadDay} onClose={() => setMealDialog(null)} />}
       {confirmDialog}
     </>
   );

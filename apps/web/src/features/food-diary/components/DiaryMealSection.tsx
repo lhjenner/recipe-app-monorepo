@@ -1,21 +1,11 @@
-import { useState } from 'react';
-import DiaryMealComposer from './DiaryMealComposer';
-
 interface DiaryMealSectionProps {
-  profileId: string;
-  date: string;
-  onSaved: () => void;
+  onOpen: () => void;
 }
 
-export default function DiaryMealSection(props: DiaryMealSectionProps) {
-  const [isOpen, setIsOpen] = useState(false);
-
+export default function DiaryMealSection({ onOpen }: DiaryMealSectionProps) {
   return (
-    <>
-      <button className="btn btn-primary" type="button" onClick={() => setIsOpen(true)}>
+      <button className="btn btn-primary food-diary-add-desktop" type="button" onClick={onOpen}>
         Add Meal
       </button>
-      {isOpen && <DiaryMealComposer {...props} onClose={() => setIsOpen(false)} />}
-    </>
   );
 }

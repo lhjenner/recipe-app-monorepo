@@ -46,9 +46,12 @@ public sealed class DiarySavedMealsController(IDiaryService diary) : ControllerB
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Delete(Guid id, [FromQuery] uint? version, CancellationToken cancellationToken)
     {
-        var (success, status) = await diary.DeleteSavedMealAsync(id, cancellationToken);
+        var (success, status) = await diary.DeleteSavedMealAsync(id, version, cancellationToken);
+        if (status == StatusCodes.Status409Conflict)
+            return SavedMealConflict();
         return success ? NoContent() : StatusCode(status);
     }
 
@@ -67,9 +70,17 @@ public sealed class DiarySavedMealsController(IDiaryService diary) : ControllerB
         if (status == StatusCodes.Status404NotFound)
             return NotFound();
         if (status == StatusCodes.Status409Conflict)
-            return errors is null ? Conflict() : Conflict(errors);
+            return errors is null ? SavedMealConflict() : Conflict(new ValidationProblemDetails(errors)
+            {
+                Status = status,
+                Title = "Saved meal conflict"
+            });
         if (status == StatusCodes.Status201Created)
             return Created($"/api/diary-saved-meals/{result!.Id}", result);
         return Ok(result);
     }
+
+    private ObjectResult SavedMealConflict() =>
+        Problem(statusCode: StatusCodes.Status409Conflict, title: "Saved meal conflict",
+            detail: "The saved meal changed or its version is missing. Close and reopen it before retrying.");
 }

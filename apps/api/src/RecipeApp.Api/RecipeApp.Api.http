@@ -7,3 +7,35 @@ Accept: application/json
 ### Private recipe image (sign in first; replace with an owned active recipe ID)
 GET https://localhost:7209/api/recipes/00000000-0000-0000-0000-000000000000/image
 Accept: image/png, image/jpeg, image/gif, image/webp
+
+### Saved meals (sign in first; templates are account-wide, not Recipes)
+GET {{RecipeApp.Api_HostAddress}}/api/diary-saved-meals
+Accept: application/json
+
+### Create a template containing at least two items
+POST {{RecipeApp.Api_HostAddress}}/api/diary-saved-meals
+Content-Type: application/json
+
+{
+  "name": "Usual Lunch",
+  "items": [
+    { "kind": "freeText", "ingredientId": null, "recipeId": null, "displayDescription": "Sandwich", "requestedAmountJson": "{}" },
+    { "kind": "freeText", "ingredientId": null, "recipeId": null, "displayDescription": "Drink", "requestedAmountJson": "{\"manualKj\":418.4}" }
+  ]
+}
+
+### Edit an owned template (replace ID and version with values from GET)
+PUT {{RecipeApp.Api_HostAddress}}/api/diary-saved-meals/00000000-0000-0000-0000-000000000000
+Content-Type: application/json
+
+{
+  "name": "Usual Lunch",
+  "version": 0,
+  "items": [
+    { "kind": "freeText", "ingredientId": null, "recipeId": null, "displayDescription": "Sandwich", "requestedAmountJson": "{}" },
+    { "kind": "freeText", "ingredientId": null, "recipeId": null, "displayDescription": "Drink", "requestedAmountJson": "{\"manualKcal\":100}" }
+  ]
+}
+
+### Delete an owned template (replace ID and version; stale/missing versions return 409)
+DELETE {{RecipeApp.Api_HostAddress}}/api/diary-saved-meals/00000000-0000-0000-0000-000000000000?version=0

@@ -1,13 +1,15 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import DiaryMealComposer from '../../../src/features/food-diary/components/DiaryMealComposer';
-import { createDiaryMeal, DiaryApiError } from '../../../src/features/food-diary/services/diaryApi';
+import { createDiaryMeal, createSavedMeal, listSavedMeals, DiaryApiError } from '../../../src/features/food-diary/services/diaryApi';
 import { getIngredientList } from '../../../src/features/ingredients/services/ingredientsApi';
 import { getRecipeList } from '../../../src/features/recipes/services/recipesApi';
 
 vi.mock('../../../src/features/food-diary/services/diaryApi', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../../src/features/food-diary/services/diaryApi')>(),
   createDiaryMeal: vi.fn(),
+  createSavedMeal: vi.fn(),
+  listSavedMeals: vi.fn(),
 }));
 vi.mock('../../../src/features/ingredients/services/ingredientsApi', () => ({
   getIngredientList: vi.fn().mockResolvedValue({ items: [] }),
@@ -23,6 +25,8 @@ const props = {
 
 beforeEach(() => {
   vi.mocked(createDiaryMeal).mockReset();
+  vi.mocked(createSavedMeal).mockReset();
+  vi.mocked(listSavedMeals).mockReset().mockResolvedValue([]);
   vi.mocked(getIngredientList).mockReset().mockResolvedValue({
     items: [], totalCount: 0, page: 1, pageSize: 100,
   });
@@ -154,4 +158,147 @@ test('retains a failed draft and prevents dismissal or duplicate submission duri
   expect(screen.getByRole('button', { name: 'Add to diary' })).toBeEnabled();
   expect(createDiaryMeal).toHaveBeenCalledOnce();
   expect(onSaved).not.toHaveBeenCalled();
+});
+
+test('retries an unchanged diary payload with the same command id and changes it after an edit', async () => {
+  vi.mocked(createDiaryMeal).mockRejectedValue(new DiaryApiError('Try again.', 503));
+  render(<DiaryMealComposer {...props} onClose={vi.fn()} onSaved={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText('Food type'), { target: { value: 'freeText' } });
+  fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'snack' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add to diary' }));
+  await screen.findByText('Try again.');
+  fireEvent.click(screen.getByRole('button', { name: 'Add to diary' }));
+  await waitFor(() => expect(createDiaryMeal).toHaveBeenCalledTimes(2));
+  expect(vi.mocked(createDiaryMeal).mock.calls[0][4]).toBe(vi.mocked(createDiaryMeal).mock.calls[1][4]);
+  fireEvent.change(screen.getByLabelText('Time'), { target: { value: '08:05' } });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Add to diary' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Add to diary' }));
+  await waitFor(() => expect(createDiaryMeal).toHaveBeenCalledTimes(3));
+  expect(vi.mocked(createDiaryMeal).mock.calls[2][4]).not.toBe(vi.mocked(createDiaryMeal).mock.calls[0][4]);
+});
+
+test('creates a two-item template without recording or closing the diary draft', async () => {
+  vi.mocked(createSavedMeal).mockResolvedValue({ id: props.profileId, name: 'My Meal', version: 1, items: [] });
+  const onClose = vi.fn();
+  render(<DiaryMealComposer {...props} onClose={onClose} onSaved={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText('Food type'), { target: { value: 'freeText' } });
+  fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'first' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Save As Meal' })[0]);
+  expect(screen.getByLabelText('Meal name')).toHaveFocus();
+  fireEvent.change(screen.getByLabelText('Meal name'), { target: { value: 'my meal' } });
+  fireEvent.click(screen.getAllByRole('button', { name: 'Save As Meal' })[0]);
+  expect(screen.getByRole('alert')).toHaveTextContent('at least two');
+  fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'second' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Save As Meal' })[0]);
+  await waitFor(() => expect(createSavedMeal).toHaveBeenCalledWith('My Meal', expect.arrayContaining([
+    expect.objectContaining({ displayDescription: 'First' }), expect.objectContaining({ displayDescription: 'Second' }),
+  ])));
+  expect(createDiaryMeal).not.toHaveBeenCalled();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(screen.getByRole('list', { name: 'Meal entries' })).toBeInTheDocument();
+});
+
+test('copies a saved meal, allows independent correction and preserves the diary time', async () => {
+  vi.mocked(listSavedMeals).mockResolvedValue([{
+    id: props.profileId, name: 'Breakfast', version: 1,
+    items: ['Apple', 'Pear'].map((displayDescription, position) => ({
+      id: `${props.profileId.slice(0, -1)}${position + 2}`, position, kind: 'freeText' as const,
+      ingredientId: null, recipeId: null, displayDescription, requestedAmountJson: '{}',
+    })),
+  }]);
+  vi.mocked(createDiaryMeal).mockRejectedValue(new DiaryApiError('Try again.', 503));
+  render(<DiaryMealComposer {...props} onClose={vi.fn()} onSaved={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText('Time'), { target: { value: '07:45' } });
+  fireEvent.change(screen.getByLabelText('Food type'), { target: { value: 'savedMeal' } });
+  await waitFor(() => expect(listSavedMeals).toHaveBeenCalled());
+  fireEvent.click(screen.getByRole('combobox', { name: 'Saved meal' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Breakfast' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Edit Apple' })[0]);
+  fireEvent.change(screen.getByLabelText('Description for Apple'), { target: { value: 'green apple' } });
+  fireEvent.change(screen.getByLabelText('Manual energy for Apple'), { target: { value: '35' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save item' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add to diary' }));
+  await waitFor(() => expect(createDiaryMeal).toHaveBeenCalledWith(props.profileId, props.date, '07:45',
+    expect.arrayContaining([
+      expect.objectContaining({ displayDescription: 'Green Apple', requestedAmountJson: '{"manualKcal":35}' }),
+      expect.objectContaining({ displayDescription: 'Pear', requestedAmountJson: '{}' }),
+    ]), expect.any(String)));
+});
+
+test('requires explicit correction of an unavailable source and malformed amount before logging', async () => {
+  const replacement = { id: '019a0000-0000-7000-8000-000000000010', name: 'Oats' };
+  vi.mocked(getIngredientList).mockResolvedValue({
+    items: [{ ...replacement, categoryName: null, excludeFromGroceryList: false, archived: false, stores: [] }],
+    totalCount: 1, page: 1, pageSize: 100,
+  });
+
+  vi.mocked(listSavedMeals).mockResolvedValue([{
+    id: props.profileId, name: 'Breakfast', version: 1,
+    items: [
+      { id: '019a0000-0000-7000-8000-000000000002', position: 0, kind: 'ingredient',
+        ingredientId: '019a0000-0000-7000-8000-000000000003', recipeId: null,
+        displayDescription: 'Old Oats', requestedAmountJson: '{' },
+      { id: '019a0000-0000-7000-8000-000000000004', position: 1, kind: 'freeText',
+        ingredientId: null, recipeId: null, displayDescription: 'Fruit', requestedAmountJson: '{}' },
+    ],
+  }]);
+  vi.mocked(createDiaryMeal).mockRejectedValue(new DiaryApiError('Try again.', 503));
+  render(<DiaryMealComposer {...props} onClose={vi.fn()} onSaved={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText('Food type'), { target: { value: 'savedMeal' } });
+  await waitFor(() => expect(getIngredientList).toHaveBeenCalled());
+  fireEvent.click(screen.getByRole('combobox', { name: 'Saved meal' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Breakfast' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+  expect(screen.getAllByRole('alert').some((alert) => alert.textContent?.includes('unavailable'))).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Add to diary' }));
+  expect(createDiaryMeal).not.toHaveBeenCalled();
+  fireEvent.click(screen.getAllByRole('button', { name: 'Edit Old Oats' })[0]);
+  fireEvent.click(screen.getByRole('combobox', { name: 'Replacement Ingredient' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Oats' }));
+  fireEvent.change(screen.getByLabelText('Amount for Old Oats'), { target: { value: '75' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save item' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add to diary' }));
+  await waitFor(() => expect(createDiaryMeal).toHaveBeenCalledWith(
+    props.profileId, props.date, expect.any(String),
+    expect.arrayContaining([expect.objectContaining({
+      ingredientId: replacement.id, displayDescription: 'Oats', requestedAmountJson: '{"basis":"grams","grams":75}',
+    }), expect.objectContaining({ displayDescription: 'Fruit' })]), expect.any(String),
+  ));
+});
+
+test('opens a template with malformed amount data and allows its correction', () => {
+  const onClose = vi.fn();
+  render(<DiaryMealComposer {...props} onSaved={vi.fn()} onClose={onClose} templateMode template={{
+    id: props.profileId, name: 'Lunch', version: 1,
+    items: [
+      { id: '019a0000-0000-7000-8000-000000000002', position: 0, kind: 'freeText',
+        ingredientId: null, recipeId: null, displayDescription: 'Snack', requestedAmountJson: '{' },
+      { id: '019a0000-0000-7000-8000-000000000003', position: 1, kind: 'freeText',
+        ingredientId: null, recipeId: null, displayDescription: 'Fruit', requestedAmountJson: '{}' },
+    ],
+  }} />);
+  expect(screen.getByRole('dialog', { name: 'Edit Meal' })).toBeVisible();
+  expect(screen.getByRole('alert')).toHaveTextContent('Invalid amount');
+  fireEvent.click(screen.getAllByRole('button', { name: 'Edit Snack' })[0]);
+  fireEvent.change(screen.getByLabelText('Manual energy for Snack'), { target: { value: '40' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save item' }));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+test('aborts saved-meal loading when food type changes or the composer unmounts', () => {
+  vi.mocked(listSavedMeals).mockImplementation(() => new Promise(() => {}));
+  const { unmount } = render(<DiaryMealComposer {...props} onSaved={vi.fn()} onClose={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText('Food type'), { target: { value: 'savedMeal' } });
+  const first = vi.mocked(listSavedMeals).mock.calls[0][0]!;
+  fireEvent.change(screen.getByLabelText('Food type'), { target: { value: 'recipe' } });
+  expect(first.aborted).toBe(true);
+  fireEvent.change(screen.getByLabelText('Food type'), { target: { value: 'savedMeal' } });
+  const second = vi.mocked(listSavedMeals).mock.calls[1][0]!;
+  unmount();
+  expect(second.aborted).toBe(true);
 });
