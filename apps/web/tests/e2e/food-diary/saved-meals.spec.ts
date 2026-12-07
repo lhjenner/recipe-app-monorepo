@@ -28,7 +28,7 @@ for (const width of [1280, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     const state = await mockSavedMeals(page);
     await page.goto('/food-diary');
-    const add = page.getByRole('button', { name: 'Add Meal', exact: true });
+    const add = page.getByRole('button', { name: 'Add Entry', exact: true });
     const create = page.getByRole('button', { name: 'Create Meal', exact: true });
     const edit = page.getByRole('button', { name: 'Edit Meals', exact: true });
     await expect(create).toBeVisible();
@@ -145,7 +145,7 @@ for (const width of [1280, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     const state = await mockSavedMeals(page);
     await page.goto('/food-diary');
-    await page.getByRole('button', { name: 'Add Meal', exact: true }).click();
+    await page.getByRole('button', { name: 'Add Entry', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Add Meal', exact: true });
     await addIngredient(dialog);
     await addDrink(dialog);
@@ -190,7 +190,7 @@ test('unavailable template sources require explicit correction rather than parti
   const state = await mockSavedMeals(page, [sampleSavedMeal()]);
   state.ingredientAvailable = false;
   await page.goto('/food-diary');
-  await page.getByRole('button', { name: 'Add Meal', exact: true }).click();
+  await page.getByRole('button', { name: 'Add Entry', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Add Meal', exact: true });
   await addSavedMeal(dialog, 'Usual Lunch');
   await expect(dialog.getByRole('list', { name: 'Meal entries' }).getByRole('listitem')).toHaveCount(3);

@@ -1,13 +1,14 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import DiaryMealComposer from '../../../src/features/food-diary/components/DiaryMealComposer';
-import { createDiaryMeal, createSavedMeal, listSavedMeals, DiaryApiError } from '../../../src/features/food-diary/services/diaryApi';
+import { createDiaryMeal, createSavedMeal, listSavedMeals, updateDiaryMeal, DiaryApiError, type DiaryMeal } from '../../../src/features/food-diary/services/diaryApi';
 import { getIngredientList } from '../../../src/features/ingredients/services/ingredientsApi';
 import { getRecipeList } from '../../../src/features/recipes/services/recipesApi';
 
 vi.mock('../../../src/features/food-diary/services/diaryApi', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../../src/features/food-diary/services/diaryApi')>(),
   createDiaryMeal: vi.fn(),
+  updateDiaryMeal: vi.fn(),
   createSavedMeal: vi.fn(),
   listSavedMeals: vi.fn(),
 }));
@@ -25,6 +26,7 @@ const props = {
 
 beforeEach(() => {
   vi.mocked(createDiaryMeal).mockReset();
+  vi.mocked(updateDiaryMeal).mockReset();
   vi.mocked(createSavedMeal).mockReset();
   vi.mocked(listSavedMeals).mockReset().mockResolvedValue([]);
   vi.mocked(getIngredientList).mockReset().mockResolvedValue({
@@ -37,6 +39,81 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+const recordedMeal: DiaryMeal = {
+  id: '019a0000-0000-7000-8000-000000000030',
+  diaryDate: props.date, localTime: '08:15:33', mealNumber: 1, version: 7,
+  entries: [{
+    id: '019a0000-0000-7000-8000-000000000031', kind: 'ingredient',
+    ingredientId: '019a0000-0000-7000-8000-000000000010', recipeId: null,
+    displayDescription: 'Oats', requestedAmountJson: '{"basis":"units","units":"0.5"}',
+    energySnapshotJson: '{"kcal":75}', completeness: 'Complete', calculationSnapshotJson: '{}', version: 4,
+  }, {
+    id: '019a0000-0000-7000-8000-000000000032', kind: 'freeText', ingredientId: null, recipeId: null,
+    displayDescription: 'Drink', requestedAmountJson: '{"manualKj":418.4}',
+    energySnapshotJson: '{"kcal":100}', completeness: 'Complete', calculationSnapshotJson: '{}', version: 5,
+  }],
+};
+
+test('prefills recorded time and items and updates the original meal even when an unchanged source is unavailable', async () => {
+  vi.mocked(updateDiaryMeal).mockResolvedValue(recordedMeal);
+  const onClose = vi.fn();
+  const onSaved = vi.fn();
+  render(<DiaryMealComposer {...props} meal={recordedMeal} onClose={onClose} onSaved={onSaved} />);
+  expect(screen.getByLabelText('Time')).toHaveValue('08:15');
+  expect(screen.getAllByText('0.5 units').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('Drink').length).toBeGreaterThan(0);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Edit Drink' })[0]);
+  expect(screen.getByLabelText('Manual energy for Drink')).toHaveValue(418.4);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel edit' }));
+  await waitFor(() => expect(screen.queryByText('Loading food choices…')).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(updateDiaryMeal).toHaveBeenCalledWith(recordedMeal.id, props.date,
+    recordedMeal.localTime, recordedMeal.version, recordedMeal.entries.map((entry) => ({
+      id: entry.id, entry: {
+        kind: entry.kind, ingredientId: entry.ingredientId, recipeId: entry.recipeId,
+        displayDescription: entry.displayDescription, requestedAmountJson: entry.requestedAmountJson, version: entry.version,
+      },
+    }))));
+  expect(createDiaryMeal).not.toHaveBeenCalled();
+  expect(onSaved).toHaveBeenCalledOnce();
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+test('retains a recorded edit and its version after a conflict without creating another meal', async () => {
+  vi.mocked(updateDiaryMeal).mockRejectedValue(new DiaryApiError('This meal changed. Reopen it before saving.', 409));
+  const onClose = vi.fn();
+  render(<DiaryMealComposer {...props} meal={recordedMeal} onClose={onClose} onSaved={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText('Time'), { target: { value: '09:00' } });
+  await waitFor(() => expect(screen.queryByText('Loading food choices…')).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await screen.findByText(/This meal changed/);
+  expect(screen.getByLabelText('Time')).toHaveValue('09:00');
+  expect(screen.getAllByText('Drink').length).toBeGreaterThan(0);
+  expect(onClose).not.toHaveBeenCalled();
+  expect(createDiaryMeal).not.toHaveBeenCalled();
+  expect(vi.mocked(updateDiaryMeal).mock.calls[0][3]).toBe(recordedMeal.version);
+});
+
+test('saves a recorded draft as a template without leaking diary entry versions', async () => {
+  vi.mocked(getIngredientList).mockResolvedValue({
+    items: [{ id: recordedMeal.entries[0].ingredientId!, name: 'Oats',
+      categoryName: null, excludeFromGroceryList: false, archived: false, stores: [] }],
+    totalCount: 1, page: 1, pageSize: 100,
+  });
+  vi.mocked(createSavedMeal).mockResolvedValue({ id: props.profileId, name: 'Saved', version: 1, items: [] });
+  render(<DiaryMealComposer {...props} meal={recordedMeal} onClose={vi.fn()} onSaved={vi.fn()} />);
+  fireEvent.click(screen.getByRole('combobox', { name: 'Ingredient' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Oats' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Save As Meal' })[0]);
+  fireEvent.change(screen.getByLabelText('Meal name'), { target: { value: 'Saved' } });
+  fireEvent.click(screen.getAllByRole('button', { name: 'Save As Meal' })[0]);
+  await waitFor(() => expect(createSavedMeal).toHaveBeenCalledWith('Saved', recordedMeal.entries.map((entry) => ({
+    kind: entry.kind, ingredientId: entry.ingredientId, recipeId: entry.recipeId,
+    displayDescription: entry.displayDescription, requestedAmountJson: entry.requestedAmountJson,
+  }))));
+  expect(updateDiaryMeal).not.toHaveBeenCalled();
 });
 
 test.each([

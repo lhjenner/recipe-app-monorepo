@@ -9,7 +9,7 @@ async function bounds(locator: Locator) {
 
 for (const width of [1280, 390, 320]) {
   for (const count of [1, 12]) {
-    test(`keeps Add Meal visible for ${count} meals at ${width}px`, async ({ page }) => {
+    test(`keeps Add Entry visible for ${count} meals at ${width}px`, async ({ page }) => {
       const height = 1400;
       await page.setViewportSize({ width, height });
       const state = await mockSavedMeals(page);
@@ -27,7 +27,7 @@ for (const width of [1280, 390, 320]) {
       await page.goto('/food-diary');
       const recorded = page.getByRole('region', { name: 'Recorded meals' });
       const lastMeal = recorded.getByRole('article').last();
-      const add = page.getByRole('button', { name: 'Add Meal', exact: true });
+      const add = page.getByRole('button', { name: 'Add Entry', exact: true });
       await expect(lastMeal).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       const initial = await bounds(add);

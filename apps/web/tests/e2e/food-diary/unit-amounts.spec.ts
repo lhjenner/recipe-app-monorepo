@@ -34,7 +34,7 @@ for (const width of [1280, 390]) {
     await page.getByRole('dialog', { name: 'Edit Meals', exact: true })
       .getByRole('button', { name: 'Cancel', exact: true }).click();
     await page.reload();
-    await page.getByRole('button', { name: 'Add Meal', exact: true }).click();
+    await page.getByRole('button', { name: 'Add Entry', exact: true }).click();
     const diary = page.getByRole('dialog', { name: 'Add Meal', exact: true });
     await diary.getByLabel('Time', { exact: true }).fill('08:15');
     await diary.getByLabel('Food type').selectOption('savedMeal');

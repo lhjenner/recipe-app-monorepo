@@ -88,11 +88,17 @@ public sealed record CreateDiaryMealRequest(
     TimeOnly LocalTime,
     IReadOnlyList<DiaryEntryWriteRequest> Entries);
 
+/// <summary>An existing or new entry included in an atomic recorded-meal edit.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record DiaryMealEntryUpdateRequest(Guid? Id, DiaryEntryWriteRequest Entry);
+
+/// <summary>Updates a meal's date/time and optionally its complete entry collection.</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record UpdateDiaryMealRequest(
     DateOnly DiaryDate,
     TimeOnly LocalTime,
-    uint Version);
+    uint Version,
+    IReadOnlyList<DiaryMealEntryUpdateRequest>? Entries = null);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record UpdateDiaryWeightRequest(

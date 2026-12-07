@@ -11,7 +11,7 @@ for (const activation of ['click', 'tap', 'Enter'] as const) {
     test('accepts .5, returns selector focus and shows unknown energy only once per entry', async ({ page }) => {
       const state = await mockSavedMeals(page);
       await page.goto('/food-diary');
-      await page.getByRole('button', { name: 'Add Meal', exact: true }).click();
+      await page.getByRole('button', { name: 'Add Entry', exact: true }).click();
       const dialog = page.getByRole('dialog', { name: 'Add Meal', exact: true });
       const ingredient = dialog.getByRole('combobox', { name: 'Ingredient', exact: true });
       await ingredient.click();

@@ -11,9 +11,10 @@ interface Props {
   onCancel: () => void;
   ingredients: LookupValue[];
   recipes: LookupValue[];
+  allowRecordedSource?: boolean;
 }
 
-export default function DraftEntryEditor({ entry, onSave, onCancel, ingredients, recipes }: Props) {
+export default function DraftEntryEditor({ entry, onSave, onCancel, ingredients, recipes, allowRecordedSource = false }: Props) {
   const prefix = useId();
   let parsed: Record<string, unknown> = {};
   try {
@@ -40,7 +41,9 @@ export default function DraftEntryEditor({ entry, onSave, onCancel, ingredients,
       ? { servings: Number(amount), ...energy }
       : { ...ingredientAmount(basis, amount), ...energy };
     const options = entry.kind === 'ingredient' ? ingredients : recipes;
-    if (entry.kind !== 'freeText' && !options.some((source) => source.id === sourceId)) {
+    const originalSourceId = entry.kind === 'ingredient' ? entry.ingredientId : entry.recipeId;
+    if (entry.kind !== 'freeText' && !options.some((source) => source.id === sourceId)
+      && !(allowRecordedSource && sourceId === originalSourceId)) {
       setError('Choose an available replacement source.');
       return;
     }
@@ -102,6 +105,9 @@ export default function DraftEntryEditor({ entry, onSave, onCancel, ingredients,
           </select>
         </div>
       </div>
+      {entry.kind !== 'freeText' && manual.trim() && <p>
+        Manual energy is a total, not energy per unit. Changing the amount does not scale it; Save item confirms this total.
+      </p>}
       <div className="food-diary-meal-actions">
         <button type="button" className="btn btn-primary" onClick={save}>Save item</button>
         <button type="button" className="btn btn-danger-secondary" onClick={onCancel}>Cancel edit</button>

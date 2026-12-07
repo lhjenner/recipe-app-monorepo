@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { LookupValue } from '../../ingredients/services/ingredientsApi';
-import type { DiaryEntryWrite, SavedMealItem } from '../services/diaryApi';
+import type { DiaryEntry, DiaryEntryWrite, DiaryMeal, SavedMealItem } from '../services/diaryApi';
 import { toTitleCase } from '../../../shared/utils/titleCase';
 
 const energy = z.object({
@@ -68,6 +68,30 @@ export function copySavedMealItems(items: SavedMealItem[], ingredients: LookupVa
       issue: available ? '' : 'Source is unavailable or archived; edit or remove this item, or cancel.',
     };
   });
+}
+
+export function copyRecordedMealEntries(entries: DiaryEntry[]) {
+  return entries.map((item) => {
+    const entry: DiaryEntryWrite = {
+      kind: item.kind, ingredientId: item.ingredientId, recipeId: item.recipeId,
+      displayDescription: toTitleCase(item.displayDescription),
+      requestedAmountJson: item.requestedAmountJson, version: item.version,
+    };
+    return { id: item.id, entry, amountLabel: amountLabel(entry), issue: '' };
+  });
+}
+
+export function isUnchangedRecordedEntry(id: string, entry: DiaryEntryWrite, meal?: DiaryMeal): boolean {
+  const original = meal?.entries.find((item) => item.id === id);
+  return original !== undefined && hasSameRecordedSource(id, entry, meal)
+    && original.displayDescription.trim().toLowerCase() === entry.displayDescription.trim().toLowerCase()
+    && original.requestedAmountJson === entry.requestedAmountJson;
+}
+
+export function hasSameRecordedSource(id: string, entry: DiaryEntryWrite, meal?: DiaryMeal): boolean {
+  const original = meal?.entries.find((item) => item.id === id);
+  return original !== undefined && original.kind === entry.kind
+    && original.ingredientId === entry.ingredientId && original.recipeId === entry.recipeId;
 }
 
 export function amountLabel(entry: DiaryEntryWrite): string | null {

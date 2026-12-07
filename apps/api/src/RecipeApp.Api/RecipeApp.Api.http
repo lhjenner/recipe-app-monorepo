@@ -39,3 +39,39 @@ Content-Type: application/json
 
 ### Delete an owned template (replace ID and version; stale/missing versions return 409)
 DELETE {{RecipeApp.Api_HostAddress}}/api/diary-saved-meals/00000000-0000-0000-0000-000000000000?version=0
+
+### Edit a recorded meal (sign in first; use meal/entry IDs and versions from the diary day)
+### Entries is the full desired collection; omitted existing entries are removed.
+### Unchanged entries retain their snapshots; quantity corrections use captured nutrition.
+### New entries or replacement sources use current nutrition.
+PUT {{RecipeApp.Api_HostAddress}}/api/diary-meals/00000000-0000-0000-0000-000000000000
+Content-Type: application/json
+
+{
+  "diaryDate": "2026-12-06",
+  "localTime": "08:15",
+  "version": 0,
+  "entries": [
+    {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "entry": {
+        "kind": "freeText",
+        "ingredientId": null,
+        "recipeId": null,
+        "displayDescription": "Drink",
+        "requestedAmountJson": "{\"manualKcal\":100}",
+        "version": 0
+      }
+    },
+    {
+      "id": null,
+      "entry": {
+        "kind": "freeText",
+        "ingredientId": null,
+        "recipeId": null,
+        "displayDescription": "Snack",
+        "requestedAmountJson": "{\"manualKcal\":50}"
+      }
+    }
+  ]
+}

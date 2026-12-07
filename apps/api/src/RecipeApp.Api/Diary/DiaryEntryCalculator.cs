@@ -13,7 +13,7 @@ public sealed record DiaryEntryCalculation(
     string EnergySnapshotJson,
     string CalculationSnapshotJson);
 
-public static class DiaryEntryCalculator
+public static partial class DiaryEntryCalculator
 {
     private const decimal KilojoulesPerKilocalorie = 4.184m;
 

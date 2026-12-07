@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import IconButton from '../../../shared/components/IconButton';
 import { Trash2 } from '../../../shared/components/icons';
-import type { DiaryEntryWrite } from '../services/diaryApi';
-import { validateDraftEntry } from '../models/savedMealDraft';
+import type { DiaryEntryWrite, DiaryMeal } from '../services/diaryApi';
+import { hasSameRecordedSource, validateDraftEntry } from '../models/savedMealDraft';
 import DraftEntryEditor from './DraftEntryEditor';
 import type { LookupValue } from '../../ingredients/services/ingredientsApi';
 
@@ -21,10 +21,11 @@ interface DiaryMealEntriesProps {
   ingredients: LookupValue[];
   recipes: LookupValue[];
   onEditingChange: (editing: boolean) => void;
+  recordedMeal?: DiaryMeal;
 }
 
 export default function DiaryMealEntries({
-  entries, disabled, onRemove, onUpdate, ingredients, recipes, onEditingChange,
+  entries, disabled, onRemove, onUpdate, ingredients, recipes, onEditingChange, recordedMeal,
 }: DiaryMealEntriesProps) {
   const [editing, setEditing] = useState<string | null>(null);
   function edit(id: string | null) {
@@ -62,6 +63,7 @@ export default function DiaryMealEntries({
           {issue && <p role="alert">{entry.displayDescription}: {issue}</p>}
           {validateDraftEntry(entry) && <p role="alert">{entry.displayDescription}: {validateDraftEntry(entry)}</p>}
           {editing === id && <DraftEntryEditor entry={entry} ingredients={ingredients} recipes={recipes}
+            allowRecordedSource={hasSameRecordedSource(id, entry, recordedMeal)}
             onCancel={() => edit(null)}
             onSave={(updated, label) => { onUpdate(id, updated, label); edit(null); }} />}
           </div>

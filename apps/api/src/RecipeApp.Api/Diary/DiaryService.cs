@@ -253,49 +253,6 @@ public sealed partial class DiaryService(
         }
     }
 
-    public async Task<(DiaryMealResponse? Result, int Status, Dictionary<string, string[]>? Errors)> UpdateMealAsync(
-        Guid mealId,
-        UpdateDiaryMealRequest request,
-        CancellationToken cancellationToken)
-    {
-        var errors = ValidateMealDate(request.DiaryDate);
-        if (errors.Count > 0)
-            return (null, StatusCodes.Status400BadRequest, errors);
-
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var meal = await db.DiaryMeals.Include(item => item.Entries)
-            .Include(item => item.Profile)
-            .SingleOrDefaultAsync(item => item.Id == mealId && item.OwnerUserId == _ownerId, cancellationToken);
-        if (meal is null)
-            return (null, StatusCodes.Status404NotFound, null);
-        if (meal.Profile?.ArchivedAtUtc is not null)
-            return (null, StatusCodes.Status409Conflict,
-                new Dictionary<string, string[]> { ["profile"] = ["Restore the profile before editing records."] });
-        if (meal.Version != request.Version)
-            return (null, StatusCodes.Status409Conflict, null);
-
-        meal.DiaryDate = request.DiaryDate;
-        meal.LocalTime = request.LocalTime;
-        meal.UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-            var ordered = await db.DiaryMeals.AsNoTracking()
-                .Where(item => item.ProfileId == meal.ProfileId
-                    && item.OwnerUserId == _ownerId
-                    && item.DiaryDate == meal.DiaryDate)
-                .OrderBy(item => item.LocalTime)
-                .ThenBy(item => item.Id)
-                .ToListAsync(cancellationToken);
-            var number = ordered.FindIndex(item => item.Id == meal.Id) + 1;
-            return (ToMeal(meal, number), StatusCodes.Status200OK, null);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return (null, StatusCodes.Status409Conflict, null);
-        }
-    }
-
     public async Task<(bool Success, int Status)> DeleteMealAsync(
         Guid mealId,
         CancellationToken cancellationToken)
@@ -547,8 +504,16 @@ public sealed partial class DiaryService(
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var entry = ToEntry(meal, request, now);
         db.DiaryEntries.Add(entry);
-        await db.SaveChangesAsync(cancellationToken);
-        return (ToEntry(entry), StatusCodes.Status201Created, null);
+        TouchMeal(db, meal, now);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return (ToEntry(entry), StatusCodes.Status201Created, null);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return (null, StatusCodes.Status409Conflict, null);
+        }
     }
 
     public async Task<(DiaryEntryResponse? Result, int Status, Dictionary<string, string[]>? Errors)> UpdateEntryAsync(
@@ -572,15 +537,9 @@ public sealed partial class DiaryService(
         if (errors.Count > 0)
             return (null, StatusCodes.Status400BadRequest, errors);
 
-        entry.Kind = request.Kind;
-        entry.IngredientId = request.IngredientId;
-        entry.RecipeId = request.RecipeId;
-        entry.DisplayDescription = request.DisplayDescription.Trim();
-        entry.RequestedAmountJson = request.RequestedAmountJson;
-        entry.EnergySnapshotJson = request.EnergySnapshotJson;
-        entry.Completeness = request.Completeness;
-        entry.CalculationSnapshotJson = request.CalculationSnapshotJson;
-        entry.UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        ApplyEntryWrite(entry, request, now);
+        TouchMeal(db, entry.Meal!, now);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -605,8 +564,16 @@ public sealed partial class DiaryService(
         if (entry.Meal?.Profile?.ArchivedAtUtc is not null)
             return (false, StatusCodes.Status409Conflict);
         db.DiaryEntries.Remove(entry);
-        await db.SaveChangesAsync(cancellationToken);
-        return (true, StatusCodes.Status204NoContent);
+        TouchMeal(db, entry.Meal!, timeProvider.GetUtcNow().UtcDateTime);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return (true, StatusCodes.Status204NoContent);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return (false, StatusCodes.Status409Conflict);
+        }
     }
 
 }

@@ -11,6 +11,7 @@ import {
   deleteDiaryWeight,
   setDiaryWeight,
   DiaryApiError,
+  type DiaryMeal,
 } from '../services/diaryApi';
 import { useDiaryDay, useDiaryProfiles } from '../hooks/useDiaryData';
 import DiaryMealSection from '../components/DiaryMealSection';
@@ -35,7 +36,8 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
   const { day, error: dayError, reloadDay } = useDiaryDay(selectedId, date);
   const [name, setName] = useState('');
   const [managingPeople, setManagingPeople] = useState(false);
-  const [mealDialog, setMealDialog] = useState<'add' | 'create' | 'manage' | null>(null);
+  const [mealDialog, setMealDialog] = useState<'add' | 'create' | 'manage' | DiaryMeal | null>(null);
+  const editingMeal = typeof mealDialog === 'object' ? mealDialog : null;
   const [weightDraft, setWeightDraft] = useState<{
     profileId: string;
     date: string;
@@ -198,7 +200,7 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
                   <p>No meals recorded for this date.</p>
                 </div>
               )}
-              {day && day.meals.length > 0 && <RecordedMeals meals={day.meals} onChanged={reloadDay} />}
+              {day && day.meals.length > 0 && <RecordedMeals meals={day.meals} onChanged={reloadDay} onEdit={setMealDialog} />}
               {selected?.archivedAtUtc === null && (
                 <DiaryMealSection onOpen={() => setMealDialog('add')} />
               )}
@@ -212,8 +214,9 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
       )}
       {mealDialog === 'manage' && <SavedMealsManager profileId={selectedId} date={date}
         onClose={() => setMealDialog(null)} />}
-      {(mealDialog === 'add' || mealDialog === 'create') && <DiaryMealComposer
+      {(mealDialog === 'add' || mealDialog === 'create' || editingMeal) && <DiaryMealComposer
         profileId={selectedId} date={date} templateMode={mealDialog === 'create'}
+        meal={editingMeal ?? undefined}
         onSaved={reloadDay} onClose={() => setMealDialog(null)} />}
       {confirmDialog}
     </>

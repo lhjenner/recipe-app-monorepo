@@ -9,11 +9,12 @@ namespace RecipeApp.Api.Controllers;
 [Route("api/diary-meals")]
 public sealed class DiaryMealsController(IDiaryService diary) : ControllerBase
 {
+    /// <summary>Updates a recorded meal atomically, retaining snapshots for unchanged entries.</summary>
     [HttpPut("{id:guid}")]
     [ProducesResponseType<DiaryMealResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Update(
         Guid id,
         UpdateDiaryMealRequest request,
@@ -30,7 +31,10 @@ public sealed class DiaryMealsController(IDiaryService diary) : ControllerBase
         if (status == StatusCodes.Status404NotFound)
             return NotFound();
         if (status == StatusCodes.Status409Conflict)
-            return Conflict();
+            return Problem(statusCode: status, title: "Meal could not be updated.",
+                detail: errors is null
+                    ? "This meal changed. Close and reopen it before saving."
+                    : string.Join(" ", errors.Values.SelectMany(messages => messages)));
         return Ok(result);
     }
 

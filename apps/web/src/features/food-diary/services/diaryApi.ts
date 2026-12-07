@@ -86,6 +86,11 @@ export interface DiaryEntryWrite {
   version?: number;
 }
 
+export interface DiaryMealEntryUpdate {
+  id: string | null;
+  entry: DiaryEntryWrite;
+}
+
 export interface SavedMealItemWrite {
   kind: DiaryEntry['kind'];
   ingredientId: string | null;
@@ -228,11 +233,13 @@ export async function updateDiaryMeal(
   diaryDate: string,
   localTime: string,
   version: number,
+  entries?: DiaryMealEntryUpdate[],
 ): Promise<DiaryMeal> {
   const response = await send(`/api/diary-meals/${id}`, 'PUT', {
     diaryDate,
     localTime,
     version,
+    ...(entries === undefined ? {} : { entries }),
   });
   if (!response.ok) throw await readProblem(response, 'Could not update the meal.');
   const result = mealSchema.safeParse(await response.json());

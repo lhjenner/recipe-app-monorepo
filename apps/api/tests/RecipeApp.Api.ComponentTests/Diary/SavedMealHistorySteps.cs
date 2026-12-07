@@ -101,12 +101,8 @@ public sealed partial class SavedMealSteps
                 "Different oats", copied.RequestedAmountJson, Version: copied.Version));
         edit.StatusCode.Should().Be(HttpStatusCode.OK);
         var editedEntry = (await edit.Content.ReadFromJsonAsync<DiaryEntryResponse>(JsonOptions))!;
-        _firstLogged = _firstLogged with
-        {
-            Entries = _firstLogged.Entries.Select(entry => entry.Id == copied.Id
-                ? editedEntry
-                : entry).ToArray()
-        };
+        _firstLogged = (await ReadDay(_profileId)).Meals.Single();
+        _firstLogged.Entries.Should().ContainEquivalentOf(editedEntry);
         (await ReadMeal()).Should().BeEquivalentTo(_meal);
         (await ReadDay(_secondProfileId)).Meals.Single().Should().BeEquivalentTo(_secondLogged);
     }

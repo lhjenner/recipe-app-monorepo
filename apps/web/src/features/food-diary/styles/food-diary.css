@@ -201,6 +201,12 @@
   align-items: baseline;
   gap: 4px 12px;
   margin: 0;
+  min-width: 0;
+}
+
+.food-diary-meal-heading > .food-diary-meal-actions {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
 }
 
 .food-diary-meal-time {

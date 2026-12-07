@@ -90,7 +90,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
     });
 
     await page.goto('/food-diary');
-    const trigger = page.getByRole('button', { name: 'Add Meal', exact: true });
+    const trigger = page.getByRole('button', { name: 'Add Entry', exact: true });
     await expect(trigger).toBeVisible();
     const emptyMeals = page.getByRole('status')
       .filter({ hasText: 'No meals recorded for this date.' });
