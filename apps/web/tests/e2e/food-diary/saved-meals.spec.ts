@@ -36,9 +36,18 @@ for (const width of [1280, 390, 320]) {
     expect(Math.abs(bounds[1]!.y - bounds[2]!.y)).toBeLessThan(2);
     expect(bounds[1]!.x + bounds[1]!.width).toBeLessThanOrEqual(bounds[2]!.x);
     if (width <= 700) {
-      expect(Math.abs(bounds[0]!.y - bounds[1]!.y)).toBeLessThan(2);
-      expect(bounds[0]!.x + bounds[0]!.width).toBeLessThanOrEqual(bounds[1]!.x);
-      expect(bounds[2]!.x + bounds[2]!.width).toBeLessThanOrEqual(width);
+      const actions = page.getByRole('group', { name: 'Meal actions', exact: true });
+      await expect(actions.getByRole('button')).toHaveText(['Create Meal', 'Edit Meals']);
+      await page.evaluate(() => document.fonts.ready);
+      const [row, createBounds, editBounds, addBounds, empty] = await Promise.all([
+        actions, create, edit, add, page.getByText('No meals recorded for this date.', { exact: true }),
+      ].map((locator) => locator.boundingBox()));
+      expect(Math.abs(createBounds!.width - editBounds!.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(createBounds!.x - row!.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(editBounds!.x + editBounds!.width - row!.x - row!.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(addBounds!.x - row!.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(addBounds!.width - row!.width)).toBeLessThanOrEqual(1);
+      expect(addBounds!.y).toBeGreaterThanOrEqual(empty!.y + empty!.height);
     } else {
       const profile = await page.getByLabel('Profile', { exact: true }).boundingBox();
       expect(bounds[1]!.y).toBeGreaterThanOrEqual(profile!.y + profile!.height);
@@ -83,6 +92,13 @@ for (const width of [1280, 390, 320]) {
     expect(JSON.parse(state.templates[0].items[0].requestedAmountJson).grams).toBe(75);
     const logged = state.meals.get(diaryProfileIds[0])![0];
     expect(JSON.parse(logged.entries.find((entry) => entry.kind === 'ingredient')!.requestedAmountJson).grams).toBe(100);
+    if (width <= 700) {
+      const recorded = page.getByRole('region', { name: 'Recorded meals' });
+      await expect(recorded).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const [mealsBounds, addBounds] = await Promise.all([recorded, add].map((locator) => locator.boundingBox()));
+      expect(addBounds!.y).toBeGreaterThanOrEqual(mealsBounds!.y + mealsBounds!.height);
+    }
 
     await page.getByLabel('Profile', { exact: true }).selectOption(diaryProfileIds[1]);
     await add.click();

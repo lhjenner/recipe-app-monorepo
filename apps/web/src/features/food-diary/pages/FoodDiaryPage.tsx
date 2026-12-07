@@ -141,8 +141,6 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
                 {activeProfiles.length > 0 && <DiaryDateSelector date={date} onChange={setDate} />}
               </div>
               {activeProfiles.length > 0 && <div className="food-diary-template-actions" role="group" aria-label="Meal actions">
-                <button className="btn btn-primary food-diary-add-mobile" type="button"
-                  onClick={() => setMealDialog('add')}>Add Meal</button>
                 <button className="btn btn-secondary" type="button" onClick={() => setMealDialog('create')}>Create Meal</button>
                 <button className="btn btn-secondary" type="button" onClick={() => setMealDialog('manage')}>Edit Meals</button>
               </div>}

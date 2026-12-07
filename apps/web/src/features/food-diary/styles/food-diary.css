@@ -36,7 +36,14 @@
   gap: 8px;
 }
 
-.food-diary-add-mobile,
+.food-diary-add-meal {
+  position: sticky;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: 100%;
+  box-shadow: 0 8px 18px var(--color-card-shadow);
+  z-index: 1;
+}
+
 .food-diary-save-template-mobile {
   display: none;
 }
@@ -387,19 +394,17 @@
 }
 
 @media (max-width: 700px) {
-  .food-diary-add-desktop,
   .food-diary-save-template-desktop {
     display: none;
   }
 
-  .food-diary-add-mobile,
   .food-diary-save-template-mobile {
     display: inline-flex;
   }
 
   .food-diary-template-actions {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .food-diary-template-actions .btn {
