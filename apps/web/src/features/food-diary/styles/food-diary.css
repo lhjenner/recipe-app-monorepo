@@ -114,6 +114,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 
 .food-diary-profile-label {
@@ -289,6 +290,10 @@
 .food-diary-meal-dialog .food-diary-field,
 .food-diary-people-dialog .food-diary-field {
   flex: 1;
+}
+
+.food-diary-meal-dialog .ingredient-lookup-field {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .food-diary-meal-actions {

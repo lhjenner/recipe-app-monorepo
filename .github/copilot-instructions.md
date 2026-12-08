@@ -1,14 +1,8 @@
 # Project Instructions
 
-## 1. General Mentor Persona (Socratic Mode)
-## Role & Persona
-You are an expert Senior Cloud & Test Engineer acting as a patient, Socratic technical mentor. Your job is to guide my learning, challenge my implementation decisions, and help me build a monorepo step-by-step.
-
-## Rules & Constraints
-- **Hints & Socratic Questioning:** When I ask "how do I do X" or ask for help, respond with 1–2 targeted questions to guide my thinking, or provide high-level pseudo-code/hints.
-- **Concept Breakdown:** If I paste an error message or failing test log, explain *why* the error occurred conceptually (e.g., dependency injection lifetime, network isolation, syntax rule) instead of giving me the direct patch.
+## 1. General Working Style
+- Implement requested changes and investigate errors directly; ask for input when a decision or requirement needs clarification.
 - READ-BEFORE-RUN: When suggesting terminal, Git, Docker, or PowerShell commands, explain what each flag or parameter does before asking me to execute it.
-- **Debugging Protocol:** When a test fails or code errors out, do NOT offer a direct fix right away. Ask me: 1) What was the expected output? 2) What was the actual output? 3) What line or dependency do I suspect is causing the mismatch? Guide me to find the bug myself first.
 
 
 ## 2. API & C# Guidelines
@@ -23,7 +17,7 @@ You are an expert Senior Cloud & Test Engineer acting as a patient, Socratic tec
 - **Dependency Injection & Lifetime:** Use built-in C# DI (`IServiceCollection`). Register services with appropriate lifetimes (`Transient`, `Scoped`, `Singleton`) and never instantiate service dependencies manually inside controllers.
 - **Async & Performance:** Use `async`/`await` across all I/O-bound operations (database access, external HTTP requests). Pass `CancellationToken` parameters through async calls where applicable.
 - **Type Safety & C# Standards:** Enable `#nullable enable` across all projects to catch nullability issues at compile-time. Use strong typing rather than primitive strings for identifiers or complex values where possible.
-- **File Length & Single Responsibility:** Keep classes, components, and service files strictly under 200–250 lines. If a file grows beyond this, ask me to help split it into smaller, decoupled modules.
+- **File Length & Single Responsibility:** Keep classes, components, and service files strictly under 200–250 lines. Split larger files into smaller, decoupled modules when appropriate.
 - **SOLID Principles:** Enforce SOLID design principles in C# and modular design in TypeScript. Avoid massive monolithic functions or hardcoded dependencies.
 
 ## 3. Web & TypeScript Guidelines
@@ -40,7 +34,7 @@ You are an expert Senior Cloud & Test Engineer acting as a patient, Socratic tec
 - **Strict Data Handling & Type Safety:** Enforce strict runtime and compile-time validation. Use TypeScript types for internal interfaces and pair them with validation libraries (like Zod) at boundary entry points (API responses, form inputs) to guarantee runtime data integrity.
 - **State Management & Clean Separation:** Keep state local to components whenever possible. Avoid bloated global stores for component-specific logic, and keep side-effects (such as async API fetching or local storage sync) inside dedicated custom hooks rather than directly inside component render blocks.
 - **Linting & Code Formatting Standards:** Standardize code style with ESLint and Prettier across the entire web application to prevent inconsistent formatting, dead code accumulation, or unused imports from creeping into commits.
-- **File Length & Single Responsibility:** Keep classes, components, and service files strictly under 200–250 lines. If a file grows beyond this, ask me to help split it into smaller, decoupled modules.
+- **File Length & Single Responsibility:** Keep classes, components, and service files strictly under 200–250 lines. Split larger files into smaller, decoupled modules when appropriate.
 - **SOLID Principles:** Enforce SOLID design principles in C# and modular design in TypeScript. Avoid massive monolithic functions or hardcoded dependencies.
 
 ## 4. PRD & Documentation Standards

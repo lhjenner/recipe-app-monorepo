@@ -122,6 +122,14 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
     await expect(dialog.getByLabel('Amount', { exact: true })).toHaveValue('');
     await expect(dialog.getByLabel('Amount', { exact: true })).toHaveAttribute('placeholder', '1');
     await expect(dialog.getByRole('combobox', { name: 'Ingredient', exact: true })).toBeVisible();
+    const [foodTypeBounds, ingredientBounds, addItemBounds] = await Promise.all([
+      dialog.getByLabel('Food type'), dialog.getByRole('combobox', { name: 'Ingredient', exact: true }),
+      dialog.getByRole('button', { name: 'Add item', exact: true }),
+    ].map((locator) => locator.boundingBox()));
+    expect(Math.abs(foodTypeBounds!.x + foodTypeBounds!.width - ingredientBounds!.x - ingredientBounds!.width))
+      .toBeLessThanOrEqual(1);
+    expect(Math.abs(addItemBounds!.x + addItemBounds!.width - ingredientBounds!.x - ingredientBounds!.width))
+      .toBeLessThanOrEqual(1);
     if (viewport.width <= 700) {
       for (const width of [320, 390]) {
         await page.setViewportSize({ width, height: 844 });

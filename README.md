@@ -1,6 +1,6 @@
 # Recipe App Monorepo
 
-A learning project for a full-stack recipe and meal-planning application. The repository currently contains an ASP.NET Core API, a React and TypeScript web app, automated tests, and product-requirements documents.
+A full-stack recipe and meal-planning application. The repository currently contains an ASP.NET Core API, a React and TypeScript web app, automated tests, and product-requirements documents.
 
 ## Current Status
 
