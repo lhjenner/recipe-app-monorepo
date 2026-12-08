@@ -14,6 +14,12 @@ test('opens profile-bound graphs with responsive controls, a legend and accessib
   await mockAuthApi(page, { hasSession: true });
 
   const graphRequests: URL[] = [];
+  let holdNextGraph = false;
+  let failNextGraph = false;
+  let releaseGraph = () => {};
+  let markGraphStarted = () => {};
+  const heldGraph = new Promise<void>((resolve) => { releaseGraph = resolve; });
+  const graphStarted = new Promise<void>((resolve) => { markGraphStarted = resolve; });
   let delayNextAlexGraph = false;
   let releaseAlexGraph = () => {};
   let markAlexGraphStarted = () => {};
@@ -57,6 +63,11 @@ test('opens profile-bound graphs with responsive controls, a legend and accessib
 
     if (url.pathname.endsWith('/graphs')) {
       graphRequests.push(url);
+      if (failNextGraph) {
+        failNextGraph = false;
+        await route.fulfill({ status: 503, json: { detail: 'Graph temporarily unavailable.' } });
+        return;
+      }
       const profileId = url.pathname.split('/')[3];
       const mode = url.searchParams.get('mode');
       const from = url.searchParams.get('from')!;
@@ -92,6 +103,11 @@ test('opens profile-bound graphs with responsive controls, a legend and accessib
           },
         ];
       const delay = profileId === alexId && delayNextAlexGraph;
+      if (holdNextGraph) {
+        holdNextGraph = false;
+        markGraphStarted();
+        await heldGraph;
+      }
       if (delay) {
         delayNextAlexGraph = false;
         markAlexGraphStarted();
@@ -197,20 +213,10 @@ test('opens profile-bound graphs with responsive controls, a legend and accessib
 
   await dialog.getByRole('button', { name: 'Custom range' }).click();
   const customPanel = dialog.locator('.diary-graph-custom-range-panel');
-  await expect(customPanel).toBeVisible();
-  const startDate = dialog.getByLabel('Start date');
-  const endDate = dialog.getByLabel('End date');
-  const endValue = await endDate.inputValue();
-  await startDate.fill(dateOffset(endValue, 1));
-  await dialog.getByRole('button', { name: 'Apply range' }).click();
-  await expect(dialog.getByRole('alert')).toHaveText('Start date must be on or before end date.');
-  await expect(dialog.getByRole('button', { name: 'Last 7 days' })).toHaveClass(/btn-primary/);
-  await startDate.fill(dateOffset(endValue, -10));
-  await dialog.getByRole('button', { name: 'Apply range' }).click();
-  await expect(customPanel).toHaveAttribute('inert', '');
-  const animationResult = await customPanel.evaluate((element) => {
+  await expect(customPanel).toBeAttached();
+  const expansion = await customPanel.evaluate((element) => {
     const animation = element.getAnimations()[0];
-    if (!animation?.effect) throw new Error('Expected a collapse animation');
+    if (!animation?.effect) throw new Error('Expected an expand animation');
     const duration = animation.effect.getComputedTiming().duration;
     if (typeof duration !== 'number' || duration <= 0) throw new Error('Expected a timed animation');
     animation.pause();
@@ -221,8 +227,48 @@ test('opens profile-bound graphs with responsive controls, a legend and accessib
     animation.play();
     return { initialHeight, halfwayHeight };
   });
+  expect(expansion.halfwayHeight).toBeGreaterThan(expansion.initialHeight);
+  await customPanel.evaluate((element) => Promise.all(
+    element.getAnimations().map((animation) => animation.finished),
+  ));
+  await expect(customPanel).toBeVisible();
+  const startDate = dialog.getByLabel('Start date');
+  const endDate = dialog.getByLabel('End date');
+  const endValue = await endDate.inputValue();
+  await startDate.fill(dateOffset(endValue, 1));
+  await dialog.getByRole('button', { name: 'Apply range' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Start date must be on or before end date.');
+  await expect(dialog.getByRole('button', { name: 'Last 7 days' })).toHaveClass(/btn-primary/);
+  await startDate.fill(dateOffset(endValue, -10));
+  await expect(energyTable).toBeVisible();
+  const chartBounds = await dialog.locator('.diary-graph-svg').boundingBox();
+  holdNextGraph = true;
+  await dialog.getByRole('button', { name: 'Apply range' }).click();
+  await graphStarted;
+  await expect(customPanel).toHaveAttribute('inert', '');
+  const animationResult = await customPanel.evaluate((element) => {
+    const animation = element.getAnimations()[0];
+    if (!animation?.effect) throw new Error('Expected a collapse animation');
+    const duration = animation.effect.getComputedTiming().duration;
+    if (typeof duration !== 'number' || duration <= 0) throw new Error('Expected a timed animation');
+    animation.pause();
+    animation.currentTime = 0;
+    const initialHeight = element.getBoundingClientRect().height;
+    const chart = element.closest('dialog')?.querySelector('.diary-graph-svg');
+    const chartTop = chart?.getBoundingClientRect().top;
+    animation.currentTime = duration / 2;
+    const halfwayHeight = element.getBoundingClientRect().height;
+    animation.play();
+    return { initialHeight, halfwayHeight, chartTop };
+  });
+  expect(animationResult.chartTop).toBeDefined();
+  expect(Math.abs(animationResult.chartTop! - chartBounds!.y)).toBeLessThanOrEqual(2);
   expect(animationResult.halfwayHeight).toBeGreaterThan(0);
   expect(animationResult.halfwayHeight).toBeLessThan(animationResult.initialHeight);
+  await expect(dialog.getByRole('status')).toHaveText('Loading graph…');
+  await expect(dialog.getByRole('table', { name: 'Energy graph data' })).toHaveCount(0);
+  releaseGraph();
+  await expect(energyTable).toBeVisible();
   await expect(startDate).toHaveCount(0);
   await expect(endDate).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Custom range' })).toHaveClass(/btn-primary/);
@@ -230,23 +276,30 @@ test('opens profile-bound graphs with responsive controls, a legend and accessib
   await expect.poll(() => graphRequests.at(-1)?.searchParams.get('from'))
     .toBe(dateOffset(endValue, -10));
   expect(graphRequests.at(-1)?.searchParams.get('to')).toBe(endValue);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await dialog.getByRole('button', { name: 'Custom range' }).click();
   await expect(startDate).toHaveValue(dateOffset(endValue, -10));
   await expect(endDate).toHaveValue(endValue);
-  await page.setViewportSize({ width: 320, height: 844 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  const reducedDuration = await customPanel.evaluate((element) => {
+  const reducedDurations = await customPanel.evaluate((element) => {
+    const opening = getComputedStyle(element).animationDuration;
     const probe = element.cloneNode(false) as HTMLElement;
     probe.classList.add('is-closing');
     element.parentElement!.appendChild(probe);
-    const duration = getComputedStyle(probe).animationDuration;
+    const closing = getComputedStyle(probe).animationDuration;
     probe.remove();
-    return duration;
+    return [opening, closing];
   });
-  expect(parseFloat(reducedDuration)).toBeLessThanOrEqual(0.001);
+  for (const duration of reducedDurations) {
+    expect(parseFloat(duration)).toBeLessThanOrEqual(0.001);
+  }
+  await startDate.fill(dateOffset(endValue, -11));
+  failNextGraph = true;
   await dialog.getByRole('button', { name: 'Apply range' }).click();
   await expect(customPanel).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Custom range' })).toBeFocused();
+  await expect(dialog.getByRole('alert')).toHaveText('Graph temporarily unavailable.');
+  await expect(dialog.locator('.diary-graph-svg')).toHaveCount(0);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
   delayNextAlexGraph = true;

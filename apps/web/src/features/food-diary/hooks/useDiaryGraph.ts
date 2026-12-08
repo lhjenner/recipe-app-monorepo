@@ -54,8 +54,11 @@ export function useDiaryGraph(
   }, [cache, from, key, mode, profileId, to]);
 
   const current = result?.key === key ? result : null;
+  const previousData = current === null && result?.data?.profileId === profileId
+    && result.data.mode === mode ? result.data : null;
   return {
     data: current?.data ?? null,
+    previousData,
     error: current?.error ?? '',
     loading: current === null,
   };

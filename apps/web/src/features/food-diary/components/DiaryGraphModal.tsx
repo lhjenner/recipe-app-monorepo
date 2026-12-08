@@ -57,7 +57,7 @@ export default function DiaryGraphModal({
   const [draftRange, setDraftRange] = useState<DateRange>(defaultRange);
   const [rangeError, setRangeError] = useState('');
   const cache = useRef(new Map<string, DiaryGraph>());
-  const { data, error, loading } = useDiaryGraph(
+  const { data, previousData, error, loading } = useDiaryGraph(
     profileId,
     mode,
     range.from,
@@ -65,6 +65,7 @@ export default function DiaryGraphModal({
     cache,
   );
   const pointCount = data?.points.length ?? 0;
+  const graphData = data ?? previousData;
   const hasKnownEnergy = data?.points.some((point) => point.energyKcal !== null) ?? false;
 
   function applyPreset(days: 7 | 30 | 90) {
@@ -173,7 +174,7 @@ export default function DiaryGraphModal({
           )}
         </div>
         {error && <p role="alert">{error}</p>}
-        {loading && <p role="status">Loading graph…</p>}
+        {loading && !graphData?.points.length && <p role="status">Loading graph…</p>}
         {!loading && !error && data && pointCount === 0 && (
           <p role="status">{mode === 'weight'
             ? 'No weight readings for this profile in this date range.'
@@ -182,15 +183,18 @@ export default function DiaryGraphModal({
         {!loading && !error && data && mode === 'energy' && pointCount > 0 && !hasKnownEnergy && (
           <p role="status">No known energy totals in this range. Unknown-entry days remain in the table.</p>
         )}
-        {!loading && !error && data && pointCount > 0 && (
-          <>
-            <DiaryGraphChart mode={mode} from={range.from} to={range.to}
-              points={data.points} energyUnit={energyUnit} />
-            {mode === 'energy' && energyUnit === 'both' && (
-              <p>Both mode shows one energy series with equivalent kcal and kJ values.</p>
-            )}
-            {mode === 'energy' && <DiaryGraphDataTable points={data.points} energyUnit={energyUnit} />}
-          </>
+        {graphData && graphData.points.length > 0 && !error && (
+          <div className={`diary-graph-result${loading ? ' is-loading' : ''}`}>
+            {loading && <p className="diary-graph-loading-label" role="status">Loading graph…</p>}
+            <div className="diary-graph-result-content" aria-hidden={loading || undefined} inert={loading}>
+              <DiaryGraphChart mode={mode} from={graphData.from} to={graphData.to}
+                points={graphData.points} energyUnit={energyUnit} />
+              {mode === 'energy' && energyUnit === 'both' && (
+                <p>Both mode shows one energy series with equivalent kcal and kJ values.</p>
+              )}
+              {mode === 'energy' && <DiaryGraphDataTable points={graphData.points} energyUnit={energyUnit} />}
+            </div>
+          </div>
         )}
       </div>
     </ModalContainer>
