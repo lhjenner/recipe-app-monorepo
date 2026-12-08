@@ -128,15 +128,12 @@ interface GroupToggleProps {
 function GroupToggle({ name, expanded, controls, onToggle }: GroupToggleProps) {
   return (
     <button
-      className="grocery-group-toggle"
+      className="grocery-group-toggle accordion-toggle"
       type="button"
       aria-expanded={expanded}
       aria-controls={controls}
       onClick={onToggle}
     >
-      <svg className="grocery-group-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-        <path d="m3 6 5 5 5-5" />
-      </svg>
       {name}
     </button>
   );

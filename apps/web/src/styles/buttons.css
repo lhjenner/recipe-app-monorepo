@@ -28,6 +28,18 @@
     background-color: var(--color-focus);
 }
 
+.btn-link {
+    min-height: 44px;
+    padding: 0 0.5rem;
+    background: transparent;
+    color: var(--color-primary);
+    text-decoration: underline;
+}
+
+.btn-link:hover {
+    color: var(--color-primary-hover);
+}
+
 .btn-danger {
     background-color: var(--color-danger);
     color: var(--color-surface);

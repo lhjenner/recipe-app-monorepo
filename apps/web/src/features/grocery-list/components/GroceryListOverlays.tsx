@@ -78,7 +78,6 @@ function GroceryListOverlays({
         message={`Remove ${recipeRemoval.recipe ? toTitleCase(recipeRemoval.recipe.name) : 'this Recipe'} and its outstanding requirements? Manual additions, other Recipes, and purchase history will remain.`}
         confirmLabel="Remove Recipe"
         tone="danger"
-        confirmFirst
         onCancel={recipeRemoval.cancel}
         onConfirm={recipeRemoval.confirm}
       />
@@ -88,7 +87,6 @@ function GroceryListOverlays({
         message={`Remove ${removal.item ? toTitleCase(removal.item.name) : 'this item'} and cancel its outstanding demand, including any Recipe contributions? Purchase history will be kept.`}
         confirmLabel="Remove item"
         tone="danger"
-        confirmFirst
         onCancel={removal.cancel}
         onConfirm={removal.confirm}
       />
@@ -98,7 +96,6 @@ function GroceryListOverlays({
         message="This cancels all outstanding demand only. Completed purchases and purchase history will remain."
         confirmLabel="Clear outstanding list"
         tone="danger"
-        confirmFirst
         onCancel={clearAll.cancel}
         onConfirm={clearAll.confirm}
       />

@@ -1,31 +1,43 @@
 import { useState } from 'react';
 import PageTitle from '../../../shared/components/PageTitle';
+import { Check, Trash2 } from '../../../shared/components/icons';
 import { useConfirmDialog } from '../../../shared/hooks/useConfirmDialog';
+import { useIsMobile } from '../../../shared/hooks/useIsMobile';
 import { toTitleCase } from '../../../shared/utils/titleCase';
 import { getAucklandToday } from '../../grocery-list/models/groceryDate';
 import { formatWeightKg } from '../models/weightDisplay';
 import {
   createDiaryProfile,
   deleteDiaryWeight,
-  renameDiaryProfile,
-  setDiaryProfileArchived,
   setDiaryWeight,
-  type DiaryProfile,
   DiaryApiError,
+  type DiaryMeal,
 } from '../services/diaryApi';
 import { useDiaryDay, useDiaryProfiles } from '../hooks/useDiaryData';
+import DiaryMealSection from '../components/DiaryMealSection';
+import DiaryDateSelector from '../components/DiaryDateSelector';
+import DiaryWeightAverages from '../components/DiaryWeightAverages';
+import DiaryPeopleModal from '../components/DiaryPeopleModal';
+import DiaryMealComposer from '../components/DiaryMealComposer';
+import SavedMealsManager from '../components/SavedMealsManager';
+import RecordedMeals from '../components/RecordedMeals';
+import DiaryCaloriesBanner from '../components/DiaryCaloriesBanner';
 
 interface FoodDiaryPageProps {
   userId: string;
 }
 
 function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
+  const isMobile = useIsMobile();
   const preferenceKey = `recipe-app:food-diary:selected-profile:${userId}`;
   const { profiles, selectedId, loading, error: profileError, selectProfile, reloadProfiles } =
     useDiaryProfiles(preferenceKey);
   const [date, setDate] = useState(getAucklandToday);
   const { day, error: dayError, reloadDay } = useDiaryDay(selectedId, date);
   const [name, setName] = useState('');
+  const [managingPeople, setManagingPeople] = useState(false);
+  const [mealDialog, setMealDialog] = useState<'add' | 'create' | 'manage' | DiaryMeal | null>(null);
+  const editingMeal = typeof mealDialog === 'object' ? mealDialog : null;
   const [weightDraft, setWeightDraft] = useState<{
     profileId: string;
     date: string;
@@ -46,29 +58,6 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
       reloadProfiles(profile.id);
     } catch (caught) {
       setError(caught instanceof DiaryApiError ? caught.message : 'Could not create the profile.');
-    }
-  }
-
-  async function renameProfile(profile: DiaryProfile) {
-    const nextName = window.prompt('Profile name', profile.displayName);
-    if (!nextName) return;
-    setError('');
-    try {
-      await renameDiaryProfile(profile.id, nextName, profile.version);
-      reloadProfiles(profile.id);
-    } catch (caught) {
-      setError(caught instanceof DiaryApiError ? caught.message : 'Could not rename the profile.');
-    }
-  }
-
-  async function changeArchive(profile: DiaryProfile) {
-    setError('');
-    const archived = profile.archivedAtUtc !== null;
-    try {
-      await setDiaryProfileArchived(profile.id, !archived);
-      reloadProfiles(profile.id);
-    } catch (caught) {
-      setError(caught instanceof DiaryApiError ? caught.message : 'Could not update the profile.');
     }
   }
 
@@ -135,92 +124,100 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
               </div>
             </div>
           )}
-          {!loading && activeProfiles.length > 0 && (
-            <>
+          {((!loading && profiles.length > 0) || managingPeople) && (
+            <div className="food-diary-controls">
+              <div className="food-diary-profile-controls">
               <div className="food-diary-form-row">
                 <div className="food-diary-field">
-                  <label htmlFor="diary-profile">Profile</label>
+                  <div className="food-diary-profile-label">
+                    <label htmlFor="diary-profile">Profile</label>
+                    <button className="btn btn-link" type="button" aria-haspopup="dialog"
+                      onClick={() => setManagingPeople(true)}>Manage</button>
+                  </div>
                   <select id="diary-profile" className="dropdown" value={selectedId}
+                    disabled={loading || activeProfiles.length === 0}
                     onChange={(event) => selectProfile(event.target.value)}>
+                    {activeProfiles.length === 0 && <option value="">No active people</option>}
                     {activeProfiles.map((profile) => (
                       <option key={profile.id} value={profile.id}>{toTitleCase(profile.displayName)}</option>
                     ))}
                   </select>
                 </div>
-                <div className="food-diary-field">
-                  <label htmlFor="diary-date">Date</label>
-                  <input id="diary-date" type="date" max={getAucklandToday()}
-                    value={date} onChange={(event) => setDate(event.target.value)} />
-                </div>
+                {activeProfiles.length > 0 && <DiaryDateSelector date={date} onChange={setDate} />}
               </div>
-              {selected?.archivedAtUtc === null && (
+              {activeProfiles.length > 0 && <div className="food-diary-template-actions" role="group" aria-label="Meal actions">
+                <button className="btn btn-primary" type="button" onClick={() => setMealDialog('create')}>Create Meal</button>
+                <button className="btn btn-secondary" type="button" onClick={() => setMealDialog('manage')}>Edit Meals</button>
+              </div>}
+              {!isMobile && day && <DiaryCaloriesBanner meals={day.meals} />}
+              </div>
+              {!loading && selected?.archivedAtUtc === null && (
                 <section className="food-diary-section" aria-label="Actual weight">
-                  <h2>Weight</h2>
-                  <div className="food-diary-form-row">
-                    <div className="food-diary-field">
-                      <label htmlFor="diary-weight">Weight (kg)</label>
-                      <input id="diary-weight" type="number" min="0.1" max="200" step="0.1"
-                        value={weight}
-                        onChange={(event) => setWeightDraft({
-                          profileId: selectedId,
-                          date,
-                          value: event.target.value,
-                        })} />
-                    </div>
-                    <button className="btn btn-primary" type="button" onClick={saveWeight}>Save weight</button>
-                    {day?.weightVersion != null && (
-                      <button className="btn btn-danger-secondary" type="button" onClick={() => void removeWeight()}>
-                        Delete weight
+                  <h2 id="diary-weight-heading">Weight (kg)</h2>
+                  <div className="food-diary-weight-content">
+                    <div className="food-diary-form-row food-diary-weight-row">
+                      <div className="food-diary-field">
+                        <input id="diary-weight" type="number" min="0.1" max="200" step="0.1"
+                          aria-labelledby="diary-weight-heading"
+                          value={weight}
+                          onChange={(event) => setWeightDraft({
+                            profileId: selectedId,
+                            date,
+                            value: event.target.value,
+                          })} />
+                      </div>
+                      <button className="btn btn-primary btn-responsive-icon" type="button"
+                        aria-label="Save weight" title="Save weight" onClick={saveWeight}>
+                        <Check aria-hidden="true" />
+                        <span className="icon-button-label">Save weight</span>
                       </button>
+                      {day?.weightVersion != null && (
+                        <button className="btn btn-danger-secondary btn-responsive-icon" type="button"
+                          aria-label="Delete weight" title="Delete weight" onClick={() => void removeWeight()}>
+                          <Trash2 aria-hidden="true" />
+                          <span className="icon-button-label">Delete weight</span>
+                        </button>
+                      )}
+                    </div>
+                    {day && (
+                      <DiaryWeightAverages current={day.weightAverage} previous={day.previousWeightAverage} />
                     )}
+                    {isMobile && day && <DiaryCaloriesBanner meals={day.meals} />}
                   </div>
-                  {day?.weightKg !== null && day?.weightKg !== undefined && (
-                    <p>Actual measurement: {formatWeightKg(day.weightKg)} kg</p>
-                  )}
-                  {day && (
-                    <p>
-                      {day.weightAverage.averageKg === null
-                        ? `Seven-day average: unavailable (${day.weightAverage.availableDays} of 7 days).`
-                        : `Seven-day average: ${formatWeightKg(day.weightAverage.averageKg)} kg `
-                          + `(${day.weightAverage.availableDays} of 7 days, `
-                          + `${day.weightAverage.estimatedDays} estimated).`}
-                    </p>
-                  )}
                 </section>
               )}
-              {day && day.meals.length === 0 && <p role="status">No meals recorded for this date.</p>}
-            </>
+            </div>
           )}
-          {!loading && profiles.length > 0 && (
-            <section className="food-diary-section" aria-labelledby="manage-profiles-heading">
-              <h2 id="manage-profiles-heading">Manage people</h2>
-              <div className="food-diary-form-row">
-                <div className="food-diary-field">
-                  <label htmlFor="new-profile-name">Add person</label>
-                  <input id="new-profile-name" value={name} onBlur={() => setName(toTitleCase(name))}
-                    onChange={(event) => setName(event.target.value)} />
+          {!loading && profiles.length > 0 && activeProfiles.length === 0 && (
+            <div className="warning-banner" role="status">
+              <p>Create or restore a profile to start recording food and weight.</p>
+            </div>
+          )}
+          {!loading && activeProfiles.length > 0 && (
+            <>
+              {day && day.meals.length === 0 && (
+                <div className="warning-banner" role="status">
+                  <p>No meals recorded for this date.</p>
                 </div>
-                <button className="btn btn-secondary" type="button" onClick={createProfile}
-                  disabled={!name.trim()}>Add person</button>
-              </div>
-              <ul className="food-diary-profiles">
-                {profiles.map((profile) => (
-                  <li key={profile.id}>
-                    <span>{toTitleCase(profile.displayName)}
-                      {profile.archivedAtUtc ? ' (Archived)' : ''}</span>
-                    <div className="food-diary-profile-actions">
-                      <button className="btn btn-secondary" type="button" onClick={() => void renameProfile(profile)}>Rename</button>
-                      <button className="btn btn-secondary" type="button" onClick={() => void changeArchive(profile)}>
-                        {profile.archivedAtUtc ? 'Restore' : 'Archive'}
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
+              )}
+              {day && day.meals.length > 0 && <RecordedMeals meals={day.meals} onChanged={reloadDay} onEdit={setMealDialog} />}
+              {selected?.archivedAtUtc === null && (
+                <DiaryMealSection onOpen={() => setMealDialog('add')} />
+              )}
+            </>
           )}
         </section>
       </main>
+      {managingPeople && (
+        <DiaryPeopleModal profiles={profiles} loading={loading} loadError={profileError}
+          onChanged={reloadProfiles} onClose={() => setManagingPeople(false)} />
+      )}
+      {mealDialog === 'manage' && <SavedMealsManager profileId={selectedId} date={date}
+        onClose={() => setMealDialog(null)} />}
+      {(mealDialog === 'add' || mealDialog === 'create' || editingMeal) && <DiaryMealComposer
+        profileId={selectedId} date={date} templateMode={mealDialog === 'create'}
+        meal={editingMeal ?? undefined}
+        onSaved={reloadDay} onClose={() => setMealDialog(null)} />}
       {confirmDialog}
     </>
   );

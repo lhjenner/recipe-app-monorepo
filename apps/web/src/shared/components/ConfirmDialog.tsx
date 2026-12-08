@@ -9,7 +9,6 @@ export interface ConfirmDialogProps {
   confirmLabel: string;
   cancelLabel?: string;
   tone?: ConfirmTone;
-  confirmFirst?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -21,7 +20,6 @@ function ConfirmDialog({
   confirmLabel,
   cancelLabel = 'Cancel',
   tone = 'primary',
-  confirmFirst = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -74,8 +72,9 @@ function ConfirmDialog({
       <div className="confirm-dialog-body">
         <h2 id={titleId} className="confirm-dialog-title">{title}</h2>
         {message && <p id={messageId} className="confirm-dialog-message">{message}</p>}
-        <div className={`confirm-dialog-actions${confirmFirst ? ' confirmation-actions' : ''}`}>
-          {confirmFirst ? <>{confirmButton}{cancelButton}</> : <>{cancelButton}{confirmButton}</>}
+        <div className="confirm-dialog-actions">
+          {confirmButton}
+          {cancelButton}
         </div>
       </div>
     </dialog>

@@ -1,3 +1,33 @@
+.accordion-toggle::before,
+details > summary::before {
+  content: '';
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+  transform: rotate(-90deg);
+}
+
+details > summary {
+  list-style: none;
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+details > summary::before {
+  margin-inline-end: 8px;
+  vertical-align: -0.2em;
+}
+
+details[open] > summary::before,
+.accordion-toggle[aria-expanded='true']::before {
+  transform: rotate(0deg);
+}
+
 .btn-icon {
   position: relative;
   width: 40px;
@@ -9,6 +39,40 @@
 .btn-icon svg {
   width: 20px;
   height: 20px;
+}
+
+.btn-responsive-icon svg {
+  display: none;
+}
+
+.btn-icon.btn-mobile-icon {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .btn-icon.btn-mobile-icon {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    flex-basis: 44px;
+  }
+
+  .btn-responsive-icon {
+    width: 44px;
+    height: 44px;
+    padding: 10px;
+    flex: 0 0 44px;
+  }
+
+  .btn-responsive-icon svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+  }
+
+  .btn-responsive-icon .icon-button-label {
+    display: none;
+  }
 }
 
 .icon-button-tooltip {

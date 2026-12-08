@@ -1,1 +1,1 @@
-export { Archive, Check, Pencil, Trash2 } from 'lucide-react';
+export { Archive, Check, ChevronLeft, ChevronRight, Pencil, Trash2, TriangleAlert } from 'lucide-react';

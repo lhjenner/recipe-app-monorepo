@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectAccordionChevron } from '../support/accordionAssertions.ts';
 import { mockAuthApi } from '../support/mockAuthApi.ts';
 import { mockRecipeApi, recipeDetail, recipeId } from '../support/mockRecipeApi.ts';
 import { completeSettings, type NutritionUpdate } from '../support/mockRecipeNutritionApi.ts';
@@ -199,6 +200,8 @@ test('opens a missing-information list without showing resolved ingredients or e
     const dialog = page.getByRole('dialog', { name: 'Recipe nutrition details' });
     const missingHeading = dialog.getByText('Missing Ingredient information', { exact: true });
     const editorHeading = dialog.getByText('Edit nutrition settings', { exact: true });
+    await expectAccordionChevron(missingHeading, true);
+    await expectAccordionChevron(editorHeading, false);
     const missing = dialog.getByRole('list', { name: 'Ingredients needing nutrition information' });
     await expect(missing).toContainText('Fresh Basil');
     await expect(missing).toContainText('The Ingredient density is missing.');
@@ -206,8 +209,10 @@ test('opens a missing-information list without showing resolved ingredients or e
     await expect(dialog.getByRole('textbox')).not.toBeVisible();
     await missingHeading.focus();
     await missingHeading.press('Enter');
+    await expectAccordionChevron(missingHeading, false);
     await expect(missing).not.toBeVisible();
     await editorHeading.click();
+    await expectAccordionChevron(editorHeading, true);
     await expect(dialog.getByRole('spinbutton', { name: 'Yield in servings' })).toBeVisible();
     await missingHeading.click();
     await expect(missing).toBeVisible();

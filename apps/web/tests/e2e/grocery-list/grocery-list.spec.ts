@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { mockAuthApi } from '../support/mockAuthApi.ts';
+import { expectAccordionChevron } from '../support/accordionAssertions.ts';
 import { groceryList, mockGroceryApi, selectedStoreId } from '../support/mockGroceryApi.ts';
 import { ingredient, mockIngredientApi } from '../support/mockIngredientListApi.ts';
 import type {
@@ -381,6 +382,12 @@ test(`purchase history displays responsive Undo and requires confirmation at ${w
   await undo.click();
   const dialog = page.getByRole('dialog', { name: 'Undo purchase?' });
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button')).toHaveText(['Undo purchase', 'Cancel']);
+  const [titleBox, confirmBox] = await Promise.all([
+    dialog.getByRole('heading', { name: 'Undo purchase?' }).boundingBox(),
+    dialog.getByRole('button', { name: 'Undo purchase' }).boundingBox(),
+  ]);
+  expect(Math.abs(confirmBox!.x - titleBox!.x)).toBeLessThanOrEqual(1);
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   expect(reversals).toBe(0);
   await undo.click();
@@ -908,9 +915,11 @@ test.describe('Grocery list reads', () => {
     const produce = table.getByRole('button', { name: 'Produce', exact: true });
     const pantry = table.getByRole('button', { name: 'Pantry', exact: true });
     await expect(produce).toHaveAttribute('aria-expanded', 'true');
+    await expectAccordionChevron(produce, true);
     await expect(pantry).toHaveAttribute('aria-expanded', 'true');
     await produce.click();
     await expect(produce).toHaveAttribute('aria-expanded', 'false');
+    await expectAccordionChevron(produce, false);
     await expect(table.getByRole('row', { name: /Green Apples/ })).toHaveCount(0);
     await expect(table.getByRole('row', { name: /Rolled Oats/ })).toBeVisible();
     await pantry.focus();
@@ -922,8 +931,10 @@ test.describe('Grocery list reads', () => {
     const mobileProduce = page.getByRole('heading', { name: 'Produce', exact: true }).getByRole('button');
     const mobilePantry = page.getByRole('heading', { name: 'Pantry', exact: true }).getByRole('button');
     await expect(mobileProduce).toHaveAttribute('aria-expanded', 'false');
+    await expectAccordionChevron(mobileProduce, false);
     await expect(mobilePantry).toHaveAttribute('aria-expanded', 'false');
     await mobileProduce.click();
+    await expectAccordionChevron(mobileProduce, true);
     await expect(page.getByRole('heading', { name: 'Green Apples', exact: true })).toBeVisible();
     await expect(mobilePantry).toHaveAttribute('aria-expanded', 'false');
     await mobilePantry.focus();

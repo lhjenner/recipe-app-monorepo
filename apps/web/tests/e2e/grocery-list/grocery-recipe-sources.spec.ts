@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { GroceryRecipeRemovalCommand } from '../../../src/features/grocery-list/services/groceryListApi.ts';
 import { mockAuthApi } from '../support/mockAuthApi.ts';
+import { expectAccordionChevron } from '../support/accordionAssertions.ts';
 import { groceryList, mockGroceryApi } from '../support/mockGroceryApi.ts';
 
 function contrastRatio(foreground: string, background: string): number {
@@ -129,6 +130,8 @@ for (const width of [320, 1280]) {
     await expect(item.getByRole('link', { name: 'Apple Crumble' })).toBeVisible();
     await expect(item.getByRole('link', { name: 'Pear Tart' })).toBeVisible();
     const summary = page.getByText('Recipes on Grocery List', { exact: true });
+    await expectAccordionChevron(item.locator('summary'), true);
+    await expectAccordionChevron(summary, false);
     const accordion = page.locator('details.grocery-recipe-sources');
     await expect(accordion).not.toHaveAttribute('open', '');
     const selectorBox = await page.getByLabel('Group for store').boundingBox();
@@ -138,10 +141,12 @@ for (const width of [320, 1280]) {
     await expect(accordion).toHaveCSS('border-top-style', 'solid');
     await summary.focus();
     await page.keyboard.press('Enter');
+    await expectAccordionChevron(summary, true);
     await expect(accordion.getByRole('link')).toHaveText(['Apple Crumble', 'Pear Tart']);
     const link = accordion.getByRole('link').first();
     for (const theme of ['light', 'dark']) {
       await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+      await expectAccordionChevron(summary, true);
       const header = await summary.evaluate((element) => {
         const style = getComputedStyle(element);
         return { color: style.color, background: style.backgroundColor };

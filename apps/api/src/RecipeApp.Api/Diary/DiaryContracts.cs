@@ -46,7 +46,8 @@ public sealed record DiaryWeightResponse(
 public sealed record DiaryDayWeightResponse(
     decimal? WeightKg,
     uint? WeightVersion,
-    WeightAverageSummary Average);
+    WeightAverageSummary Average,
+    WeightAverageSummary PreviousAverage);
 
 public sealed record DiaryDayResponse(
     Guid ProfileId,
@@ -54,6 +55,7 @@ public sealed record DiaryDayResponse(
     decimal? WeightKg,
     uint? WeightVersion,
     WeightAverageSummary WeightAverage,
+    WeightAverageSummary PreviousWeightAverage,
     IReadOnlyList<DiaryMealResponse> Meals);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -66,7 +68,18 @@ public sealed record DiaryEntryWriteRequest(
     string? EnergySnapshotJson = null,
     string Completeness = "Unknown",
     string CalculationSnapshotJson = "{}",
-    uint? Version = null);
+    uint? Version = null)
+{
+    public DiaryEntryKind Kind { get; set; } = Kind;
+    public Guid? IngredientId { get; set; } = IngredientId;
+    public Guid? RecipeId { get; set; } = RecipeId;
+    public string DisplayDescription { get; set; } = DisplayDescription;
+    public string RequestedAmountJson { get; set; } = RequestedAmountJson;
+    public string? EnergySnapshotJson { get; set; } = EnergySnapshotJson;
+    public string Completeness { get; set; } = Completeness;
+    public string CalculationSnapshotJson { get; set; } = CalculationSnapshotJson;
+    public uint? Version { get; set; } = Version;
+}
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CreateDiaryMealRequest(
@@ -75,13 +88,48 @@ public sealed record CreateDiaryMealRequest(
     TimeOnly LocalTime,
     IReadOnlyList<DiaryEntryWriteRequest> Entries);
 
+/// <summary>An existing or new entry included in an atomic recorded-meal edit.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record DiaryMealEntryUpdateRequest(Guid? Id, DiaryEntryWriteRequest Entry);
+
+/// <summary>Updates a meal's date/time and optionally its complete entry collection.</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record UpdateDiaryMealRequest(
     DateOnly DiaryDate,
     TimeOnly LocalTime,
-    uint Version);
+    uint Version,
+    IReadOnlyList<DiaryMealEntryUpdateRequest>? Entries = null);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record UpdateDiaryWeightRequest(
     decimal WeightKg,
     uint? Version);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SavedMealItemRequest(
+    DiaryEntryKind Kind,
+    Guid? IngredientId,
+    Guid? RecipeId,
+    string DisplayDescription,
+    string RequestedAmountJson);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SavedMealWriteRequest(
+    string Name,
+    IReadOnlyList<SavedMealItemRequest> Items,
+    uint? Version = null);
+
+public sealed record SavedMealItemResponse(
+    Guid Id,
+    DiaryEntryKind Kind,
+    Guid? IngredientId,
+    Guid? RecipeId,
+    string DisplayDescription,
+    string RequestedAmountJson,
+    int Position);
+
+public sealed record SavedMealResponse(
+    Guid Id,
+    string Name,
+    uint Version,
+    IReadOnlyList<SavedMealItemResponse> Items);

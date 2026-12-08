@@ -498,14 +498,6 @@
   cursor: pointer;
 }
 
-.grocery-group-chevron {
-  flex-shrink: 0;
-}
-
-.grocery-group-toggle[aria-expanded='false'] .grocery-group-chevron {
-  transform: rotate(-90deg);
-}
-
 .grocery-requirement-details,
 .grocery-requirement-details ul {
   display: grid;
@@ -521,30 +513,8 @@
 }
 
 .grocery-requirement-details summary {
-  position: relative;
   display: block;
-  padding-inline-start: 1.15em;
   cursor: pointer;
-}
-
-.grocery-requirement-details summary::-webkit-details-marker {
-  display: none;
-}
-
-.grocery-requirement-details summary::before {
-  content: '';
-  position: absolute;
-  inset-block-start: 0.55em;
-  inset-inline-start: 0.1em;
-  width: 0.4em;
-  height: 0.4em;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  transform: rotate(-45deg);
-}
-
-.grocery-requirement-details details[open] > summary::before {
-  transform: rotate(45deg);
 }
 
 .grocery-history-table th small {

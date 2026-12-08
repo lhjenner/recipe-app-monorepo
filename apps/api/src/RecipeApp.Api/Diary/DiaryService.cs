@@ -5,7 +5,7 @@ using RecipeApp.Api.Infrastructure.Persistence;
 
 namespace RecipeApp.Api.Diary;
 
-public sealed class DiaryService(
+public sealed partial class DiaryService(
     IDbContextFactory<AppDbContext> dbFactory,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
@@ -155,6 +155,7 @@ public sealed class DiaryService(
             weight.WeightKg,
             weight.WeightVersion,
             weight.Average,
+            weight.PreviousAverage,
             mealResponses);
     }
 
@@ -252,49 +253,6 @@ public sealed class DiaryService(
         }
     }
 
-    public async Task<(DiaryMealResponse? Result, int Status, Dictionary<string, string[]>? Errors)> UpdateMealAsync(
-        Guid mealId,
-        UpdateDiaryMealRequest request,
-        CancellationToken cancellationToken)
-    {
-        var errors = ValidateMealDate(request.DiaryDate);
-        if (errors.Count > 0)
-            return (null, StatusCodes.Status400BadRequest, errors);
-
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var meal = await db.DiaryMeals.Include(item => item.Entries)
-            .Include(item => item.Profile)
-            .SingleOrDefaultAsync(item => item.Id == mealId && item.OwnerUserId == _ownerId, cancellationToken);
-        if (meal is null)
-            return (null, StatusCodes.Status404NotFound, null);
-        if (meal.Profile?.ArchivedAtUtc is not null)
-            return (null, StatusCodes.Status409Conflict,
-                new Dictionary<string, string[]> { ["profile"] = ["Restore the profile before editing records."] });
-        if (meal.Version != request.Version)
-            return (null, StatusCodes.Status409Conflict, null);
-
-        meal.DiaryDate = request.DiaryDate;
-        meal.LocalTime = request.LocalTime;
-        meal.UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-            var ordered = await db.DiaryMeals.AsNoTracking()
-                .Where(item => item.ProfileId == meal.ProfileId
-                    && item.OwnerUserId == _ownerId
-                    && item.DiaryDate == meal.DiaryDate)
-                .OrderBy(item => item.LocalTime)
-                .ThenBy(item => item.Id)
-                .ToListAsync(cancellationToken);
-            var number = ordered.FindIndex(item => item.Id == meal.Id) + 1;
-            return (ToMeal(meal, number), StatusCodes.Status200OK, null);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return (null, StatusCodes.Status409Conflict, null);
-        }
-    }
-
     public async Task<(bool Success, int Status)> DeleteMealAsync(
         Guid mealId,
         CancellationToken cancellationToken)
@@ -381,9 +339,31 @@ public sealed class DiaryService(
             {
                 if (entry.IngredientId is null)
                     errors[$"{prefix}.ingredientId"] = ["Ingredient ID is required."];
-                else if (!await db.Ingredients.AnyAsync(item =>
-                    item.Id == entry.IngredientId && item.OwnerUserId == _ownerId, cancellationToken))
-                    errors[$"{prefix}.ingredientId"] = ["Ingredient was not found."];
+                else
+                {
+                    var ingredient = await db.Ingredients
+                        .AsNoTracking()
+                        .SingleOrDefaultAsync(item =>
+                            item.Id == entry.IngredientId
+                            && item.OwnerUserId == _ownerId
+                            && item.ArchivedAtUtc == null,
+                            cancellationToken);
+                    if (ingredient is null)
+                    {
+                        errors[$"{prefix}.ingredientId"] = ["Ingredient was not found."];
+                    }
+                    else
+                    {
+                        var calculationErrors = DiaryEntryCalculator.ValidateAndCalculate(
+                            entry,
+                            ingredient,
+                            null,
+                            null,
+                            null);
+                        foreach (var (field, messages) in calculationErrors)
+                            errors[$"{prefix}.{field}"] = messages;
+                    }
+                }
                 if (entry.RecipeId is not null)
                     errors[$"{prefix}.recipeId"] = ["Ingredient entries cannot reference a Recipe."];
             }
@@ -391,9 +371,46 @@ public sealed class DiaryService(
             {
                 if (entry.RecipeId is null)
                     errors[$"{prefix}.recipeId"] = ["Recipe ID is required."];
-                else if (!await db.Recipes.AnyAsync(item =>
-                    item.Id == entry.RecipeId && item.OwnerUserId == _ownerId, cancellationToken))
-                    errors[$"{prefix}.recipeId"] = ["Recipe was not found."];
+                else
+                {
+                    var recipe = await db.Recipes
+                        .Where(item =>
+                            item.Id == entry.RecipeId
+                            && item.OwnerUserId == _ownerId
+                            && !item.IsArchived)
+                        .Include(item => item.Steps)
+                            .ThenInclude(step => step.Items)
+                                .ThenInclude(stepItem => stepItem.Ingredient)
+                        .AsSplitQuery()
+                        .SingleOrDefaultAsync(cancellationToken);
+                    if (recipe is null)
+                    {
+                        errors[$"{prefix}.recipeId"] = ["Recipe was not found."];
+                    }
+                    else
+                    {
+                        var setting = await db.RecipeNutritionSettings
+                            .AsNoTracking()
+                            .SingleOrDefaultAsync(item =>
+                                item.RecipeId == recipe.Id
+                                && item.OwnerUserId == _ownerId,
+                                cancellationToken);
+                        var resolutions = await db.RecipeNutritionResolutions
+                            .AsNoTracking()
+                            .Where(item =>
+                                item.RecipeId == recipe.Id
+                                && item.OwnerUserId == _ownerId)
+                            .ToDictionaryAsync(item => item.RecipeStepItemId, cancellationToken);
+                        var calculationErrors = DiaryEntryCalculator.ValidateAndCalculate(
+                            entry,
+                            null,
+                            recipe,
+                            setting,
+                            resolutions);
+                        foreach (var (field, messages) in calculationErrors)
+                            errors[$"{prefix}.{field}"] = messages;
+                    }
+                }
                 if (entry.IngredientId is not null)
                     errors[$"{prefix}.ingredientId"] = ["Recipe entries cannot reference an Ingredient."];
             }
@@ -401,6 +418,14 @@ public sealed class DiaryService(
             {
                 if (entry.IngredientId is not null || entry.RecipeId is not null)
                     errors[$"{prefix}.kind"] = ["Free-text entries cannot reference a source."];
+                var calculationErrors = DiaryEntryCalculator.ValidateAndCalculate(
+                    entry,
+                    null,
+                    null,
+                    null,
+                    null);
+                foreach (var (field, messages) in calculationErrors)
+                    errors[$"{prefix}.{field}"] = messages;
             }
 
             foreach (var (field, value) in new[]
@@ -479,8 +504,16 @@ public sealed class DiaryService(
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var entry = ToEntry(meal, request, now);
         db.DiaryEntries.Add(entry);
-        await db.SaveChangesAsync(cancellationToken);
-        return (ToEntry(entry), StatusCodes.Status201Created, null);
+        TouchMeal(db, meal, now);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return (ToEntry(entry), StatusCodes.Status201Created, null);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return (null, StatusCodes.Status409Conflict, null);
+        }
     }
 
     public async Task<(DiaryEntryResponse? Result, int Status, Dictionary<string, string[]>? Errors)> UpdateEntryAsync(
@@ -504,15 +537,9 @@ public sealed class DiaryService(
         if (errors.Count > 0)
             return (null, StatusCodes.Status400BadRequest, errors);
 
-        entry.Kind = request.Kind;
-        entry.IngredientId = request.IngredientId;
-        entry.RecipeId = request.RecipeId;
-        entry.DisplayDescription = request.DisplayDescription.Trim();
-        entry.RequestedAmountJson = request.RequestedAmountJson;
-        entry.EnergySnapshotJson = request.EnergySnapshotJson;
-        entry.Completeness = request.Completeness;
-        entry.CalculationSnapshotJson = request.CalculationSnapshotJson;
-        entry.UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        ApplyEntryWrite(entry, request, now);
+        TouchMeal(db, entry.Meal!, now);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -537,8 +564,16 @@ public sealed class DiaryService(
         if (entry.Meal?.Profile?.ArchivedAtUtc is not null)
             return (false, StatusCodes.Status409Conflict);
         db.DiaryEntries.Remove(entry);
-        await db.SaveChangesAsync(cancellationToken);
-        return (true, StatusCodes.Status204NoContent);
+        TouchMeal(db, entry.Meal!, timeProvider.GetUtcNow().UtcDateTime);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return (true, StatusCodes.Status204NoContent);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return (false, StatusCodes.Status409Conflict);
+        }
     }
 
 }

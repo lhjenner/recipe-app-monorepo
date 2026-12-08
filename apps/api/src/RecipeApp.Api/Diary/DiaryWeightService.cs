@@ -30,7 +30,10 @@ public sealed class DiaryWeightService(
                 cancellationToken);
         var readings = await GetWeightReadingsAsync(db, profileId, date, cancellationToken);
         var average = WeightTrendCalculator.CalculateAverage(readings, date);
-        return new DiaryDayWeightResponse(weight?.WeightKg, weight?.Version, average);
+        var previousAverage = date == DateOnly.MinValue
+            ? new WeightAverageSummary(null, 0, 0)
+            : WeightTrendCalculator.CalculateAverage(readings, date.AddDays(-1));
+        return new DiaryDayWeightResponse(weight?.WeightKg, weight?.Version, average, previousAverage);
     }
 
     public async Task<(DiaryWeightResponse? Result, int Status, Dictionary<string, string[]>? Errors)> SetWeightAsync(
@@ -141,7 +144,7 @@ public sealed class DiaryWeightService(
         DateOnly date,
         CancellationToken cancellationToken)
     {
-        var windowStart = DateOnly.FromDayNumber(Math.Max(0, date.DayNumber - 6));
+        var windowStart = DateOnly.FromDayNumber(Math.Max(0, date.DayNumber - 7));
         var weights = db.WeightRecords.AsNoTracking()
             .Where(item => item.ProfileId == profileId && item.OwnerUserId == _ownerId);
         var readings = await weights

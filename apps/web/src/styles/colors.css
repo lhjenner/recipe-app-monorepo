@@ -9,6 +9,9 @@
     --color-disabled: #b3b3b3;
     --color-warning: #754000;
     --color-warning-surface: #fff2d7;
+    --color-info: #234a73;
+    --color-info-surface: #eff6ff;
+    --color-info-border: #bfd7f2;
     --color-muted-surface: #eef1ed;
     --color-text: #1e1e1e;
     --color-text-muted: #434343;
@@ -60,6 +63,9 @@
     --color-disabled: #4a4a4a;
     --color-warning: #ffd58a;
     --color-warning-surface: #49391f;
+    --color-info: #c7e2ff;
+    --color-info-surface: #1c3045;
+    --color-info-border: #426485;
     --color-information-banner-border: var(--color-warning);
     --color-information-banner-background: var(--color-warning-surface);
     --color-muted-surface: #363d38;

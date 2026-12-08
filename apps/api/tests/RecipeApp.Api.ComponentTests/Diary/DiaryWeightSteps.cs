@@ -147,6 +147,10 @@ public sealed class DiaryWeightSteps(ApiAuthContext context)
         average.GetProperty("averageKg").GetDecimal().Should().Be(550.5m / 7m);
         average.GetProperty("availableDays").GetInt32().Should().Be(7);
         average.GetProperty("estimatedDays").GetInt32().Should().Be(3);
+        var previous = document.RootElement.GetProperty("previousWeightAverage");
+        previous.GetProperty("averageKg").GetDecimal().Should().Be(473.5m / 6m);
+        previous.GetProperty("availableDays").GetInt32().Should().Be(6);
+        previous.GetProperty("estimatedDays").GetInt32().Should().Be(3);
     }
 
     [Then("changing a gap anchor recomputes the selected-day average")]
@@ -163,6 +167,51 @@ public sealed class DiaryWeightSteps(ApiAuthContext context)
         average.GetProperty("availableDays").GetInt32().Should().Be(7);
         average.GetProperty("estimatedDays").GetInt32().Should().Be(3);
         (await ReadStoredWeightCountAsync()).Should().Be(_originalWeightCount);
+        var previous = document.RootElement.GetProperty("previousWeightAverage");
+        previous.GetProperty("averageKg").GetDecimal().Should().Be(475.5m / 6m);
+    }
+
+    [When("the user saves eight days of comparison weights")]
+    public async Task WhenTheUserSavesComparisonWeights()
+    {
+        _date = PastDate();
+        for (var offset = 0; offset < 8; offset++)
+        {
+            await SaveWeightAsync(80m - offset, _date.AddDays(offset - 7));
+            context.Response!.StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+    }
+
+    [Then("the current and previous averages use their respective seven-day windows")]
+    public async Task ThenComparisonAveragesUseSevenDayWindows()
+    {
+        context.Response?.Dispose();
+        context.Response = await context.Client.GetAsync(
+            $"/api/diary-profiles/{_profileId}/days/{FormatRouteDate(_date)}");
+        context.Response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var document = JsonDocument.Parse(await context.Response.Content.ReadAsStringAsync());
+        document.RootElement.GetProperty("weightAverage").GetProperty("averageKg")
+            .GetDecimal().Should().Be(76m);
+        var previous = document.RootElement.GetProperty("previousWeightAverage");
+        previous.GetProperty("averageKg").GetDecimal().Should().Be(77m);
+        previous.GetProperty("availableDays").GetInt32().Should().Be(7);
+        previous.GetProperty("estimatedDays").GetInt32().Should().Be(0);
+    }
+
+    [Then("both weight comparison averages are unavailable")]
+    public async Task ThenBothWeightComparisonAveragesAreUnavailable()
+    {
+        context.Response?.Dispose();
+        context.Response = await context.Client.GetAsync(
+            $"/api/diary-profiles/{_profileId}/days/{FormatRouteDate(PastDate())}");
+        context.Response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var document = JsonDocument.Parse(await context.Response.Content.ReadAsStringAsync());
+        foreach (var field in new[] { "weightAverage", "previousWeightAverage" })
+        {
+            var average = document.RootElement.GetProperty(field);
+            average.GetProperty("averageKg").ValueKind.Should().Be(JsonValueKind.Null);
+            average.GetProperty("availableDays").GetInt32().Should().Be(0);
+        }
     }
 
     private async Task SaveWeightAsync(decimal weight, DateOnly date, uint? version = null)
