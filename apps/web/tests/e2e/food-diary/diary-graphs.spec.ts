@@ -239,6 +239,21 @@ test('opens profile-bound graphs with responsive controls, a legend and accessib
   await dialog.getByRole('button', { name: 'Apply range' }).click();
   await expect(dialog.getByRole('alert')).toHaveText('Start date must be on or before end date.');
   await expect(dialog.getByRole('button', { name: 'Last 7 days' })).toHaveClass(/btn-primary/);
+  await expect(energyTable).toBeVisible();
+  const requestsBeforeToggle = graphRequests.length;
+  const customButton = dialog.getByRole('button', { name: 'Custom range' });
+  await customButton.click();
+  await expect(customButton).toHaveAttribute('aria-expanded', 'false');
+  await expect(customPanel).toHaveCount(0);
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Last 7 days' })).toHaveClass(/btn-primary/);
+  expect(graphRequests.length).toBe(requestsBeforeToggle);
+  await customButton.click();
+  await expect(customButton).toHaveAttribute('aria-expanded', 'true');
+  await expect(startDate).toHaveValue(dateOffset(endValue, 1));
+  await customPanel.evaluate((element) => Promise.all(
+    element.getAnimations().map((animation) => animation.finished),
+  ));
   await startDate.fill(dateOffset(endValue, -10));
   await expect(energyTable).toBeVisible();
   const chartBounds = await dialog.locator('.diary-graph-svg').boundingBox();
@@ -281,6 +296,29 @@ test('opens profile-bound graphs with responsive controls, a legend and accessib
   await dialog.getByRole('button', { name: 'Custom range' }).click();
   await expect(startDate).toHaveValue(dateOffset(endValue, -10));
   await expect(endDate).toHaveValue(endValue);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const [start, end, startLabel, endLabel, panel, apply] = await Promise.all([
+      startDate, endDate, dialog.locator('label[for="diary-graph-start"]'),
+      dialog.locator('label[for="diary-graph-end"]'), customPanel,
+      dialog.getByRole('button', { name: 'Apply range' }),
+    ].map((locator) => locator.boundingBox()));
+    expect(Math.abs(start!.y - end!.y)).toBeLessThanOrEqual(1);
+    expect(start!.x + start!.width).toBeLessThanOrEqual(end!.x);
+    expect(startLabel!.y + startLabel!.height).toBeLessThanOrEqual(start!.y);
+    expect(endLabel!.y + endLabel!.height).toBeLessThanOrEqual(end!.y);
+    expect(start!.x).toBeGreaterThanOrEqual(panel!.x);
+    expect(end!.x + end!.width).toBeLessThanOrEqual(panel!.x + panel!.width + 1);
+    expect(Math.abs(apply!.x - end!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(apply!.width - end!.width)).toBeLessThanOrEqual(1);
+    expect(apply!.y).toBeGreaterThanOrEqual(end!.y + end!.height);
+    for (const input of [startDate, endDate]) {
+      expect(await input.evaluate((element) => element.scrollWidth - element.clientWidth))
+        .toBeLessThanOrEqual(1);
+    }
+    expect(await dialog.evaluate((element) => element.scrollWidth - element.clientWidth))
+      .toBeLessThanOrEqual(1);
+  }
   const reducedDurations = await customPanel.evaluate((element) => {
     const opening = getComputedStyle(element).animationDuration;
     const probe = element.cloneNode(false) as HTMLElement;
@@ -294,6 +332,13 @@ test('opens profile-bound graphs with responsive controls, a legend and accessib
     expect(parseFloat(duration)).toBeLessThanOrEqual(0.001);
   }
   await startDate.fill(dateOffset(endValue, -11));
+  const requestsBeforeClosing = graphRequests.length;
+  await customButton.click();
+  await expect(customPanel).toHaveCount(0);
+  await expect(customButton).toHaveAttribute('aria-pressed', 'true');
+  expect(graphRequests.length).toBe(requestsBeforeClosing);
+  await customButton.click();
+  await expect(startDate).toHaveValue(dateOffset(endValue, -11));
   failNextGraph = true;
   await dialog.getByRole('button', { name: 'Apply range' }).click();
   await expect(customPanel).toHaveCount(0);

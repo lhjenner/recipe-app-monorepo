@@ -77,10 +77,9 @@ export default function DiaryGraphModal({
     setRangeError('');
   }
 
-  function showCustomRange() {
-    setDraftRange(range);
-    setCustomVisible(true);
-    setCustomOpen(true);
+  function toggleCustomRange() {
+    if (!customOpen) setCustomVisible(true);
+    setCustomOpen(!customOpen);
     setRangeError('');
   }
 
@@ -125,7 +124,7 @@ export default function DiaryGraphModal({
               onClick={() => applyPreset(90)}>Last 90 days</button>
             <button ref={customButton} className={`btn ${preset === 'custom' ? 'btn-primary' : 'btn-secondary'}`} type="button" aria-pressed={preset === 'custom'}
               aria-expanded={customOpen} aria-controls={customVisible ? 'diary-graph-custom-range' : undefined}
-              onClick={showCustomRange}>Custom range</button>
+              onClick={toggleCustomRange}>Custom range</button>
           </div>
           {customVisible && (
             <div id="diary-graph-custom-range"
