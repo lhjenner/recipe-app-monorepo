@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import ModalContainer from '../../../shared/components/ModalContainer';
 import { getAucklandToday } from '../../grocery-list/models/groceryDate';
 import DiaryGraphChart from './DiaryGraphChart';
@@ -17,6 +17,7 @@ interface DateRange {
 interface DiaryGraphModalProps {
   profileId: string;
   profileName: string;
+  returnFocusRef: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
 }
 
@@ -44,11 +45,14 @@ function matchesIsoDate(value: string): boolean {
 }
 
 export default function DiaryGraphModal({
-  profileId, profileName, onClose,
+  profileId, profileName, returnFocusRef, onClose,
 }: DiaryGraphModalProps) {
   const [mode, setMode] = useState<DiaryGraphMode>('weight');
   const [energyUnit, setEnergyUnit] = useState<EnergyUnit>('kcal');
   const [preset, setPreset] = useState<Preset>('30');
+  const [customOpen, setCustomOpen] = useState(false);
+  const [customVisible, setCustomVisible] = useState(false);
+  const customButton = useRef<HTMLButtonElement>(null);
   const [range, setRange] = useState<DateRange>(defaultRange);
   const [draftRange, setDraftRange] = useState<DateRange>(defaultRange);
   const [rangeError, setRangeError] = useState('');
@@ -68,12 +72,14 @@ export default function DiaryGraphModal({
     setRange(next);
     setDraftRange(next);
     setPreset(days === 7 ? '7' : days === 30 ? '30' : '90');
+    setCustomOpen(false);
     setRangeError('');
   }
 
   function showCustomRange() {
     setDraftRange(range);
-    setPreset('custom');
+    setCustomVisible(true);
+    setCustomOpen(true);
     setRangeError('');
   }
 
@@ -87,52 +93,67 @@ export default function DiaryGraphModal({
       return;
     }
     setRange(draftRange);
+    setPreset('custom');
+    setCustomOpen(false);
     setRangeError('');
+    customButton.current?.focus();
   }
 
   return (
     <ModalContainer labelledBy="diary-graph-title" className="diary-graph-dialog"
-      initialFocusSelector="#diary-graph-weight-mode" locked={false} onClose={onClose}>
+      initialFocusSelector="#diary-graph-weight-mode" returnFocusRef={returnFocusRef} locked={false} onClose={onClose}>
       <div className="diary-graph-content">
-        <h2 id="diary-graph-title">{profileName} graph</h2>
+        <div className="diary-graph-header">
+          <h2 id="diary-graph-title">{profileName} graph</h2>
+          <button id="diary-graph-close" className="btn btn-danger-secondary" type="button"
+            onClick={onClose}>Close</button>
+        </div>
         <div className="diary-graph-controls">
           <div className="diary-graph-mode-controls" role="group" aria-label="Graph mode">
-            <button id="diary-graph-weight-mode" className="btn btn-secondary" type="button"
+            <button id="diary-graph-weight-mode" className={`btn ${mode === 'weight' ? 'btn-primary' : 'btn-secondary'}`} type="button"
               aria-pressed={mode === 'weight'} onClick={() => setMode('weight')}>Weight</button>
-            <button className="btn btn-secondary" type="button" aria-pressed={mode === 'energy'}
+            <button className={`btn ${mode === 'energy' ? 'btn-primary' : 'btn-secondary'}`} type="button" aria-pressed={mode === 'energy'}
               onClick={() => setMode('energy')}>Energy</button>
           </div>
           <div className="diary-graph-range-controls" role="group" aria-label="Date range">
-            <button className="btn btn-secondary" type="button" aria-pressed={preset === '7'}
+            <button className={`btn ${preset === '7' ? 'btn-primary' : 'btn-secondary'}`} type="button" aria-pressed={preset === '7'}
               onClick={() => applyPreset(7)}>Last 7 days</button>
-            <button className="btn btn-secondary" type="button" aria-pressed={preset === '30'}
+            <button className={`btn ${preset === '30' ? 'btn-primary' : 'btn-secondary'}`} type="button" aria-pressed={preset === '30'}
               onClick={() => applyPreset(30)}>Last 30 days</button>
-            <button className="btn btn-secondary" type="button" aria-pressed={preset === '90'}
+            <button className={`btn ${preset === '90' ? 'btn-primary' : 'btn-secondary'}`} type="button" aria-pressed={preset === '90'}
               onClick={() => applyPreset(90)}>Last 90 days</button>
-            <button className="btn btn-secondary" type="button" aria-pressed={preset === 'custom'}
+            <button ref={customButton} className={`btn ${preset === 'custom' ? 'btn-primary' : 'btn-secondary'}`} type="button" aria-pressed={preset === 'custom'}
+              aria-expanded={customOpen} aria-controls={customVisible ? 'diary-graph-custom-range' : undefined}
               onClick={showCustomRange}>Custom range</button>
           </div>
-          {preset === 'custom' && (
-            <div className="diary-graph-custom-range">
-              <div className="food-diary-field">
-                <label htmlFor="diary-graph-start">Start date</label>
-                <input id="diary-graph-start" type="date" value={draftRange.from}
-                  onChange={(event) => {
-                    setDraftRange((current) => ({ ...current, from: event.target.value }));
-                    setRangeError('');
-                  }} />
+          {customVisible && (
+            <div id="diary-graph-custom-range"
+              className={`diary-graph-custom-range-panel${customOpen ? '' : ' is-closing'}`}
+              inert={!customOpen}
+              onAnimationEnd={(event) => {
+                if (event.target === event.currentTarget && !customOpen) setCustomVisible(false);
+              }}>
+              <div className="diary-graph-custom-range">
+                <div className="food-diary-field">
+                  <label htmlFor="diary-graph-start">Start date</label>
+                  <input id="diary-graph-start" type="date" value={draftRange.from}
+                    onChange={(event) => {
+                      setDraftRange((current) => ({ ...current, from: event.target.value }));
+                      setRangeError('');
+                    }} />
+                </div>
+                <div className="food-diary-field">
+                  <label htmlFor="diary-graph-end">End date</label>
+                  <input id="diary-graph-end" type="date" value={draftRange.to}
+                    onChange={(event) => {
+                      setDraftRange((current) => ({ ...current, to: event.target.value }));
+                      setRangeError('');
+                    }} />
+                </div>
+                <button className="btn btn-secondary" type="button" onClick={applyCustomRange}>
+                  Apply range
+                </button>
               </div>
-              <div className="food-diary-field">
-                <label htmlFor="diary-graph-end">End date</label>
-                <input id="diary-graph-end" type="date" value={draftRange.to}
-                  onChange={(event) => {
-                    setDraftRange((current) => ({ ...current, to: event.target.value }));
-                    setRangeError('');
-                  }} />
-              </div>
-              <button className="btn btn-secondary" type="button" onClick={applyCustomRange}>
-                Apply range
-              </button>
             </div>
           )}
           {rangeError && <p role="alert">{rangeError}</p>}
@@ -168,13 +189,9 @@ export default function DiaryGraphModal({
             {mode === 'energy' && energyUnit === 'both' && (
               <p>Both mode shows one energy series with equivalent kcal and kJ values.</p>
             )}
-            <DiaryGraphDataTable mode={mode} points={data.points} energyUnit={energyUnit} />
+            {mode === 'energy' && <DiaryGraphDataTable points={data.points} energyUnit={energyUnit} />}
           </>
         )}
-        <div className="food-diary-meal-actions">
-          <button id="diary-graph-close" className="btn btn-secondary" type="button"
-            onClick={onClose}>Close</button>
-        </div>
       </div>
     </ModalContainer>
   );

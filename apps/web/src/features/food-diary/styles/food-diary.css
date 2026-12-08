@@ -124,6 +124,17 @@
   gap: 8px;
 }
 
+.food-diary-profile-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.food-diary-profile-input-row select {
+  flex: 1;
+}
+
 .food-diary-date-control input {
   flex: 1;
   min-width: 0;
@@ -546,8 +557,12 @@
   margin: 0;
 }
 
-.diary-graph-dialog .food-diary-meal-actions {
-  justify-content: flex-start;
+.diary-graph-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
 }
 
 .diary-graph-controls,
@@ -560,12 +575,32 @@
   min-width: 0;
 }
 
+.diary-graph-custom-range-panel {
+  display: grid;
+  grid-template-rows: 1fr;
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.diary-graph-custom-range-panel.is-closing {
+  animation: diary-graph-range-collapse 240ms ease-in-out forwards;
+}
+
+@keyframes diary-graph-range-collapse {
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    margin-bottom: -8px;
+  }
+}
+
 .diary-graph-custom-range {
   display: flex;
-  flex: 1 1 100%;
   flex-wrap: wrap;
   align-items: end;
   gap: 12px;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .diary-graph-custom-range .food-diary-field,
@@ -669,6 +704,39 @@
   text-align: left;
 }
 
+.diary-graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.diary-graph-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.diary-graph-legend svg {
+  width: 24px;
+  height: 16px;
+  flex: 0 0 24px;
+}
+
+.diary-graph-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .diary-graph-table-scroll {
   max-width: 100%;
   max-height: 32vh;
@@ -716,8 +784,15 @@
     align-items: stretch;
   }
 
+  .diary-graph-mode-controls,
+  .diary-graph-range-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .diary-graph-mode-controls .btn,
   .diary-graph-range-controls .btn {
-    flex: 1 1 calc(50% - 8px);
     justify-content: center;
   }
 

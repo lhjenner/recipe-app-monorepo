@@ -52,7 +52,7 @@ for (const width of [1280, 390]) {
     await expect(page.getByRole('heading', { name: 'Manage people' })).toHaveCount(0);
     await expect(page.getByLabel('Add person', { exact: true })).toHaveCount(0);
     const profileField = page.getByRole('combobox', { name: 'Profile', exact: true });
-    const fieldBounds = await profileField.boundingBox();
+    const fieldBounds = await page.locator('.food-diary-profile-input-row').boundingBox();
     const manageBounds = await manage.boundingBox();
     expect(manageBounds!.x).toBeGreaterThan(fieldBounds!.x);
     expect(manageBounds!.x + manageBounds!.width)

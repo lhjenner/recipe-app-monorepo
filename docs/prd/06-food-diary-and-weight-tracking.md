@@ -241,10 +241,10 @@ These are synthetic test fixtures, not nutritional claims or production seed val
 - Do not mount/show a chart by default. View Graph opens an accessible modal titled with the selected person's name and bound to that profile ID for its lifetime.
 - On reopening, resolve the then-selected profile. Never reuse another profile's cached series without matching its ID. Closing restores focus to View Graph.
 - Weight and Energy buttons switch modes within the same modal. Use explicit Close and Escape behavior, keyboard focus containment and a responsive layout.
-- Provide 7/30/90-day inclusive date ranges and custom start/end dates. Reject reversed or invalid ranges explicitly.
+- Provide 7/30/90-day inclusive date ranges and custom start/end dates. Reject reversed or invalid ranges explicitly. After applying a valid custom range, smoothly collapse its controls, respecting reduced-motion preferences.
 - Energy offers kcal, kJ or both. In Both mode, represent the same energy once, with clearly labelled equivalent scales/readouts; do not sum units or plot two apparently independent intakes.
 - Energy charts use daily known totals, mark partial days and show missing/no-entry days as absent rather than zero. Do not interpolate missing energy or show an energy-average line.
-- Weight charts show actual readings, bounded-gap estimates and the rolling-average line. Use distinct marker/line styles and textual/tool-tip labels as well as different colours. Provide an accessible data-table alternative.
+- Weight charts show actual readings, bounded-gap estimates and the rolling-average line. Use a visible legend, distinct marker/line styles and textual/tool-tip labels as well as different colours. Provide an accessible list of weight values and average details without a visible weight table.
 - Keep real date spacing. A long missing interval is not compressed into adjacent recorded-day positions.
 
 ### Weight gap and average algorithm
@@ -352,7 +352,7 @@ Test types: Unit = xUnit/FluentAssertions for API calculations and Vitest where 
 | AC-33 | Dates before the first or after the latest actual weight | A graph/summary is requested | No weight is extrapolated; estimates are never returned or stored as actual weigh-ins | Unit + BDD |
 | AC-34 | A reading bounding a missing block | It is edited, added or deleted | Affected gap estimates and downstream averages recompute; saved actual-reading count changes only for the explicit measurement action | Unit + BDD |
 | AC-35 | Complete, partial and unlogged energy days | An energy line graph is displayed | Partial totals are labelled, absent days are not interpolated/zero-filled, and Both mode shows equivalent units without double counting | Unit + E2E |
-| AC-36 | A phone or keyboard/screen-reader user | Diary controls and graph modal are used | Layout is usable at the shared breakpoint; fixed-list selects, modal focus/Close/Escape and labelled non-colour data distinctions work; chart values have a table alternative | E2E |
+| AC-36 | A phone or keyboard/screen-reader user | Diary controls and graph modal are used | Layout is usable at the shared breakpoint; fixed-list selects, modal focus/Close/Escape and labelled non-colour data distinctions work; weight values have an accessible list and energy values have a table | E2E |
 | AC-37 | A stale version, failed network response or retried creation | A save is attempted/retried | Conflicts are explicit, input is retained, no silent overwrite occurs and uncertain-response retries do not duplicate meals, entries or weights | BDD + E2E |
 | AC-38 | Switching profile/date while requests are in flight | Older requests finish later | Only data matching the current selection is shown; dirty edits require a discard decision | Unit + E2E |
 | AC-39 | Saved diary data and serving/nutrition settings | The page/API/database restarts or a repeat import runs | Accepted records persist; imports preserve new metadata absent from the source; no historical snapshot is silently recalculated | BDD |

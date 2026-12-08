@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import PageTitle from '../../../shared/components/PageTitle';
-import { Check, Trash2 } from '../../../shared/components/icons';
+import { ChartLine, Check, Trash2 } from '../../../shared/components/icons';
 import { useConfirmDialog } from '../../../shared/hooks/useConfirmDialog';
 import { useIsMobile } from '../../../shared/hooks/useIsMobile';
 import { toTitleCase } from '../../../shared/utils/titleCase';
@@ -38,6 +38,7 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
   const [name, setName] = useState('');
   const [managingPeople, setManagingPeople] = useState(false);
   const [graphProfile, setGraphProfile] = useState<{ id: string; name: string } | null>(null);
+  const graphButtonRef = useRef<HTMLButtonElement>(null);
   const [mealDialog, setMealDialog] = useState<'add' | 'create' | 'manage' | DiaryMeal | null>(null);
   const editingMeal = typeof mealDialog === 'object' ? mealDialog : null;
   const [weightDraft, setWeightDraft] = useState<{
@@ -103,6 +104,14 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
 
   const activeProfiles = profiles.filter((profile) => profile.archivedAtUtc === null);
   const selected = profiles.find((profile) => profile.id === selectedId);
+  const graphButton = selected && (
+    <button ref={graphButtonRef} className="btn btn-secondary btn-responsive-icon food-diary-graph-open" type="button"
+      aria-label="View Graph" title="View Graph" aria-haspopup="dialog"
+      onClick={() => setGraphProfile({ id: selected.id, name: toTitleCase(selected.displayName) })}>
+      <ChartLine aria-hidden="true" />
+      <span className="icon-button-label">View Graph</span>
+    </button>
+  );
 
   return (
     <>
@@ -136,14 +145,17 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
                     <button className="btn btn-link" type="button" aria-haspopup="dialog"
                       onClick={() => setManagingPeople(true)}>Manage</button>
                   </div>
-                  <select id="diary-profile" className="dropdown" value={selectedId}
-                    disabled={loading || activeProfiles.length === 0}
-                    onChange={(event) => selectProfile(event.target.value)}>
-                    {activeProfiles.length === 0 && <option value="">No active people</option>}
-                    {activeProfiles.map((profile) => (
-                      <option key={profile.id} value={profile.id}>{toTitleCase(profile.displayName)}</option>
-                    ))}
-                  </select>
+                  <div className="food-diary-profile-input-row">
+                    <select id="diary-profile" className="dropdown" value={selectedId}
+                      disabled={loading || activeProfiles.length === 0}
+                      onChange={(event) => selectProfile(event.target.value)}>
+                      {activeProfiles.length === 0 && <option value="">No active people</option>}
+                      {activeProfiles.map((profile) => (
+                        <option key={profile.id} value={profile.id}>{toTitleCase(profile.displayName)}</option>
+                      ))}
+                    </select>
+                    {isMobile && graphButton}
+                  </div>
                 </div>
                 {activeProfiles.length > 0 && <DiaryDateSelector date={date} onChange={setDate} />}
               </div>
@@ -151,11 +163,7 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
                 <button className="btn btn-primary" type="button" onClick={() => setMealDialog('create')}>Create Meal</button>
                 <button className="btn btn-secondary" type="button" onClick={() => setMealDialog('manage')}>Edit Meals</button>
               </div>}
-              {selected && <button className="btn btn-secondary food-diary-graph-open" type="button"
-                aria-haspopup="dialog"
-                onClick={() => setGraphProfile({ id: selected.id, name: toTitleCase(selected.displayName) })}>
-                View Graph
-              </button>}
+              {!isMobile && graphButton}
               {!isMobile && day && <DiaryCaloriesBanner meals={day.meals} />}
               </div>
               {!loading && selected?.archivedAtUtc === null && (
@@ -221,7 +229,7 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
       )}
       {mealDialog === 'manage' && <SavedMealsManager profileId={selectedId} date={date}
         onClose={() => setMealDialog(null)} />}
-      {graphProfile && <DiaryGraphModal profileId={graphProfile.id} profileName={graphProfile.name}
+      {graphProfile && <DiaryGraphModal profileId={graphProfile.id} profileName={graphProfile.name} returnFocusRef={graphButtonRef}
         onClose={() => setGraphProfile(null)} />}
       {(mealDialog === 'add' || mealDialog === 'create' || editingMeal) && <DiaryMealComposer
         profileId={selectedId} date={date} templateMode={mealDialog === 'create'}

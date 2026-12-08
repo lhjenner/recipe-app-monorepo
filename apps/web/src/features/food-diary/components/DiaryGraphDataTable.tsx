@@ -1,10 +1,8 @@
-import { formatWeightKg } from '../models/weightDisplay';
-import type { DiaryGraph, DiaryGraphMode } from '../services/diaryApi';
+import type { DiaryGraph } from '../services/diaryApi';
 
 type EnergyUnit = 'kcal' | 'kj' | 'both';
 
 interface DiaryGraphDataTableProps {
-  mode: DiaryGraphMode;
   points: DiaryGraph['points'];
   energyUnit: EnergyUnit;
 }
@@ -20,40 +18,8 @@ function energyLabel(
 }
 
 export default function DiaryGraphDataTable({
-  mode, points, energyUnit,
+  points, energyUnit,
 }: DiaryGraphDataTableProps) {
-  if (mode === 'weight') {
-    return (
-      <div className="diary-graph-table-scroll">
-        <table className="diary-graph-table" aria-label="Weight graph data">
-          <caption>Daily actual and estimated weights with the seven-calendar-day average.</caption>
-          <thead>
-            <tr>
-              <th scope="col">Date</th>
-              <th scope="col">Weight</th>
-              <th scope="col">Reading type</th>
-              <th scope="col">7-day average</th>
-              <th scope="col">Average details</th>
-            </tr>
-          </thead>
-          <tbody>
-            {points.map((point) => (
-              <tr key={point.date}>
-                <th scope="row">{point.date}</th>
-                <td>{point.weightKg === null ? 'Unavailable' : `${formatWeightKg(point.weightKg)} kg`}</td>
-                <td>{point.isEstimated ? 'Estimated midpoint' : 'Actual reading'}</td>
-                <td>{point.averageKg === null ? 'Unavailable' : `${formatWeightKg(point.averageKg)} kg`}</td>
-                <td>{point.averageKg === null
-                  ? 'No available values'
-                  : `${point.averageDays} of 7 days; ${point.estimatedDays} estimated`}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
-  }
-
   return (
     <div className="diary-graph-table-scroll">
       <table className="diary-graph-table" aria-label="Energy graph data">

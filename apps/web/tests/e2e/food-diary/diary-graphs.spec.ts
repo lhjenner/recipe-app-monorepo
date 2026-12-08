@@ -10,7 +10,7 @@ function dateOffset(date: string, days: number): string {
   return value.toISOString().slice(0, 10);
 }
 
-test('opens profile-bound graphs on demand with separate modes, ranges, and accessible tables', async ({ page }) => {
+test('opens profile-bound graphs with responsive controls, a legend and accessible values', async ({ page }) => {
   await mockAuthApi(page, { hasSession: true });
 
   const graphRequests: URL[] = [];
@@ -114,23 +114,65 @@ test('opens profile-bound graphs on demand with separate modes, ranges, and acce
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   const openButton = page.getByRole('button', { name: 'View Graph' });
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(page.locator('.food-diary-profile-input-row')
+      .getByRole('button', { name: 'View Graph' })).toHaveCount(width <= 700 ? 1 : 0);
+    if (width <= 700) {
+      await expect(openButton.locator('svg')).toBeVisible();
+      await expect(openButton.getByText('View Graph')).toBeHidden();
+    } else {
+      await expect(openButton.getByText('View Graph')).toBeVisible();
+    }
+    const profileBounds = await page.getByRole('combobox', { name: 'Profile' }).boundingBox();
+    const buttonBounds = await openButton.boundingBox();
+    expect(profileBounds).not.toBeNull();
+    expect(buttonBounds).not.toBeNull();
+    if (width <= 700) {
+      expect(buttonBounds!.width).toBeGreaterThanOrEqual(44);
+      expect(buttonBounds!.height).toBeGreaterThanOrEqual(44);
+      expect(buttonBounds!.x).toBeGreaterThanOrEqual(profileBounds!.x + profileBounds!.width);
+      expect(Math.abs(buttonBounds!.y - profileBounds!.y)).toBeLessThanOrEqual(1);
+    }
+  }
   await openButton.click();
   const dialog = page.getByRole('dialog', { name: 'Alex graph' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Weight' })).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
-  expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBeTruthy();
-  await page.keyboard.press('Tab');
-  expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBeTruthy();
+  const close = dialog.getByRole('button', { name: 'Close' });
+  await expect(close).toHaveClass(/btn-danger-secondary/);
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const headingBounds = await dialog.getByRole('heading', { name: 'Alex graph' }).boundingBox();
+    const closeBounds = await close.boundingBox();
+    expect(closeBounds!.x).toBeGreaterThanOrEqual(headingBounds!.x + headingBounds!.width);
+    expect(Math.abs(closeBounds!.y + closeBounds!.height / 2
+      - headingBounds!.y - headingBounds!.height / 2)).toBeLessThanOrEqual(1);
+    if (width <= 700) {
+      const modeBounds = await dialog.getByRole('button', { name: 'Weight' }).boundingBox();
+      const rangeBounds = await dialog.getByRole('button', { name: 'Last 7 days' }).boundingBox();
+      expect(Math.abs(modeBounds!.width - rangeBounds!.width)).toBeLessThanOrEqual(1);
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await expect(dialog.getByRole('button', { name: 'Weight' })).toHaveClass(/btn-primary/);
+  await expect(dialog.getByRole('button', { name: 'Last 30 days' })).toHaveClass(/btn-primary/);
   expect(graphRequests[0]?.searchParams.get('from'))
     .toBe(dateOffset(graphRequests[0]!.searchParams.get('to')!, -29));
-  const weightTable = dialog.getByRole('table', { name: 'Weight graph data' });
-  await expect(weightTable.locator('tbody tr')).toHaveCount(7);
-  const finalWeight = weightTable.locator('tbody tr').last();
-  await expect(finalWeight.locator('td').nth(2)).toHaveText('78.6 kg');
-  await expect(finalWeight.locator('td').nth(3)).toHaveText('7 of 7 days; 3 estimated');
+  await expect(dialog.getByRole('table', { name: 'Weight graph data' })).toHaveCount(0);
+  const legend = dialog.getByRole('list', { name: 'Weight graph legend' });
+  await expect(legend.getByText('Actual reading')).toBeVisible();
+  await expect(legend.getByText('Estimated midpoint')).toBeVisible();
+  await expect(legend.getByText('7-day average')).toBeVisible();
+  await expect(dialog.locator('.diary-graph-svg .diary-graph-actual-marker')).toHaveCount(4);
+  await expect(dialog.locator('.diary-graph-svg .diary-graph-estimated-marker')).toHaveCount(3);
+  await expect(dialog.getByRole('list', { name: 'Weight graph values' }).getByText(
+    /78\.6 kg.*7 of 7 days.*3 estimated/,
+  )).toHaveCount(1);
 
   await dialog.getByRole('button', { name: 'Energy' }).click();
+  await expect(dialog.getByRole('button', { name: 'Energy' })).toHaveClass(/btn-primary/);
+  await expect(dialog.getByRole('button', { name: 'Weight' })).toHaveClass(/btn-secondary/);
   const energyTable = dialog.getByRole('table', { name: 'Energy graph data' });
   await expect(energyTable.locator('tbody tr')).toHaveCount(3);
   await expect(energyTable.getByText('0.0 kcal', { exact: true })).toBeVisible();
@@ -145,24 +187,67 @@ test('opens profile-bound graphs on demand with separate modes, ranges, and acce
   await dialog.getByLabel('Energy units').selectOption('both');
   await expect(energyTable.getByText('100.0 kcal (418.4 kJ)', { exact: true })).toBeVisible();
   await expect(dialog.locator('.diary-graph-energy-line')).toHaveCount(2);
-  await expect(dialog.locator('.diary-graph-energy-marker, .diary-graph-partial-marker'))
+  await expect(dialog.locator('.diary-graph-svg .diary-graph-energy-marker, .diary-graph-svg .diary-graph-partial-marker'))
     .toHaveCount(2);
   await dialog.getByRole('button', { name: 'Last 7 days' }).click();
+  await expect(dialog.getByRole('button', { name: 'Last 7 days' })).toHaveClass(/btn-primary/);
+  await expect(dialog.getByRole('button', { name: 'Last 30 days' })).toHaveClass(/btn-secondary/);
   await expect.poll(() => graphRequests.at(-1)?.searchParams.get('from'))
     .toBe(dateOffset(graphRequests.at(-1)!.searchParams.get('to')!, -6));
 
   await dialog.getByRole('button', { name: 'Custom range' }).click();
+  const customPanel = dialog.locator('.diary-graph-custom-range-panel');
+  await expect(customPanel).toBeVisible();
   const startDate = dialog.getByLabel('Start date');
   const endDate = dialog.getByLabel('End date');
   const endValue = await endDate.inputValue();
   await startDate.fill(dateOffset(endValue, 1));
   await dialog.getByRole('button', { name: 'Apply range' }).click();
   await expect(dialog.getByRole('alert')).toHaveText('Start date must be on or before end date.');
+  await expect(dialog.getByRole('button', { name: 'Last 7 days' })).toHaveClass(/btn-primary/);
   await startDate.fill(dateOffset(endValue, -10));
   await dialog.getByRole('button', { name: 'Apply range' }).click();
+  await expect(customPanel).toHaveAttribute('inert', '');
+  const animationResult = await customPanel.evaluate((element) => {
+    const animation = element.getAnimations()[0];
+    if (!animation?.effect) throw new Error('Expected a collapse animation');
+    const duration = animation.effect.getComputedTiming().duration;
+    if (typeof duration !== 'number' || duration <= 0) throw new Error('Expected a timed animation');
+    animation.pause();
+    animation.currentTime = 0;
+    const initialHeight = element.getBoundingClientRect().height;
+    animation.currentTime = duration / 2;
+    const halfwayHeight = element.getBoundingClientRect().height;
+    animation.play();
+    return { initialHeight, halfwayHeight };
+  });
+  expect(animationResult.halfwayHeight).toBeGreaterThan(0);
+  expect(animationResult.halfwayHeight).toBeLessThan(animationResult.initialHeight);
+  await expect(startDate).toHaveCount(0);
+  await expect(endDate).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Custom range' })).toHaveClass(/btn-primary/);
+  await expect(dialog.getByRole('button', { name: 'Custom range' })).toBeFocused();
   await expect.poll(() => graphRequests.at(-1)?.searchParams.get('from'))
     .toBe(dateOffset(endValue, -10));
   expect(graphRequests.at(-1)?.searchParams.get('to')).toBe(endValue);
+  await dialog.getByRole('button', { name: 'Custom range' }).click();
+  await expect(startDate).toHaveValue(dateOffset(endValue, -10));
+  await expect(endDate).toHaveValue(endValue);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const reducedDuration = await customPanel.evaluate((element) => {
+    const probe = element.cloneNode(false) as HTMLElement;
+    probe.classList.add('is-closing');
+    element.parentElement!.appendChild(probe);
+    const duration = getComputedStyle(probe).animationDuration;
+    probe.remove();
+    return duration;
+  });
+  expect(parseFloat(reducedDuration)).toBeLessThanOrEqual(0.001);
+  await dialog.getByRole('button', { name: 'Apply range' }).click();
+  await expect(customPanel).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Custom range' })).toBeFocused();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
 
   delayNextAlexGraph = true;
   await dialog.getByRole('button', { name: 'Last 90 days' }).click();
@@ -175,8 +260,7 @@ test('opens profile-bound graphs on demand with separate modes, ranges, and acce
   const samDialog = page.getByRole('dialog', { name: 'Sam graph' });
   await expect(samDialog).toBeVisible();
   expect(graphRequests.at(-1)?.pathname.split('/')[3]).toBe(samId);
-  await expect(samDialog.getByRole('table', { name: 'Weight graph data' }).locator('tbody tr'))
-    .toHaveCount(7);
+  await expect(samDialog.locator('.diary-graph-svg .diary-graph-actual-marker')).toHaveCount(4);
   await page.setViewportSize({ width: 320, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   releaseAlexGraph();

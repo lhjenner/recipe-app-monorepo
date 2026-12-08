@@ -80,6 +80,21 @@ function pointsPath(
   }).join(' ');
 }
 
+function WeightValues({ points }: { points: GraphPoint[] }) {
+  return (
+    <ul className="diary-graph-visually-hidden" aria-label="Weight graph values">
+      {points.map((point) => (
+        <li key={point.date}>
+          {point.date}: {point.weightKg === null ? 'Weight unavailable'
+            : `${formatWeightKg(point.weightKg)} kg, ${point.isEstimated ? 'estimated midpoint' : 'actual reading'}`};
+          {' '}{point.averageKg === null ? 'Average unavailable'
+            : `${formatWeightKg(point.averageKg)} kg 7-day average, ${point.averageDays} of 7 days, ${point.estimatedDays} estimated`}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function DiaryGraphChart({
   mode, from, to, points, energyUnit,
 }: DiaryGraphChartProps) {
@@ -94,7 +109,7 @@ export default function DiaryGraphChart({
   const averageValue = (point: GraphPoint) => mode === 'weight' ? point.averageKg : null;
   const values = points.flatMap((point) => [mainValue(point), averageValue(point)])
     .filter((value): value is number => value !== null);
-  if (values.length === 0) return null;
+  if (values.length === 0) return mode === 'weight' ? <WeightValues points={points} /> : null;
 
   let minimum = Math.min(...values);
   let maximum = Math.max(...values);
@@ -176,16 +191,40 @@ export default function DiaryGraphChart({
               {average !== null && (
                 <circle className="diary-graph-average-marker" cx={xFor(point.date)}
                   cy={yFor(average)} r="3">
-                  <title>{`${point.date}: ${formatWeightKg(average)} kg rolling average`}</title>
+                  <title>{`${point.date}: ${formatWeightKg(average)} kg rolling average, ${point.averageDays} of 7 days, ${point.estimatedDays} estimated`}</title>
                 </circle>
               )}
             </g>
           );
         })}
       </svg>
-      <figcaption>{mode === 'weight'
-        ? 'Circles are actual readings, squares are estimated midpoints, and the dashed line is the seven-day average.'
-        : 'Square markers identify partial daily totals. Days without entries or known energy are not drawn as zero.'}</figcaption>
+      <figcaption>
+        <ul className="diary-graph-legend" aria-label={`${mode === 'weight' ? 'Weight' : 'Energy'} graph legend`}>
+          <li>
+            <svg viewBox="0 0 24 16" aria-hidden="true">
+              <circle className={mode === 'weight' ? 'diary-graph-actual-marker' : 'diary-graph-energy-marker'}
+                cx="12" cy="8" r="4" />
+            </svg>
+            {mode === 'weight' ? 'Actual reading' : 'Complete total'}
+          </li>
+          <li>
+            <svg viewBox="0 0 24 16" aria-hidden="true">
+              <rect className={mode === 'weight' ? 'diary-graph-estimated-marker' : 'diary-graph-partial-marker'}
+                x="8" y="4" width="8" height="8" />
+            </svg>
+            {mode === 'weight' ? 'Estimated midpoint' : 'Partial total'}
+          </li>
+          {mode === 'weight' && <li>
+            <svg viewBox="0 0 24 16" aria-hidden="true">
+              <line className="diary-graph-average-line" x1="0" x2="24" y1="8" y2="8" />
+              <circle className="diary-graph-average-marker" cx="12" cy="8" r="3" />
+            </svg>
+            7-day average
+          </li>}
+        </ul>
+        {mode === 'energy' && <p>Days without entries or known energy are not drawn as zero.</p>}
+      </figcaption>
+      {mode === 'weight' && <WeightValues points={points} />}
     </figure>
   );
 }
