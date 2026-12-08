@@ -7,7 +7,10 @@ namespace RecipeApp.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/diary-profiles")]
-public sealed class DiaryProfilesController(IDiaryService diary, IDiaryWeightService weights) : ControllerBase
+public sealed class DiaryProfilesController(
+    IDiaryService diary,
+    IDiaryWeightService weights,
+    IDiaryGraphService graphs) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType<DiaryProfileListResponse>(StatusCodes.Status200OK)]
@@ -98,6 +101,28 @@ public sealed class DiaryProfilesController(IDiaryService diary, IDiaryWeightSer
         CancellationToken cancellationToken)
     {
         var result = await diary.GetDayAsync(id, date, cancellationToken);
+        return result is null ? NotFound() : Ok(result);
+    }
+
+    [HttpGet("{id:guid}/graphs")]
+    [ProducesResponseType<DiaryGraphResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetGraph(
+        Guid id,
+        [FromQuery] string mode,
+        [FromQuery] DateOnly from,
+        [FromQuery] DateOnly to,
+        CancellationToken cancellationToken)
+    {
+        if (mode is not ("weight" or "energy"))
+            ModelState.AddModelError("mode", "Mode must be weight or energy.");
+        if (from > to)
+            ModelState.AddModelError("from", "Start date must be on or before end date.");
+        if (!ModelState.IsValid)
+            return ValidationProblem(ModelState);
+
+        var result = await graphs.GetGraphAsync(id, mode, from, to, cancellationToken);
         return result is null ? NotFound() : Ok(result);
     }
 

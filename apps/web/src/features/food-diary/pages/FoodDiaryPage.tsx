@@ -17,6 +17,7 @@ import { useDiaryDay, useDiaryProfiles } from '../hooks/useDiaryData';
 import DiaryMealSection from '../components/DiaryMealSection';
 import DiaryDateSelector from '../components/DiaryDateSelector';
 import DiaryWeightAverages from '../components/DiaryWeightAverages';
+import DiaryGraphModal from '../components/DiaryGraphModal';
 import DiaryPeopleModal from '../components/DiaryPeopleModal';
 import DiaryMealComposer from '../components/DiaryMealComposer';
 import SavedMealsManager from '../components/SavedMealsManager';
@@ -36,6 +37,7 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
   const { day, error: dayError, reloadDay } = useDiaryDay(selectedId, date);
   const [name, setName] = useState('');
   const [managingPeople, setManagingPeople] = useState(false);
+  const [graphProfile, setGraphProfile] = useState<{ id: string; name: string } | null>(null);
   const [mealDialog, setMealDialog] = useState<'add' | 'create' | 'manage' | DiaryMeal | null>(null);
   const editingMeal = typeof mealDialog === 'object' ? mealDialog : null;
   const [weightDraft, setWeightDraft] = useState<{
@@ -149,6 +151,11 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
                 <button className="btn btn-primary" type="button" onClick={() => setMealDialog('create')}>Create Meal</button>
                 <button className="btn btn-secondary" type="button" onClick={() => setMealDialog('manage')}>Edit Meals</button>
               </div>}
+              {selected && <button className="btn btn-secondary food-diary-graph-open" type="button"
+                aria-haspopup="dialog"
+                onClick={() => setGraphProfile({ id: selected.id, name: toTitleCase(selected.displayName) })}>
+                View Graph
+              </button>}
               {!isMobile && day && <DiaryCaloriesBanner meals={day.meals} />}
               </div>
               {!loading && selected?.archivedAtUtc === null && (
@@ -214,6 +221,8 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
       )}
       {mealDialog === 'manage' && <SavedMealsManager profileId={selectedId} date={date}
         onClose={() => setMealDialog(null)} />}
+      {graphProfile && <DiaryGraphModal profileId={graphProfile.id} profileName={graphProfile.name}
+        onClose={() => setGraphProfile(null)} />}
       {(mealDialog === 'add' || mealDialog === 'create' || editingMeal) && <DiaryMealComposer
         profileId={selectedId} date={date} templateMode={mealDialog === 'create'}
         meal={editingMeal ?? undefined}

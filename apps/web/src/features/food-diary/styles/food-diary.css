@@ -517,3 +517,226 @@
   }
 
 }
+
+.diary-graph-dialog {
+  width: min(980px, calc(100vw - 32px));
+  max-width: 980px;
+  max-height: calc(100dvh - 32px);
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 24px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.diary-graph-dialog::backdrop {
+  background: var(--color-overlay);
+}
+
+.diary-graph-content {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.diary-graph-content h2,
+.diary-graph-content p {
+  margin: 0;
+}
+
+.diary-graph-dialog .food-diary-meal-actions {
+  justify-content: flex-start;
+}
+
+.diary-graph-controls,
+.diary-graph-mode-controls,
+.diary-graph-range-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.diary-graph-custom-range {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+
+.diary-graph-custom-range .food-diary-field,
+.diary-graph-unit-control {
+  width: 220px;
+}
+
+.diary-graph-custom-range :where(input, select),
+.diary-graph-unit-control select {
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 5px;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.diary-graph-figure {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+
+.diary-graph-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font: inherit;
+}
+
+.diary-graph-gridline {
+  stroke: var(--color-border-subtle);
+  stroke-dasharray: 2 4;
+  stroke-width: 1;
+}
+
+.diary-graph-axis {
+  stroke: var(--color-text-muted);
+  stroke-width: 1;
+}
+
+.diary-graph-axis-label {
+  fill: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.diary-graph-weight-line,
+.diary-graph-energy-line {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.diary-graph-average-line {
+  fill: none;
+  stroke: var(--color-danger);
+  stroke-width: 2.5;
+  stroke-dasharray: 7 5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.diary-graph-actual-marker,
+.diary-graph-energy-marker,
+.diary-graph-estimated-marker,
+.diary-graph-partial-marker,
+.diary-graph-average-marker {
+  stroke-width: 2;
+}
+
+.diary-graph-actual-marker,
+.diary-graph-energy-marker {
+  fill: var(--color-surface);
+  stroke: var(--color-primary);
+}
+
+.diary-graph-estimated-marker {
+  fill: var(--color-surface);
+  stroke: var(--color-primary);
+}
+
+.diary-graph-partial-marker {
+  fill: var(--color-surface);
+  stroke: var(--color-danger);
+}
+
+.diary-graph-average-marker {
+  fill: var(--color-danger);
+  stroke: var(--color-surface);
+}
+
+.diary-graph-figure figcaption,
+.diary-graph-table caption {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-align: left;
+}
+
+.diary-graph-table-scroll {
+  max-width: 100%;
+  max-height: 32vh;
+  overflow: auto;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+}
+
+.diary-graph-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.diary-graph-table caption {
+  padding: 10px 12px;
+}
+
+.diary-graph-table :where(th, td) {
+  padding: 8px 12px;
+  border-top: 1px solid var(--color-border-subtle);
+  white-space: nowrap;
+}
+
+.diary-graph-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--color-muted-surface);
+}
+
+.food-diary-graph-open {
+  justify-self: start;
+}
+
+@media (max-width: 700px) {
+  .diary-graph-dialog {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    padding: 16px;
+  }
+
+  .diary-graph-controls,
+  .diary-graph-mode-controls,
+  .diary-graph-range-controls {
+    align-items: stretch;
+  }
+
+  .diary-graph-range-controls .btn {
+    flex: 1 1 calc(50% - 8px);
+    justify-content: center;
+  }
+
+  .diary-graph-custom-range,
+  .diary-graph-custom-range .food-diary-field,
+  .diary-graph-unit-control {
+    width: 100%;
+  }
+
+  .diary-graph-custom-range {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .diary-graph-custom-range .btn {
+    justify-self: start;
+  }
+
+  .diary-graph-table-scroll {
+    max-height: 40vh;
+  }
+}
