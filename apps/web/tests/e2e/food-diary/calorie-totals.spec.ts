@@ -32,7 +32,7 @@ for (const width of [1280, 390, 320]) {
     await page.evaluate(() => document.fonts.ready);
     const anchor = width <= 700
       ? page.getByRole('group', { name: 'Weight averages', exact: true })
-      : page.getByRole('group', { name: 'Meal actions', exact: true });
+      : page.getByRole('group', { name: 'Diary actions', exact: true });
     const [totalBounds, anchorBounds] = await Promise.all([banner, anchor].map((locator) => locator.boundingBox()));
     expect(totalBounds!.y).toBeGreaterThanOrEqual(anchorBounds!.y + anchorBounds!.height);
     expect(Math.abs(totalBounds!.x - anchorBounds!.x)).toBeLessThanOrEqual(1);

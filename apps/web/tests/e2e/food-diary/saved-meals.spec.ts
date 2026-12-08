@@ -51,14 +51,15 @@ for (const width of [1280, 390, 320]) {
       expect(Math.abs(addBounds!.width - row!.width)).toBeLessThanOrEqual(1);
       expect(addBounds!.y).toBeGreaterThanOrEqual(empty!.y + empty!.height);
     } else {
-      const [profile, date] = await Promise.all([
+      const [profile, date, graph] = await Promise.all([
         page.getByLabel('Profile', { exact: true }), page.getByLabel('Date', { exact: true }),
+        page.getByRole('button', { name: 'View Graph', exact: true }),
       ].map((locator) => locator.boundingBox()));
       expect(bounds[1]!.y).toBeGreaterThanOrEqual(profile!.y + profile!.height);
       expect(Math.abs(bounds[1]!.x - profile!.x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(bounds[1]!.width - profile!.width)).toBeLessThanOrEqual(1);
-      expect(Math.abs(bounds[2]!.x - date!.x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(bounds[2]!.width - date!.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(bounds[1]!.width - bounds[2]!.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(bounds[1]!.width - graph!.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(graph!.x + graph!.width - date!.x - date!.width)).toBeLessThanOrEqual(1);
     }
 
     await create.click();

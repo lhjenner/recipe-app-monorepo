@@ -105,7 +105,7 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
   const activeProfiles = profiles.filter((profile) => profile.archivedAtUtc === null);
   const selected = profiles.find((profile) => profile.id === selectedId);
   const graphButton = selected && (
-    <button ref={graphButtonRef} className="btn btn-secondary btn-responsive-icon food-diary-graph-open" type="button"
+    <button ref={graphButtonRef} className="btn btn-secondary btn-responsive-icon" type="button"
       aria-label="View Graph" title="View Graph" aria-haspopup="dialog"
       onClick={() => setGraphProfile({ id: selected.id, name: toTitleCase(selected.displayName) })}>
       <ChartLine aria-hidden="true" />
@@ -140,12 +140,12 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
               <div className="food-diary-profile-controls">
               <div className="food-diary-form-row">
                 <div className="food-diary-field">
-                  <div className="food-diary-profile-label">
-                    <label htmlFor="diary-profile">Profile</label>
-                    <button className="btn btn-link" type="button" aria-haspopup="dialog"
-                      onClick={() => setManagingPeople(true)}>Manage</button>
-                  </div>
-                  <div className="food-diary-profile-input-row">
+                  <div className={`food-diary-profile-input-row${isMobile && selected ? ' has-graph-action' : ''}`}>
+                    <div className="food-diary-profile-label">
+                      <label htmlFor="diary-profile">Profile</label>
+                      <button className="btn btn-link" type="button" aria-haspopup="dialog"
+                        onClick={() => setManagingPeople(true)}>Manage</button>
+                    </div>
                     <select id="diary-profile" className="dropdown" value={selectedId}
                       disabled={loading || activeProfiles.length === 0}
                       onChange={(event) => selectProfile(event.target.value)}>
@@ -159,11 +159,13 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
                 </div>
                 {activeProfiles.length > 0 && <DiaryDateSelector date={date} onChange={setDate} />}
               </div>
-              {activeProfiles.length > 0 && <div className="food-diary-template-actions" role="group" aria-label="Meal actions">
+              {activeProfiles.length > 0 && <div
+                className={`food-diary-template-actions${!isMobile && selected ? ' has-graph-action' : ''}`}
+                role="group" aria-label={isMobile ? 'Meal actions' : 'Diary actions'}>
                 <button className="btn btn-primary" type="button" onClick={() => setMealDialog('create')}>Create Meal</button>
                 <button className="btn btn-secondary" type="button" onClick={() => setMealDialog('manage')}>Edit Meals</button>
+                {!isMobile && graphButton}
               </div>}
-              {!isMobile && graphButton}
               {!isMobile && day && <DiaryCaloriesBanner meals={day.meals} />}
               </div>
               {!loading && selected?.archivedAtUtc === null && (

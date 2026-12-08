@@ -130,7 +130,7 @@ test('opens profile-bound graphs with responsive controls, a legend and accessib
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   const openButton = page.getByRole('button', { name: 'View Graph' });
-  for (const width of [320, 390, 1280]) {
+  for (const width of [320, 390, 701, 768, 1280, 1627]) {
     await page.setViewportSize({ width, height: 844 });
     await expect(page.locator('.food-diary-profile-input-row')
       .getByRole('button', { name: 'View Graph' })).toHaveCount(width <= 700 ? 1 : 0);
@@ -149,6 +149,21 @@ test('opens profile-bound graphs with responsive controls, a legend and accessib
       expect(buttonBounds!.height).toBeGreaterThanOrEqual(44);
       expect(buttonBounds!.x).toBeGreaterThanOrEqual(profileBounds!.x + profileBounds!.width);
       expect(Math.abs(buttonBounds!.y - profileBounds!.y)).toBeLessThanOrEqual(1);
+    } else {
+      const [create, edit, date] = await Promise.all([
+        page.getByRole('button', { name: 'Create Meal' }),
+        page.getByRole('button', { name: 'Edit Meals' }),
+        page.getByLabel('Date', { exact: true }),
+      ].map((locator) => locator.boundingBox()));
+      expect(Math.abs(create!.y - edit!.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(create!.y - buttonBounds!.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(create!.width - edit!.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(create!.width - buttonBounds!.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(create!.x - profileBounds!.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(buttonBounds!.x + buttonBounds!.width - date!.x - date!.width))
+        .toBeLessThanOrEqual(1);
+      expect(create!.x + create!.width).toBeLessThanOrEqual(edit!.x);
+      expect(edit!.x + edit!.width).toBeLessThanOrEqual(buttonBounds!.x);
     }
   }
   await openButton.click();
