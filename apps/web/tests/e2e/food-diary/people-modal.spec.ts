@@ -3,7 +3,7 @@ import { mockAuthApi } from '../support/mockAuthApi.ts';
 
 const profileId = '019a0000-0000-7000-8000-000000000001';
 
-for (const width of [1280, 390]) {
+for (const width of [1280, 390, 320]) {
   test(`manages people in a shared modal at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await mockAuthApi(page, { hasSession: true });
@@ -52,11 +52,14 @@ for (const width of [1280, 390]) {
     await expect(page.getByRole('heading', { name: 'Manage people' })).toHaveCount(0);
     await expect(page.getByLabel('Add person', { exact: true })).toHaveCount(0);
     const profileField = page.getByRole('combobox', { name: 'Profile', exact: true });
-    const fieldBounds = await profileField.boundingBox();
+    const fieldBounds = await page.locator('.food-diary-profile-input-row').boundingBox();
+    const dropdownBounds = await profileField.boundingBox();
     const manageBounds = await manage.boundingBox();
     expect(manageBounds!.x).toBeGreaterThan(fieldBounds!.x);
     expect(manageBounds!.x + manageBounds!.width)
       .toBeLessThanOrEqual(fieldBounds!.x + fieldBounds!.width + 1);
+    expect(Math.abs(manageBounds!.x + manageBounds!.width - dropdownBounds!.x - dropdownBounds!.width))
+      .toBeLessThanOrEqual(1);
 
     await manage.click();
     const dialog = page.getByRole('dialog', { name: 'Manage people', exact: true });
@@ -84,6 +87,10 @@ for (const width of [1280, 390]) {
     await dialog.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(manage).toBeFocused();
     await expect(profileField).toBeDisabled();
+    const disabledDropdown = await profileField.boundingBox();
+    const manageAfterArchive = await manage.boundingBox();
+    expect(Math.abs(manageAfterArchive!.x + manageAfterArchive!.width
+      - disabledDropdown!.x - disabledDropdown!.width)).toBeLessThanOrEqual(1);
     await manage.click();
     const restore = dialog.getByRole('button', { name: 'Restore', exact: true });
     await expect(restore).not.toHaveClass(/btn-danger-secondary/);

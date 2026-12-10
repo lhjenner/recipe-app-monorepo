@@ -52,10 +52,33 @@ const daySchema = z.object({
   meals: z.array(mealSchema),
 });
 
+const graphPointSchema = z.object({
+  date: z.iso.date(),
+  weightKg: z.number().positive().nullable(),
+  isEstimated: z.boolean(),
+  averageKg: z.number().positive().nullable(),
+  averageDays: z.number().int().min(0).max(7),
+  estimatedDays: z.number().int().min(0).max(7),
+  energyKcal: z.number().nonnegative().nullable(),
+  energyKj: z.number().nonnegative().nullable(),
+  completeness: z.enum(['Complete', 'Partial', 'Unknown']).nullable(),
+  hasEntries: z.boolean(),
+});
+
+const graphSchema = z.object({
+  profileId: z.uuid(),
+  mode: z.enum(['weight', 'energy']),
+  from: z.iso.date(),
+  to: z.iso.date(),
+  points: z.array(graphPointSchema),
+});
+
 export type DiaryProfile = z.infer<typeof profileSchema>;
 export type DiaryDay = z.infer<typeof daySchema>;
 export type DiaryMeal = z.infer<typeof mealSchema>;
 export type DiaryEntry = z.infer<typeof entrySchema>;
+export type DiaryGraphMode = z.infer<typeof graphSchema>['mode'];
+export type DiaryGraph = z.infer<typeof graphSchema>;
 
 const savedMealItemSchema = z.object({
   id: z.uuid(),
@@ -180,6 +203,26 @@ export async function getDiaryDay(profileId: string, date: string): Promise<Diar
   if (!response.ok) throw await readProblem(response, 'Could not load the diary day.');
   const result = daySchema.safeParse(await response.json());
   if (!result.success) throw new DiaryApiError('The diary response was invalid.', 502);
+  return result.data;
+}
+
+export async function getDiaryGraph(
+  profileId: string,
+  mode: DiaryGraphMode,
+  from: string,
+  to: string,
+  signal?: AbortSignal,
+): Promise<DiaryGraph> {
+  const query = new URLSearchParams({ mode, from, to });
+  const response = await send(
+    `/api/diary-profiles/${profileId}/graphs?${query.toString()}`,
+    'GET',
+    undefined,
+    signal,
+  );
+  if (!response.ok) throw await readProblem(response, 'Could not load the graph.');
+  const result = graphSchema.safeParse(await response.json());
+  if (!result.success) throw new DiaryApiError('The graph response was invalid.', 502);
   return result.data;
 }
 

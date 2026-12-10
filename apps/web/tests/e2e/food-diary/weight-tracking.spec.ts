@@ -157,7 +157,7 @@ test('edits and confirms deletion of a weight while showing average metadata', a
           .toBeLessThanOrEqual(1);
       }
       for (const control of [
-        page.getByRole('combobox', { name: 'Profile', exact: true }),
+        page.locator('.food-diary-profile-input-row'),
         page.getByRole('group', { name: 'Date navigation', exact: true }),
         page.getByRole('group', { name: 'Meal actions', exact: true }),
       ]) {

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import PageTitle from '../../../shared/components/PageTitle';
-import { Check, Trash2 } from '../../../shared/components/icons';
+import { ChartLine, Check, Trash2 } from '../../../shared/components/icons';
 import { useConfirmDialog } from '../../../shared/hooks/useConfirmDialog';
 import { useIsMobile } from '../../../shared/hooks/useIsMobile';
 import { toTitleCase } from '../../../shared/utils/titleCase';
@@ -17,6 +17,7 @@ import { useDiaryDay, useDiaryProfiles } from '../hooks/useDiaryData';
 import DiaryMealSection from '../components/DiaryMealSection';
 import DiaryDateSelector from '../components/DiaryDateSelector';
 import DiaryWeightAverages from '../components/DiaryWeightAverages';
+import DiaryGraphModal from '../components/DiaryGraphModal';
 import DiaryPeopleModal from '../components/DiaryPeopleModal';
 import DiaryMealComposer from '../components/DiaryMealComposer';
 import SavedMealsManager from '../components/SavedMealsManager';
@@ -36,6 +37,8 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
   const { day, error: dayError, reloadDay } = useDiaryDay(selectedId, date);
   const [name, setName] = useState('');
   const [managingPeople, setManagingPeople] = useState(false);
+  const [graphProfile, setGraphProfile] = useState<{ id: string; name: string } | null>(null);
+  const graphButtonRef = useRef<HTMLButtonElement>(null);
   const [mealDialog, setMealDialog] = useState<'add' | 'create' | 'manage' | DiaryMeal | null>(null);
   const editingMeal = typeof mealDialog === 'object' ? mealDialog : null;
   const [weightDraft, setWeightDraft] = useState<{
@@ -101,6 +104,14 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
 
   const activeProfiles = profiles.filter((profile) => profile.archivedAtUtc === null);
   const selected = profiles.find((profile) => profile.id === selectedId);
+  const graphButton = selected && (
+    <button ref={graphButtonRef} className="btn btn-secondary btn-responsive-icon" type="button"
+      aria-label="View Graph" title="View Graph" aria-haspopup="dialog"
+      onClick={() => setGraphProfile({ id: selected.id, name: toTitleCase(selected.displayName) })}>
+      <ChartLine aria-hidden="true" />
+      <span className="icon-button-label">View Graph</span>
+    </button>
+  );
 
   return (
     <>
@@ -129,25 +140,31 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
               <div className="food-diary-profile-controls">
               <div className="food-diary-form-row">
                 <div className="food-diary-field">
-                  <div className="food-diary-profile-label">
-                    <label htmlFor="diary-profile">Profile</label>
-                    <button className="btn btn-link" type="button" aria-haspopup="dialog"
-                      onClick={() => setManagingPeople(true)}>Manage</button>
+                  <div className={`food-diary-profile-input-row${isMobile && selected ? ' has-graph-action' : ''}`}>
+                    <div className="food-diary-profile-label">
+                      <label htmlFor="diary-profile">Profile</label>
+                      <button className="btn btn-link" type="button" aria-haspopup="dialog"
+                        onClick={() => setManagingPeople(true)}>Manage</button>
+                    </div>
+                    <select id="diary-profile" className="dropdown" value={selectedId}
+                      disabled={loading || activeProfiles.length === 0}
+                      onChange={(event) => selectProfile(event.target.value)}>
+                      {activeProfiles.length === 0 && <option value="">No active people</option>}
+                      {activeProfiles.map((profile) => (
+                        <option key={profile.id} value={profile.id}>{toTitleCase(profile.displayName)}</option>
+                      ))}
+                    </select>
+                    {isMobile && graphButton}
                   </div>
-                  <select id="diary-profile" className="dropdown" value={selectedId}
-                    disabled={loading || activeProfiles.length === 0}
-                    onChange={(event) => selectProfile(event.target.value)}>
-                    {activeProfiles.length === 0 && <option value="">No active people</option>}
-                    {activeProfiles.map((profile) => (
-                      <option key={profile.id} value={profile.id}>{toTitleCase(profile.displayName)}</option>
-                    ))}
-                  </select>
                 </div>
                 {activeProfiles.length > 0 && <DiaryDateSelector date={date} onChange={setDate} />}
               </div>
-              {activeProfiles.length > 0 && <div className="food-diary-template-actions" role="group" aria-label="Meal actions">
+              {activeProfiles.length > 0 && <div
+                className={`food-diary-template-actions${!isMobile && selected ? ' has-graph-action' : ''}`}
+                role="group" aria-label={isMobile ? 'Meal actions' : 'Diary actions'}>
                 <button className="btn btn-primary" type="button" onClick={() => setMealDialog('create')}>Create Meal</button>
                 <button className="btn btn-secondary" type="button" onClick={() => setMealDialog('manage')}>Edit Meals</button>
+                {!isMobile && graphButton}
               </div>}
               {!isMobile && day && <DiaryCaloriesBanner meals={day.meals} />}
               </div>
@@ -214,6 +231,8 @@ function FoodDiaryPage({ userId }: FoodDiaryPageProps) {
       )}
       {mealDialog === 'manage' && <SavedMealsManager profileId={selectedId} date={date}
         onClose={() => setMealDialog(null)} />}
+      {graphProfile && <DiaryGraphModal profileId={graphProfile.id} profileName={graphProfile.name} returnFocusRef={graphButtonRef}
+        onClose={() => setGraphProfile(null)} />}
       {(mealDialog === 'add' || mealDialog === 'create' || editingMeal) && <DiaryMealComposer
         profileId={selectedId} date={date} templateMode={mealDialog === 'create'}
         meal={editingMeal ?? undefined}

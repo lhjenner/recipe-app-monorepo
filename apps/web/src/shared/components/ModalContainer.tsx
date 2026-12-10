@@ -1,17 +1,23 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 
 interface ModalContainerProps {
   labelledBy: string;
   className: string;
   initialFocusSelector?: string;
+  returnFocusRef?: RefObject<HTMLElement | null>;
   locked: boolean;
   closeOnBackdrop?: boolean;
   onClose: () => void;
   children: ReactNode;
 }
 
+function restoreFocus(ref: RefObject<HTMLElement | null> | undefined, previousFocus: Element | null) {
+  const target = ref?.current ?? previousFocus;
+  if (target instanceof HTMLElement && target.isConnected) target.focus();
+}
+
 function ModalContainer({
-  labelledBy, className, initialFocusSelector, locked, closeOnBackdrop = false, onClose, children,
+  labelledBy, className, initialFocusSelector, returnFocusRef, locked, closeOnBackdrop = false, onClose, children,
 }: ModalContainerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -24,11 +30,9 @@ function ModalContainer({
     }
     return () => {
       dialog.close();
-      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
-        previousFocus.focus();
-      }
+      restoreFocus(returnFocusRef, previousFocus);
     };
-  }, [initialFocusSelector]);
+  }, [initialFocusSelector, returnFocusRef]);
 
   return (
     <dialog

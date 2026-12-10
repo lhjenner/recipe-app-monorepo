@@ -42,7 +42,7 @@ test('shows day arrows only on mobile and navigates calendar days without passin
       const left = await previous.boundingBox();
       const input = await date.boundingBox();
       const right = await next.boundingBox();
-      const profile = await page.getByRole('combobox', { name: 'Profile', exact: true }).boundingBox();
+      const profile = await page.locator('.food-diary-profile-input-row').boundingBox();
       expect(left!.x + left!.width).toBeLessThanOrEqual(input!.x);
       expect(input!.x + input!.width).toBeLessThanOrEqual(right!.x);
       expect(Math.abs(left!.y - right!.y)).toBeLessThanOrEqual(1);
