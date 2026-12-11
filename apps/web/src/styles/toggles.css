@@ -1,0 +1,45 @@
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.toggle input {
+  appearance: none;
+  width: 40px;
+  height: 24px;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 12px;
+  background: var(--color-muted-surface);
+  cursor: pointer;
+}
+
+.toggle input::before {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+  transition: transform 150ms ease;
+}
+
+.toggle input:checked {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
+.toggle input:checked::before {
+  background: var(--color-on-brand);
+  transform: translateX(16px);
+}
+
+@media (max-width: 700px) {
+  .toggle {
+    min-height: 44px;
+  }
+}

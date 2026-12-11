@@ -81,6 +81,32 @@ async function mockEditorLookups(page: Parameters<typeof mockAuthApi>[0]) {
 }
 
 test.describe('Ingredient create and edit', () => {
+  test('shares toggle styling outside the ingredient editor', async ({ page }) => {
+    await mockAuthApi(page, { hasSession: true });
+    await mockEditorLookups(page);
+    await page.goto('/ingredient-maintenance/new');
+    await page.evaluate(() => {
+      const label = document.createElement('label');
+      label.className = 'toggle';
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      label.append(checkbox, 'Shared toggle');
+      document.body.append(label);
+    });
+
+    const toggle = page.getByRole('checkbox', { name: 'Shared toggle' });
+    for (const width of [1280, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(toggle).toHaveCSS('appearance', 'none');
+      await expect(toggle).toHaveCSS('width', '40px');
+      await expect(toggle.locator('..')).toHaveCSS('min-height', width === 320 ? '44px' : '32px');
+      await toggle.check();
+      await expect(toggle).toBeChecked();
+      await expect(toggle).toHaveCSS('background-color', 'rgb(74, 124, 89)');
+      await toggle.uncheck();
+    }
+  });
+
   test('expands sections independently and preserves their values', async ({ page }) => {
     await mockAuthApi(page, { hasSession: true });
     await mockEditorLookups(page);
@@ -184,6 +210,9 @@ test.describe('Ingredient create and edit', () => {
 
     const productLinks = page.getByRole('group', { name: 'Product links' });
     await productLinks.getByRole('button', { name: 'Add product link' }).click();
+    await expect(productLinks.getByRole('checkbox', { name: 'Supports Weight and Quantity purchases' }))
+      .toHaveCSS('appearance', 'none');
+    await expect(productLinks.getByRole('checkbox', { name: 'Preferred' })).toHaveCSS('appearance', 'none');
     await productLinks.getByRole('textbox', { name: 'Product link 1 URL' }).fill('https://example.com/first');
     await productLinks.getByRole('button', { name: 'Add product link' }).click();
     await productLinks.getByRole('textbox', { name: 'Product link 2 URL' }).fill('https://example.com/second');
@@ -228,6 +257,16 @@ test.describe('Ingredient create and edit', () => {
 
     const productLinks = page.getByRole('group', { name: 'Product links' });
     await productLinks.getByRole('button', { name: 'Add product link' }).click();
+    const supportsBoth = productLinks.getByRole('checkbox', { name: 'Supports Weight and Quantity purchases' }).first();
+    const preferred = productLinks.getByRole('checkbox', { name: 'Preferred' }).first();
+    await expect(supportsBoth).toHaveCSS('appearance', 'none');
+    await expect(preferred).toHaveCSS('appearance', 'none');
+    await expect(supportsBoth).toHaveCSS('width', '40px');
+    await supportsBoth.focus();
+    await page.keyboard.press('Space');
+    await preferred.check();
+    await expect(supportsBoth).toBeChecked();
+    await expect(preferred).toBeChecked();
     await productLinks.getByRole('textbox', { name: 'Product link 1 URL' }).fill('https://example.com/first');
     await productLinks.getByRole('button', { name: 'Add product link' }).click();
     await productLinks.getByRole('textbox', { name: 'Product link 2 URL' }).fill('https://example.com/second');
@@ -407,6 +446,8 @@ test.describe('Ingredient create and edit', () => {
     await addProductLink.click();
     await page.getByRole('textbox', { name: 'Product link 1 URL' }).fill('https://example.com/green-apples');
     await page.getByRole('textbox', { name: 'Variant label (optional)' }).fill('Granny Smith');
+    await page.getByRole('checkbox', { name: 'Supports Weight and Quantity purchases' }).check();
+    await page.getByRole('checkbox', { name: 'Preferred' }).check();
     await page.getByText('Nutrition per 100 g', { exact: true }).click();
     await page.getByRole('spinbutton', { name: 'Energy (kcal)' }).fill('52');
     await page.getByText('Serving and conversion metadata', { exact: true }).click();
@@ -444,6 +485,8 @@ test.describe('Ingredient create and edit', () => {
         chainId: newWorldChainId,
         url: 'https://example.com/green-apples',
         variantLabel: 'Granny Smith',
+        supportsBothPricingMethods: true,
+        isPreferred: true,
       }],
     });
   });

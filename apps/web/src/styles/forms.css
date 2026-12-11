@@ -93,38 +93,6 @@
   gap: 16px;
 }
 
-.ingredient-toggle input {
-  appearance: none;
-  width: 40px;
-  height: 24px;
-  margin: 0;
-  padding: 2px;
-  border: 1px solid var(--color-input-border);
-  border-radius: 12px;
-  background: var(--color-muted-surface);
-  cursor: pointer;
-}
-
-.ingredient-toggle input::before {
-  content: '';
-  display: block;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--color-text-muted);
-  transition: transform 150ms ease;
-}
-
-.ingredient-toggle input:checked {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-}
-
-.ingredient-toggle input:checked::before {
-  background: var(--color-on-brand);
-  transform: translateX(16px);
-}
-
 .ingredient-store-editor,
 .ingredient-product-link {
   display: grid;
@@ -187,7 +155,6 @@
     grid-template-columns: 1fr;
   }
 
-  .ingredient-toggle,
   .ingredient-product-link-actions button {
     min-height: 44px;
   }

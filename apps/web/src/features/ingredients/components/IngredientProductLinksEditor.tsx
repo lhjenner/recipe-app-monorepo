@@ -74,7 +74,7 @@ function IngredientProductLinksEditor({
                     itemIndex === index ? { ...item, note: event.currentTarget.value } : item))}
                 />
               </label>
-              <label className="ingredient-checkbox">
+              <label className="toggle">
                 <input
                   type="checkbox"
                   checked={link.supportsBothPricingMethods}
@@ -85,7 +85,7 @@ function IngredientProductLinksEditor({
                 />
                 <span>Supports Weight and Quantity purchases</span>
               </label>
-              <label className="ingredient-checkbox">
+              <label className="toggle">
                 <input
                   type="checkbox"
                   checked={link.isPreferred}

@@ -110,7 +110,7 @@ function IngredientEditor({
             {errorFor('CategoryId') && <span className="ingredient-field-error">{errorFor('CategoryId')}</span>}
           </div>
         </div>
-        <label className="ingredient-checkbox ingredient-toggle">
+        <label className="toggle">
           <input
             type="checkbox"
             checked={value.excludeFromGroceryList}
@@ -145,7 +145,7 @@ function IngredientEditor({
                       updateStore(store.id, { departmentId, departmentName })}
                     onCreate={onCreateDepartment}
                   />
-                  <label className="ingredient-checkbox ingredient-toggle">
+                  <label className="toggle">
                     <input
                       type="checkbox"
                       checked={mapping.isNotStocked}
