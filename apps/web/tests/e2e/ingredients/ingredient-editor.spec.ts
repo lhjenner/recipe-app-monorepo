@@ -186,6 +186,53 @@ test.describe('Ingredient create and edit', () => {
     }
   });
 
+  test('aligns ingredient toggles to the right of their fields', async ({ page }) => {
+    await mockAuthApi(page, { hasSession: true });
+    await mockEditorLookups(page);
+    await page.goto('/ingredient-maintenance/new');
+    await page.getByRole('button', { name: 'Add product link' }).click();
+    await page.getByText('Serving and conversion metadata', { exact: true }).click();
+    const averagePortion = page.getByRole('checkbox', { name: 'Average portion estimate' });
+    await expect(averagePortion).toHaveCSS('appearance', 'none');
+    await averagePortion.focus();
+    await page.keyboard.press('Space');
+    await expect(averagePortion).toBeChecked();
+
+    for (const width of [320, 390, 700, 701, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const name of [
+        'Exclude from grocery list', 'Not stocked', 'Preferred',
+        'Purchase by Weight or Quantity', 'Average portion estimate',
+      ]) {
+        const toggle = page.getByRole('checkbox', { name, exact: true }).first();
+        const label = toggle.locator('..');
+        const box = await toggle.boundingBox();
+        const labelBox = await label.boundingBox();
+        const textBox = await label.locator('span').boundingBox();
+        expect(box!.x + box!.width).toBeCloseTo(labelBox!.x + labelBox!.width, 1);
+        expect(textBox!.x + textBox!.width).toBeLessThanOrEqual(box!.x);
+        if (width <= 700 || name !== 'Purchase by Weight or Quantity') {
+          const containerBox = await label.locator('..').boundingBox();
+          const rightInset = await label.locator('..').evaluate((element) => {
+            const style = getComputedStyle(element);
+            return parseFloat(style.paddingRight) + parseFloat(style.borderRightWidth);
+          });
+          expect(box!.x + box!.width).toBeCloseTo(containerBox!.x + containerBox!.width - rightInset, 1);
+        }
+      }
+      if (width > 700) {
+        for (const [toggleName, fieldName] of [
+          ['Purchase by Weight or Quantity', 'Variant label (optional)'],
+          ['Preferred', 'Note (optional)'],
+        ]) {
+          const toggle = await page.getByRole('checkbox', { name: toggleName }).boundingBox();
+          const field = await page.getByRole('textbox', { name: fieldName }).boundingBox();
+          expect(toggle!.x + toggle!.width).toBeCloseTo(field!.x + field!.width, 1);
+        }
+      }
+    }
+  });
+
   test('lays out desktop fields and inserts product links after the selected link', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 844 });
     await mockAuthApi(page, { hasSession: true });
@@ -210,7 +257,7 @@ test.describe('Ingredient create and edit', () => {
 
     const productLinks = page.getByRole('group', { name: 'Product links' });
     await productLinks.getByRole('button', { name: 'Add product link' }).click();
-    await expect(productLinks.getByRole('checkbox', { name: 'Supports Weight and Quantity purchases' }))
+    await expect(productLinks.getByRole('checkbox', { name: 'Purchase by Weight or Quantity' }))
       .toHaveCSS('appearance', 'none');
     await expect(productLinks.getByRole('checkbox', { name: 'Preferred' })).toHaveCSS('appearance', 'none');
     await productLinks.getByRole('textbox', { name: 'Product link 1 URL' }).fill('https://example.com/first');
@@ -220,7 +267,7 @@ test.describe('Ingredient create and edit', () => {
     await expect(productLinks.getByRole('textbox', { name: 'Product link 1 URL' })).toHaveValue('https://example.com/first');
     await expect(productLinks.getByRole('textbox', { name: 'Product link 2 URL' })).toHaveValue('');
     await expect(productLinks.getByRole('textbox', { name: 'Product link 3 URL' })).toHaveValue('https://example.com/second');
-    await expect(productLinks.getByRole('checkbox', { name: 'Supports Weight and Quantity purchases' })).toHaveCount(3);
+    await expect(productLinks.getByRole('checkbox', { name: 'Purchase by Weight or Quantity' })).toHaveCount(3);
 
     const firstLink = productLinks.locator('.ingredient-product-link').first();
     const addBox = await firstLink.getByRole('button', { name: 'Add product link' }).boundingBox();
@@ -257,7 +304,7 @@ test.describe('Ingredient create and edit', () => {
 
     const productLinks = page.getByRole('group', { name: 'Product links' });
     await productLinks.getByRole('button', { name: 'Add product link' }).click();
-    const supportsBoth = productLinks.getByRole('checkbox', { name: 'Supports Weight and Quantity purchases' }).first();
+    const supportsBoth = productLinks.getByRole('checkbox', { name: 'Purchase by Weight or Quantity' }).first();
     const preferred = productLinks.getByRole('checkbox', { name: 'Preferred' }).first();
     await expect(supportsBoth).toHaveCSS('appearance', 'none');
     await expect(preferred).toHaveCSS('appearance', 'none');
@@ -446,7 +493,7 @@ test.describe('Ingredient create and edit', () => {
     await addProductLink.click();
     await page.getByRole('textbox', { name: 'Product link 1 URL' }).fill('https://example.com/green-apples');
     await page.getByRole('textbox', { name: 'Variant label (optional)' }).fill('Granny Smith');
-    await page.getByRole('checkbox', { name: 'Supports Weight and Quantity purchases' }).check();
+    await page.getByRole('checkbox', { name: 'Purchase by Weight or Quantity' }).check();
     await page.getByRole('checkbox', { name: 'Preferred' }).check();
     await page.getByText('Nutrition per 100 g', { exact: true }).click();
     await page.getByRole('spinbutton', { name: 'Energy (kcal)' }).fill('52');

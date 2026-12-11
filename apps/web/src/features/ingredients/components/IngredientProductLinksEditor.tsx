@@ -83,7 +83,7 @@ function IngredientProductLinksEditor({
                       ? { ...item, supportsBothPricingMethods: event.currentTarget.checked }
                       : item))}
                 />
-                <span>Supports Weight and Quantity purchases</span>
+                <span>Purchase by Weight or Quantity</span>
               </label>
               <label className="toggle">
                 <input

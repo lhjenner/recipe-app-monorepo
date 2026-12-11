@@ -127,7 +127,7 @@ export default function IngredientServingMetadataEditor({
               />
             </label>
           </div>
-          <label className="ingredient-checkbox">
+          <label className="toggle">
             <input
               type="checkbox"
               checked={value.isAveragePortion}

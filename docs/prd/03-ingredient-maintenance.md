@@ -120,7 +120,7 @@ Each criterion is a Given/When/Then scenario. The **Test Type** column declares 
 | AC-24 | A store row in the form | The user ticks "Not stocked" | The department field is cleared and disabled; saving stores a not-stocked mapping | Unit + BDD + E2E |
 | AC-25 | A store row with no department and "Not stocked" unticked | Saved | No mapping exists for that store (unmapped) | BDD |
 | AC-26 | A mapping or product link referencing an unknown store, chain, category or department ID, or one owned by another user | Saved | `400` Problem Details; nothing is saved | BDD |
-| AC-27 | The Product links section | The user adds a link (chain, URL, optional variant label, optional note, "Supports both pricing methods", "Preferred") or removes one | Links are saved in the order shown | BDD + E2E |
+| AC-27 | The Product links section | The user adds a link (chain, URL, optional variant label, optional note, "Purchase by Weight or Quantity", "Preferred") or removes one | Links are saved in the order shown | BDD + E2E |
 | AC-28 | A product link URL that is not an absolute `https` URL | Saved | `400` Problem Details with a field error | Unit + BDD |
 | AC-29 | More than one link marked Preferred for the same chain | Saved | `400` Problem Details | Unit + BDD |
 | AC-30 | The Nutrition section | The user enters values | Fields are labelled with units (kcal, g, mg) and are all optional; a blank field is stored as `null` (unknown), never `0` | Unit + BDD + E2E |
