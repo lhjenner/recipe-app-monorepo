@@ -233,6 +233,67 @@ test.describe('Ingredient create and edit', () => {
     }
   });
 
+  test('gives the product URL its own full-width row', async ({ page }) => {
+    await mockAuthApi(page, { hasSession: true });
+    await mockEditorLookups(page);
+    await page.goto('/ingredient-maintenance/new');
+    await page.getByRole('button', { name: 'Add product link' }).click();
+    const link = page.locator('.ingredient-product-link');
+
+    for (const width of [320, 390, 700, 701, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      const container = await link.boundingBox();
+      const chain = await link.getByRole('combobox', { name: 'Product link 1 chain' }).boundingBox();
+      const url = await link.getByRole('textbox', { name: 'Product link 1 URL' }).boundingBox();
+      const variant = await link.getByRole('textbox', { name: 'Variant label (optional)' }).boundingBox();
+      const note = await link.getByRole('textbox', { name: 'Note (optional)' }).boundingBox();
+      expect(url!.x).toBeCloseTo(container!.x, 1);
+      expect(url!.y).toBeGreaterThan(chain!.y + chain!.height);
+      expect(variant!.y).toBeGreaterThan(url!.y + url!.height);
+      if (width > 700) {
+        const open = await link.getByRole('button', { name: 'Open product link 1 in new tab' }).boundingBox();
+        expect(open!.x).toBeGreaterThanOrEqual(url!.x + url!.width);
+        expect(open!.x + open!.width).toBeCloseTo(container!.x + container!.width, 1);
+        expect(open!.y + open!.height / 2).toBeCloseTo(url!.y + url!.height / 2, 1);
+        expect(note!.y).toBe(variant!.y);
+      } else {
+        expect(url!.x + url!.width).toBeCloseTo(container!.x + container!.width, 1);
+        await expect(link.getByRole('button', { name: 'Open product link 1 in new tab' })).toBeHidden();
+        expect(note!.y).toBeGreaterThan(variant!.y + variant!.height);
+      }
+    }
+  });
+
+  test('opens a valid product URL in a desktop tab and hides the action on mobile', async ({ page, context }) => {
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await mockAuthApi(page, { hasSession: true });
+    await mockEditorLookups(page);
+    await context.route('https://example.com/**', (route) => route.fulfill({ body: 'Product fixture' }));
+    await page.goto('/ingredient-maintenance/new');
+    await page.getByRole('button', { name: 'Add product link' }).click();
+    const url = page.getByRole('textbox', { name: 'Product link 1 URL' });
+    const unavailable = page.getByRole('button', { name: 'Open product link 1 in new tab' });
+    await expect(unavailable).toBeDisabled();
+    for (const invalid of ['not a URL', 'javascript:alert(1)', 'http://example.com/product']) {
+      await url.fill(invalid);
+      await expect(unavailable).toBeDisabled();
+      await expect(page.getByRole('link', { name: 'Open product link 1 in new tab' })).toHaveCount(0);
+    }
+
+    await url.fill('https://example.com/product-123');
+    const open = page.getByRole('link', { name: 'Open product link 1 in new tab' });
+    await expect(open).toHaveAttribute('target', '_blank');
+    await expect(open).toHaveAttribute('rel', 'noopener noreferrer');
+    const [tab] = await Promise.all([page.waitForEvent('popup'), open.click()]);
+    await expect(tab).toHaveURL('https://example.com/product-123');
+    await tab.close();
+
+    await page.setViewportSize({ width: 700, height: 844 });
+    await expect(open).toBeHidden();
+    await page.setViewportSize({ width: 701, height: 844 });
+    await expect(open).toBeVisible();
+  });
+
   test('lays out desktop fields and inserts product links after the selected link', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 844 });
     await mockAuthApi(page, { hasSession: true });

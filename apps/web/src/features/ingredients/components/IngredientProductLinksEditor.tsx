@@ -1,5 +1,15 @@
+import { useId } from 'react';
+import { ExternalLink } from 'lucide-react';
 import type { SupermarketChain } from '../services/ingredientsApi';
 import type { IngredientEditorState } from '../models/ingredientFormModel';
+
+function isSafeProductUrl(value: string): boolean {
+  if (value !== value.trim() || value.length > 2048 || !URL.canParse(value)) {
+    return false;
+  }
+  const url = new URL(value);
+  return url.protocol === 'https:' && Boolean(url.hostname) && !url.username && !url.password;
+}
 
 interface IngredientProductLinksEditorProps {
   links: IngredientEditorState['productLinks'];
@@ -14,6 +24,7 @@ function IngredientProductLinksEditor({
   errorFor,
   onChange,
 }: IngredientProductLinksEditorProps) {
+  const id = useId();
   const addLink = (afterIndex: number) => onChange([
     ...links.slice(0, afterIndex + 1),
     {
@@ -45,19 +56,44 @@ function IngredientProductLinksEditor({
                   {chains.map((chain) => <option key={chain.id} value={chain.id}>{chain.name}</option>)}
                 </select>
               </label>
-              <label className="ingredient-form-field">
-                <span>Product URL</span>
-                <input
-                  type="url"
-                  aria-label={`Product link ${index + 1} URL`}
-                  value={link.url}
-                  onChange={(event) => onChange(links.map((item, itemIndex) =>
-                    itemIndex === index ? { ...item, url: event.currentTarget.value } : item))}
-                />
+              <div className="ingredient-form-field ingredient-product-url">
+                <label htmlFor={`${id}-product-url-${index}`}>Product URL</label>
+                <div className="ingredient-product-url-control">
+                  <input
+                    id={`${id}-product-url-${index}`}
+                    type="url"
+                    aria-label={`Product link ${index + 1} URL`}
+                    value={link.url}
+                    onChange={(event) => onChange(links.map((item, itemIndex) =>
+                      itemIndex === index ? { ...item, url: event.currentTarget.value } : item))}
+                  />
+                  {isSafeProductUrl(link.url) ? (
+                    <a
+                      className="btn btn-secondary btn-icon ingredient-open-product-link"
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Open product link ${index + 1} in new tab`}
+                      title="Open product link in a new tab"
+                    >
+                      <ExternalLink aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <button
+                      className="btn btn-secondary btn-icon ingredient-open-product-link"
+                      type="button"
+                      aria-label={`Open product link ${index + 1} in new tab`}
+                      title="Enter a valid HTTPS URL to open this product link"
+                      disabled
+                    >
+                      <ExternalLink aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
                 {errorFor(`ProductLinks[${index}].Url`) && (
                   <span className="ingredient-field-error">{errorFor(`ProductLinks[${index}].Url`)}</span>
                 )}
-              </label>
+              </div>
               <label className="ingredient-form-field">
                 <span>Variant label (optional)</span>
                 <input

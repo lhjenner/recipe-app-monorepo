@@ -112,6 +112,17 @@
   gap: 8px;
 }
 
+.ingredient-product-url-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ingredient-product-url-control input {
+  min-width: 0;
+  flex: 1;
+}
+
 .ingredient-nutrition-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -140,6 +151,10 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
+
+  .ingredient-product-url {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 700px) {
@@ -154,6 +169,10 @@
 
   .ingredient-product-link-actions button {
     min-height: 44px;
+  }
+
+  .ingredient-open-product-link {
+    display: none;
   }
 
   .ingredient-nutrition-grid {
