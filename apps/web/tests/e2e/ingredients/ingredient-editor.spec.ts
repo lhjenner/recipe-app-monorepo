@@ -81,7 +81,67 @@ async function mockEditorLookups(page: Parameters<typeof mockAuthApi>[0]) {
 }
 
 test.describe('Ingredient create and edit', () => {
-  test('uses primary mobile container borders without changing desktop or input borders', async ({ page }) => {
+  test('expands sections independently and preserves their values', async ({ page }) => {
+    await mockAuthApi(page, { hasSession: true });
+    await mockEditorLookups(page);
+    await page.goto('/ingredient-maintenance/new');
+
+    const stores = page.getByText('Store departments', { exact: true });
+    const products = page.getByText('Product links', { exact: true });
+    const nutrition = page.getByText('Nutrition per 100 g', { exact: true });
+    const serving = page.getByText('Serving and conversion metadata', { exact: true });
+    const department = page.getByRole('combobox', { name: 'New World Greenmeadows department' });
+    const addLink = page.getByRole('button', { name: 'Add product link' });
+    const energy = page.getByRole('spinbutton', { name: 'Energy (kcal)' });
+    const weight = page.getByRole('spinbutton', { name: 'Recommended serving weight (g)' });
+
+    await expect(department).toBeVisible();
+    await expect(addLink).toBeVisible();
+    await expect(energy).toBeHidden();
+    await expect(weight).toBeHidden();
+    await stores.click();
+    await expect(department).toBeHidden();
+    await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Basil');
+    await expect(department).toBeHidden();
+    await expect(addLink).toBeVisible();
+    await stores.focus();
+    await page.keyboard.press('Enter');
+    await expect(department).toBeVisible();
+    await products.click();
+    await expect(addLink).toBeHidden();
+    await products.click();
+    await expect(addLink).toBeVisible();
+
+    await nutrition.click();
+    await energy.fill('52');
+    await nutrition.click();
+    await expect(energy).toBeHidden();
+    await nutrition.click();
+    await expect(energy).toHaveValue('52');
+    await serving.click();
+    await weight.fill('88');
+    await serving.click();
+    await serving.click();
+    await expect(weight).toHaveValue('88');
+  });
+
+  test('shows validation errors for collapsed sections', async ({ page }) => {
+    await mockAuthApi(page, { hasSession: true });
+    await mockEditorLookups(page);
+    await page.route('**/api/ingredients', (route) => route.fulfill({
+      status: 400,
+      json: {
+        title: 'Validation failed',
+        errors: { 'Serving.RecommendedServingGrams': ['Serving weight must be positive.'] },
+      },
+    }));
+    await page.goto('/ingredient-maintenance/new');
+    await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Basil');
+    await page.getByRole('button', { name: 'Save ingredient' }).click();
+    await expect(page.getByText('Serving weight must be positive.').first()).toBeVisible();
+  });
+
+  test('uses primary container borders without changing input borders', async ({ page }) => {
     await mockAuthApi(page, { hasSession: true });
     await mockEditorLookups(page);
     await page.route('**/api/ingredients/*', (route) => route.fulfill({ json: detail('Basil') }));
@@ -91,16 +151,174 @@ test.describe('Ingredient create and edit', () => {
       await page.evaluate((value) => document.documentElement.dataset.theme = value, theme);
       for (const width of [320, 390, 1280]) {
         await page.setViewportSize({ width, height: 844 });
-        for (const section of await page.getByRole('group').all()) {
-          await expect(section).toHaveCSS('border-color', width <= 700
-            ? 'rgb(74, 124, 89)'
-            : theme === 'light' ? 'rgb(225, 231, 223)' : 'rgb(70, 82, 72)');
+        for (const section of await page.locator('.ingredient-editor fieldset').all()) {
+          await expect(section).toHaveCSS('border-color', 'rgb(74, 124, 89)');
         }
         await expect(page.getByRole('textbox', { name: 'Name', exact: true }))
           .toHaveCSS('border-color', theme === 'light' ? 'rgb(169, 181, 170)' : 'rgb(100, 117, 104)');
       }
     }
   });
+
+  test('lays out desktop fields and inserts product links after the selected link', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await mockAuthApi(page, { hasSession: true });
+    await mockEditorLookups(page);
+    await page.route('**/api/ingredients/*', (route) => route.fulfill({ json: detail('Basil') }));
+    await page.goto('/ingredient-maintenance/00000000-0000-7000-8000-000000000001');
+
+    const name = page.getByRole('textbox', { name: 'Name', exact: true });
+    const category = page.getByRole('combobox', { name: 'Category', exact: true });
+    await expect(name).toHaveValue('Basil');
+    expect((await name.boundingBox())!.y).toBe((await category.boundingBox())!.y);
+
+    const notStocked = page.getByRole('checkbox', { name: 'Not stocked' }).first();
+    const exclude = page.getByRole('checkbox', { name: 'Exclude from grocery list' });
+    const department = page.getByRole('combobox', { name: 'New World Greenmeadows department' });
+    await expect(notStocked).toHaveCSS('appearance', 'none');
+    await expect(exclude).toHaveCSS('appearance', 'none');
+    await notStocked.check();
+    await expect(department).toBeDisabled();
+    await notStocked.uncheck();
+    await expect(department).toBeEnabled();
+
+    const productLinks = page.getByRole('group', { name: 'Product links' });
+    await productLinks.getByRole('button', { name: 'Add product link' }).click();
+    await productLinks.getByRole('textbox', { name: 'Product link 1 URL' }).fill('https://example.com/first');
+    await productLinks.getByRole('button', { name: 'Add product link' }).click();
+    await productLinks.getByRole('textbox', { name: 'Product link 2 URL' }).fill('https://example.com/second');
+    await productLinks.getByRole('button', { name: 'Add product link' }).first().click();
+    await expect(productLinks.getByRole('textbox', { name: 'Product link 1 URL' })).toHaveValue('https://example.com/first');
+    await expect(productLinks.getByRole('textbox', { name: 'Product link 2 URL' })).toHaveValue('');
+    await expect(productLinks.getByRole('textbox', { name: 'Product link 3 URL' })).toHaveValue('https://example.com/second');
+    await expect(productLinks.getByRole('checkbox', { name: 'Supports Weight and Quantity purchases' })).toHaveCount(3);
+
+    const firstLink = productLinks.locator('.ingredient-product-link').first();
+    const addBox = await firstLink.getByRole('button', { name: 'Add product link' }).boundingBox();
+    const removeBox = await firstLink.getByRole('button', { name: 'Remove link' }).boundingBox();
+    expect(addBox!.y).toBe(removeBox!.y);
+    expect(addBox!.x).toBeLessThan(removeBox!.x);
+    await firstLink.getByRole('button', { name: 'Remove link' }).click();
+    await expect(productLinks.getByRole('textbox', { name: 'Product link 2 URL' })).toHaveValue('https://example.com/second');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect((await name.boundingBox())!.y).toBeLessThan((await category.boundingBox())!.y);
+    await expect(notStocked).toHaveCSS('appearance', 'none');
+    await expect(exclude).toHaveCSS('appearance', 'none');
+  });
+
+  test('uses mobile toggles and per-link actions without horizontal overflow', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await mockAuthApi(page, { hasSession: true });
+    await mockEditorLookups(page);
+    await page.goto('/ingredient-maintenance/new');
+
+    const exclude = page.getByRole('checkbox', { name: 'Exclude from grocery list' });
+    const notStocked = page.getByRole('checkbox', { name: 'Not stocked' }).first();
+    const department = page.getByRole('combobox', { name: 'New World Greenmeadows department' });
+    await expect(exclude).toHaveCSS('appearance', 'none');
+    await expect(notStocked).toHaveCSS('appearance', 'none');
+    await exclude.focus();
+    await page.keyboard.press('Space');
+    await expect(exclude).toBeChecked();
+    await notStocked.check();
+    await expect(department).toBeDisabled();
+    await notStocked.uncheck();
+    await expect(department).toBeEnabled();
+
+    const productLinks = page.getByRole('group', { name: 'Product links' });
+    await productLinks.getByRole('button', { name: 'Add product link' }).click();
+    await productLinks.getByRole('textbox', { name: 'Product link 1 URL' }).fill('https://example.com/first');
+    await productLinks.getByRole('button', { name: 'Add product link' }).click();
+    await productLinks.getByRole('textbox', { name: 'Product link 2 URL' }).fill('https://example.com/second');
+
+    for (const width of [320, 390, 700]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(productLinks.getByRole('button', { name: 'Add product link' })).toHaveCount(2);
+      for (const link of await productLinks.locator('.ingredient-product-link').all()) {
+        const container = await link.boundingBox();
+        const add = await link.getByRole('button', { name: 'Add product link' }).boundingBox();
+        const remove = await link.getByRole('button', { name: 'Remove link' }).boundingBox();
+        expect(add!.y).toBe(remove!.y);
+        expect(add!.x).toBeLessThan(remove!.x);
+        expect(add!.x).toBeGreaterThanOrEqual(container!.x);
+        expect(add!.x + add!.width).toBeLessThanOrEqual(remove!.x);
+        expect(remove!.x + remove!.width).toBeLessThanOrEqual(container!.x + container!.width);
+      }
+      await productLinks.getByRole('button', { name: 'Add product link' }).first().click();
+      await expect(productLinks.getByRole('textbox', { name: 'Product link 2 URL' })).toHaveValue('');
+      await expect(productLinks.getByRole('textbox', { name: 'Product link 3 URL' }))
+        .toHaveValue('https://example.com/second');
+      await productLinks.getByRole('button', { name: 'Remove link' }).nth(1).click();
+    }
+
+    await productLinks.getByRole('button', { name: 'Remove link' }).first().click();
+    await productLinks.getByRole('button', { name: 'Remove link' }).click();
+    await expect(productLinks.getByRole('button', { name: 'Add product link' })).toHaveCount(1);
+    await productLinks.getByRole('button', { name: 'Add product link' }).click();
+    await expect(productLinks.getByRole('textbox', { name: 'Product link 1 URL' })).toBeVisible();
+  });
+
+  for (const saveNotStocked of [false, true]) {
+    test(`restores departments before saving with not stocked ${saveNotStocked ? 'on' : 'off'}`, async ({ page }) => {
+      await mockAuthApi(page, { hasSession: true });
+      await mockEditorLookups(page);
+      const fruitId = '00000000-0000-7000-8000-000000000041';
+      const bakingId = '00000000-0000-7000-8000-000000000042';
+      await page.route('**/api/departments', (route) => route.fulfill({
+        json: [{ id: fruitId, name: 'Fruit' }, { id: bakingId, name: 'Baking' }],
+      }));
+      let submitted: Record<string, unknown> | null = null;
+      const base = detail('Basil');
+      const ingredient = {
+        ...base,
+        storeMappings: base.storeMappings.map((mapping, index) => index === 0
+          ? { ...mapping, state: 'mapped', departmentId: fruitId, departmentName: 'Fruit' }
+          : mapping),
+      };
+      await page.route('**/api/ingredients/*', (route) => {
+        if (route.request().method() === 'PUT') {
+          submitted = route.request().postDataJSON() as Record<string, unknown>;
+        }
+        return route.fulfill({ json: ingredient });
+      });
+      await page.route('**/api/ingredients?**', (route) => route.fulfill({
+        json: { items: [], totalCount: 0, page: 1, pageSize: 25 },
+      }));
+
+      await page.goto('/ingredient-maintenance/00000000-0000-7000-8000-000000000001');
+      const firstDepartment = page.getByRole('combobox', { name: 'New World Greenmeadows department' });
+      const secondDepartment = page.getByRole('combobox', { name: "Pak'n Save Tamatea department" });
+      const toggles = page.getByRole('checkbox', { name: 'Not stocked' });
+      await expect(firstDepartment).toHaveValue('Fruit');
+      await secondDepartment.click();
+      await page.getByRole('listbox', { name: "Pak'n Save Tamatea department" })
+        .getByRole('option', { name: 'Baking' }).click();
+
+      await toggles.nth(0).check();
+      await toggles.nth(1).check();
+      await expect(firstDepartment).toHaveValue('');
+      await expect(secondDepartment).toHaveValue('');
+      await expect(firstDepartment).toBeDisabled();
+      await toggles.nth(0).uncheck();
+      await toggles.nth(1).uncheck();
+      await expect(firstDepartment).toHaveValue('Fruit');
+      await expect(secondDepartment).toHaveValue('Baking');
+      if (saveNotStocked) {
+        await toggles.nth(0).check();
+      }
+
+      await page.getByRole('button', { name: 'Save ingredient' }).click();
+      await expect(page.getByRole('heading', { name: 'Ingredient Maintenance' })).toBeVisible();
+      expect(submitted).toMatchObject({
+        storeMappings: [
+          { storeId: newWorldStoreId, departmentId: saveNotStocked ? null : fruitId, isNotStocked: saveNotStocked },
+          { storeId: pakNSaveStoreId, departmentId: bakingId, isNotStocked: false },
+          { storeId: woolworthsStoreId, departmentId: null, isNotStocked: false },
+        ],
+      });
+    });
+  }
 
   test('preserves newer edits when lookup creation finishes', async ({ page }) => {
     await mockAuthApi(page, { hasSession: true });
@@ -189,7 +407,9 @@ test.describe('Ingredient create and edit', () => {
     await addProductLink.click();
     await page.getByRole('textbox', { name: 'Product link 1 URL' }).fill('https://example.com/green-apples');
     await page.getByRole('textbox', { name: 'Variant label (optional)' }).fill('Granny Smith');
+    await page.getByText('Nutrition per 100 g', { exact: true }).click();
     await page.getByRole('spinbutton', { name: 'Energy (kcal)' }).fill('52');
+    await page.getByText('Serving and conversion metadata', { exact: true }).click();
     await page.getByRole('spinbutton', { name: 'Recommended serving weight (g)' }).fill('88');
     await page.getByRole('textbox', { name: 'Recommended serving label' }).fill('2 Slices');
     await page.getByRole('spinbutton', { name: 'Count per serving' }).fill('2');

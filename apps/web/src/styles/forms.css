@@ -16,7 +16,7 @@
   gap: 16px;
   min-width: 0;
   padding: 18px;
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--color-primary);
   border-radius: 6px;
   background: var(--color-surface);
 }
@@ -24,6 +24,17 @@
 .ingredient-editor legend {
   padding-inline: 8px;
   font-weight: var(--font-weight-semibold);
+}
+
+.ingredient-editor summary {
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.ingredient-accordion-content {
+  display: grid;
+  gap: 16px;
+  padding-top: 16px;
 }
 
 .ingredient-form-field,
@@ -77,6 +88,43 @@
   min-height: 32px;
 }
 
+.ingredient-details-fields {
+  display: grid;
+  gap: 16px;
+}
+
+.ingredient-toggle input {
+  appearance: none;
+  width: 40px;
+  height: 24px;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 12px;
+  background: var(--color-muted-surface);
+  cursor: pointer;
+}
+
+.ingredient-toggle input::before {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+  transition: transform 150ms ease;
+}
+
+.ingredient-toggle input:checked {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
+.ingredient-toggle input:checked::before {
+  background: var(--color-on-brand);
+  transform: translateX(16px);
+}
+
 .ingredient-store-editor,
 .ingredient-product-link {
   display: grid;
@@ -92,8 +140,11 @@
   margin: 0;
 }
 
-.ingredient-product-link .ingredient-remove-link {
-  justify-self: start;
+.ingredient-product-link-actions {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .ingredient-nutrition-grid {
@@ -119,15 +170,26 @@
   gap: 12px;
 }
 
+@media (min-width: 701px) {
+  .ingredient-details-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
 @media (max-width: 700px) {
   .ingredient-editor fieldset {
     padding: 14px;
-    border-color: var(--color-primary);
   }
 
   .ingredient-store-editor,
   .ingredient-product-link {
     grid-template-columns: 1fr;
+  }
+
+  .ingredient-toggle,
+  .ingredient-product-link-actions button {
+    min-height: 44px;
   }
 
   .ingredient-nutrition-grid {

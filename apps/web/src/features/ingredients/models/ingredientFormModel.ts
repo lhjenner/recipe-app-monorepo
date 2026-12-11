@@ -194,7 +194,9 @@ export function ingredientWriteRequest(
       },
       storeMappings: stores.map((store) => ({
         storeId: store.id,
-        departmentId: state.stores[store.id]?.departmentId ?? null,
+        departmentId: state.stores[store.id]?.isNotStocked
+          ? null
+          : state.stores[store.id]?.departmentId ?? null,
         isNotStocked: state.stores[store.id]?.isNotStocked ?? false,
       })),
       productLinks: state.productLinks.map((link) => ({
