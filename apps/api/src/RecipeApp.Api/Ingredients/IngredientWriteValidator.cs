@@ -99,7 +99,7 @@ internal static class IngredientWriteValidator
             countPerServing,
             100_000,
             "Serving.CountPerServing",
-            "Count per serving must be positive.",
+            "Pieces per serve must be positive.",
             errors);
         CheckPositiveDecimal(
             gramsPerMl,
@@ -124,7 +124,7 @@ internal static class IngredientWriteValidator
         if (hasCount != hasCountUnit)
         {
             Add(errors, "Serving.CountPerServing",
-                "Count per serving and count unit must be supplied together.");
+                "Pieces per serve and count unit must be supplied together.");
         }
         if ((hasCount || hasCountUnit) && recommendedServingGrams is null)
         {

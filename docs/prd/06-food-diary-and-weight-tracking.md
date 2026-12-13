@@ -137,6 +137,7 @@ These fill details not explicitly settled during planning. For S5 (#98), P1, P4,
 ### 6.2 Recommended servings and generic items
 
 - An Ingredient may have one positive recommended-serving weight in edible grams, with an optional descriptive label such as "2 slices", "50 g custard", "1 bar" or "1 average banana".
+- The ingredient editor labels count per serving as "Pieces per serve" and does not edit the descriptive serving label; existing labels are preserved on save. Egg, Onion, Banana and Avocado are not new count-unit choices, but previously saved values remain available on their ingredients.
 - A serving multiplier converts through that saved weight. Changing the multiplier does not change the stored per-100-g nutrition.
 - Store optional structured count-per-serving and count-unit data when count conversion is needed. A label alone is not machine-readable: "2 slices = 88 g" needs a count of 2 and a slice unit to resolve a Recipe using 3 slices.
 - Keep generic default/average weights on the owner-scoped Ingredient serving record, not in a second competing nutrition table. Record a source and identify average portions as estimates. Weights exclude inedible peel, stones or packaging unless the description explicitly states otherwise.

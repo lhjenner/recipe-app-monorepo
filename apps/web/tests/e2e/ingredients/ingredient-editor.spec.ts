@@ -114,8 +114,7 @@ test.describe('Ingredient create and edit', () => {
 
     const stores = page.getByText('Store departments', { exact: true });
     const products = page.getByText('Product links', { exact: true });
-    const nutrition = page.getByText('Nutrition per 100 g', { exact: true });
-    const serving = page.getByText('Serving and conversion metadata', { exact: true });
+    const nutrition = page.getByText('Nutrition', { exact: true });
     const department = page.getByRole('combobox', { name: 'New World Greenmeadows department' });
     const addLink = page.getByRole('button', { name: 'Add product link' });
     const energy = page.getByRole('spinbutton', { name: 'Energy (kcal)' });
@@ -140,14 +139,59 @@ test.describe('Ingredient create and edit', () => {
 
     await nutrition.click();
     await energy.fill('52');
+    await weight.fill('88');
     await nutrition.click();
     await expect(energy).toBeHidden();
+    await expect(weight).toBeHidden();
     await nutrition.click();
     await expect(energy).toHaveValue('52');
-    await serving.click();
+    await expect(weight).toHaveValue('88');
+  });
+
+  test('combines nutrition and serving fields on desktop without changing mobile', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await mockAuthApi(page, { hasSession: true });
+    await mockEditorLookups(page);
+    await page.goto('/ingredient-maintenance/new');
+
+    const energy = page.getByRole('spinbutton', { name: 'Energy (kcal)' });
+    const weight = page.getByRole('spinbutton', { name: 'Recommended serving weight (g)' });
+    await expect(energy).toBeHidden();
+    await expect(weight).toBeHidden();
+    await page.getByText('Nutrition', { exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Per 100 g' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Serving and conversion' })).toBeVisible();
+    const energyBox = await energy.boundingBox();
+    const weightBox = await weight.boundingBox();
+    let previous = energyBox!;
+    for (const name of [
+      'Protein (g)', 'Carbohydrate (g)', 'Sugar (g)', 'Fat (g)',
+      'Saturated fat (g)', 'Fibre (g)', 'Sodium (mg)',
+    ]) {
+      const current = (await page.getByRole('spinbutton', { name, exact: true }).boundingBox())!;
+      expect(current.x).toBeCloseTo(energyBox!.x, 1);
+      expect(current.y).toBeGreaterThan(previous.y + previous.height);
+      previous = current;
+    }
+    expect(weightBox!.x).toBeGreaterThan(energyBox!.x + energyBox!.width);
+    await energy.fill('52');
     await weight.fill('88');
-    await serving.click();
-    await serving.click();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByText('Nutrition per 100 g', { exact: true })).toBeVisible();
+    await expect(page.getByText('Serving and conversion metadata', { exact: true })).toBeVisible();
+    await page.getByText('Nutrition per 100 g', { exact: true }).click();
+    await expect(energy).toHaveValue('52');
+    await expect(weight).toBeHidden();
+    await page.getByText('Serving and conversion metadata', { exact: true }).click();
+    await expect(weight).toHaveValue('88');
+    const protein = await page.getByRole('spinbutton', { name: 'Protein (g)' }).boundingBox();
+    const mobileEnergy = await energy.boundingBox();
+    expect(protein!.y).toBe(mobileEnergy!.y);
+    expect(protein!.x).toBeGreaterThan(mobileEnergy!.x);
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await page.getByText('Nutrition', { exact: true }).click();
+    await expect(energy).toHaveValue('52');
     await expect(weight).toHaveValue('88');
   });
 
@@ -167,6 +211,44 @@ test.describe('Ingredient create and edit', () => {
     await expect(page.getByText('Serving weight must be positive.').first()).toBeVisible();
   });
 
+  for (const [foodUnit, label] of [['egg', 'Egg'], ['onion', 'Onion'], ['banana', 'Banana'], ['avocado', 'Avocado']]) {
+    test(`preserves existing serving labels and ${foodUnit} units when editing`, async ({ page }) => {
+      await mockAuthApi(page, { hasSession: true });
+      await mockEditorLookups(page);
+      let submitted: Record<string, unknown> | null = null;
+      await page.route('**/api/ingredients/*', (route) => {
+        if (route.request().method() === 'PUT') {
+          submitted = route.request().postDataJSON() as Record<string, unknown>;
+        }
+        return route.fulfill({ json: {
+          ...detail('Banana'),
+          serving: {
+            recommendedServingGrams: 100,
+            recommendedServingLabel: 'One banana',
+            countPerServing: 1,
+            countUnit: foodUnit,
+          },
+        } });
+      });
+      await page.route('**/api/ingredients?**', (route) => route.fulfill({
+        json: { items: [], totalCount: 0, page: 1, pageSize: 25 },
+      }));
+
+      await page.goto('/ingredient-maintenance/00000000-0000-7000-8000-000000000001');
+      await page.getByText('Nutrition', { exact: true }).click();
+      await expect(page.getByRole('textbox', { name: 'Recommended serving label' })).toHaveCount(0);
+      await expect(page.getByRole('spinbutton', { name: 'Pieces per serve' })).toHaveValue('1');
+      const unit = page.getByRole('combobox', { name: 'Count unit' });
+      await expect(unit).toHaveValue(foodUnit);
+      await expect(unit.locator('option:checked')).toHaveText(`${label} (existing)`);
+      await page.getByRole('button', { name: 'Save ingredient' }).click();
+      await expect(page.getByRole('heading', { name: 'Ingredient Maintenance' })).toBeVisible();
+      expect(submitted).toMatchObject({
+        serving: { recommendedServingLabel: 'One banana', countPerServing: 1, countUnit: foodUnit },
+      });
+    });
+  }
+
   test('uses primary container borders without changing input borders', async ({ page }) => {
     await mockAuthApi(page, { hasSession: true });
     await mockEditorLookups(page);
@@ -177,6 +259,7 @@ test.describe('Ingredient create and edit', () => {
       await page.evaluate((value) => document.documentElement.dataset.theme = value, theme);
       for (const width of [320, 390, 1280]) {
         await page.setViewportSize({ width, height: 844 });
+        await expect(page.locator('.ingredient-editor fieldset')).toHaveCount(width <= 700 ? 5 : 4);
         for (const section of await page.locator('.ingredient-editor fieldset').all()) {
           await expect(section).toHaveCSS('border-color', 'rgb(74, 124, 89)');
         }
@@ -191,7 +274,7 @@ test.describe('Ingredient create and edit', () => {
     await mockEditorLookups(page);
     await page.goto('/ingredient-maintenance/new');
     await page.getByRole('button', { name: 'Add product link' }).click();
-    await page.getByText('Serving and conversion metadata', { exact: true }).click();
+    await page.getByText('Nutrition', { exact: true }).click();
     const averagePortion = page.getByRole('checkbox', { name: 'Average portion estimate' });
     await expect(averagePortion).toHaveCSS('appearance', 'none');
     await averagePortion.focus();
@@ -200,6 +283,13 @@ test.describe('Ingredient create and edit', () => {
 
     for (const width of [320, 390, 700, 701, 1280]) {
       await page.setViewportSize({ width, height: 844 });
+      const sectionName = width <= 700 ? 'Serving and conversion metadata' : 'Nutrition';
+      const section = page.getByRole('group', { name: sectionName, exact: true });
+      await expect(section).toBeVisible();
+      const details = section.locator('details');
+      if (await details.getAttribute('open') === null) {
+        await details.locator('summary').click();
+      }
       for (const name of [
         'Exclude from grocery list', 'Not stocked', 'Preferred',
         'Purchase by Weight or Quantity', 'Average portion estimate',
@@ -556,13 +646,16 @@ test.describe('Ingredient create and edit', () => {
     await page.getByRole('textbox', { name: 'Variant label (optional)' }).fill('Granny Smith');
     await page.getByRole('checkbox', { name: 'Purchase by Weight or Quantity' }).check();
     await page.getByRole('checkbox', { name: 'Preferred' }).check();
-    await page.getByText('Nutrition per 100 g', { exact: true }).click();
+    await page.getByText('Nutrition', { exact: true }).click();
     await page.getByRole('spinbutton', { name: 'Energy (kcal)' }).fill('52');
-    await page.getByText('Serving and conversion metadata', { exact: true }).click();
     await page.getByRole('spinbutton', { name: 'Recommended serving weight (g)' }).fill('88');
-    await page.getByRole('textbox', { name: 'Recommended serving label' }).fill('2 Slices');
-    await page.getByRole('spinbutton', { name: 'Count per serving' }).fill('2');
-    await page.getByRole('combobox', { name: 'Count unit' }).selectOption('slice');
+    await expect(page.getByRole('textbox', { name: 'Recommended serving label' })).toHaveCount(0);
+    await page.getByRole('spinbutton', { name: 'Pieces per serve' }).fill('2');
+    const countUnit = page.getByRole('combobox', { name: 'Count unit' });
+    await expect(countUnit.locator('option')).toHaveText([
+      'Not set', 'Piece', 'Item', 'Whole', 'Slice', 'Bar', 'Tin', 'Can', 'Bunch', 'Clove',
+    ]);
+    await countUnit.selectOption('slice');
     await page.getByRole('spinbutton', { name: 'Density (g/ml)' }).fill('1');
     await page.getByRole('textbox', { name: 'Serving or conversion source' }).fill('Synthetic fixture');
     await page.getByRole('checkbox', { name: 'Average portion estimate' }).check();
@@ -577,7 +670,7 @@ test.describe('Ingredient create and edit', () => {
       nutrition: { energyKcal: 52 },
       serving: {
         recommendedServingGrams: 88,
-        recommendedServingLabel: '2 Slices',
+        recommendedServingLabel: null,
         countPerServing: 2,
         countUnit: 'slice',
         gramsPerMl: 1,

@@ -123,7 +123,7 @@ Each criterion is a Given/When/Then scenario. The **Test Type** column declares 
 | AC-27 | The Product links section | The user adds a link (chain, URL, optional variant label, optional note, "Purchase by Weight or Quantity", "Preferred") or removes one | Links are saved in the order shown | BDD + E2E |
 | AC-28 | A product link URL that is not an absolute `https` URL | Saved | `400` Problem Details with a field error | Unit + BDD |
 | AC-29 | More than one link marked Preferred for the same chain | Saved | `400` Problem Details | Unit + BDD |
-| AC-30 | The Nutrition section | The user enters values | Fields are labelled with units (kcal, g, mg) and are all optional; a blank field is stored as `null` (unknown), never `0` | Unit + BDD + E2E |
+| AC-30 | The Nutrition section | The user enters values | On desktop, per-100 g values appear in a vertical list beside serving and conversion fields within one Nutrition accordion. Fields are labelled with units (kcal, g, mg) and are all optional; a blank field is stored as `null` (unknown), never `0` | Unit + BDD + E2E |
 | AC-31 | Nutrition values | Saved with any negative value, energy over 900 kcal, sodium over 40,000 mg, any gram value over 100, saturated fat greater than fat, or sugar greater than carbohydrate | `400` Problem Details identifying each failing field | Unit + BDD |
 | AC-32 | Any nutrition value changes | Saved | `NutritionUpdatedAtUtc` is set to the server time; it is unchanged if no nutrition value changed. The user may edit `NutritionSource` (free text, e.g. "woolworths", "manual") | Unit + BDD |
 | AC-33 | The "Exclude from grocery list" checkbox | Toggled and saved | `ExcludeFromGroceryList` is persisted and shown on reload | BDD + E2E |

@@ -1,12 +1,8 @@
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import LookupTypeahead from './LookupTypeahead';
 import IngredientProductLinksEditor from './IngredientProductLinksEditor';
-import IngredientServingMetadataEditor from './IngredientServingMetadataEditor';
-import {
-  nutritionFields,
-  type IngredientEditorState,
-  type NutritionField,
-} from '../models/ingredientFormModel';
+import IngredientNutritionEditor from './IngredientNutritionEditor';
+import type { IngredientEditorState } from '../models/ingredientFormModel';
 import type {
   LookupValue,
   SupermarketChain,
@@ -56,10 +52,6 @@ function IngredientEditor({
       ...current,
       stores: { ...current.stores, [storeId]: { ...current.stores[storeId], ...changes } },
     }));
-  }
-
-  function updateNutrition(field: NutritionField, next: string) {
-    onChange((current) => ({ ...current, nutrition: { ...current.nutrition, [field]: next } }));
   }
 
   return (
@@ -170,42 +162,7 @@ function IngredientEditor({
         onChange={(productLinks) => onChange((current) => ({ ...current, productLinks }))}
       />
 
-      <fieldset aria-label="Nutrition per 100 g">
-        <details>
-          <summary>Nutrition per 100 g</summary>
-          <div className="ingredient-accordion-content">
-            <div className="ingredient-nutrition-grid">
-              {nutritionFields.map(([field, label]) => (
-                <label className="ingredient-form-field" key={field}>
-                  <span>{label}</span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="any"
-                    value={value.nutrition[field]}
-                    onChange={(event) => updateNutrition(field, event.currentTarget.value)}
-                  />
-                  {errorFor(`Nutrition.${field}`) && (
-                    <span className="ingredient-field-error">{errorFor(`Nutrition.${field}`)}</span>
-                  )}
-                </label>
-              ))}
-            </div>
-            <label className="ingredient-form-field">
-              <span>Nutrition source (optional)</span>
-              <input
-                value={value.nutritionSource}
-                onChange={(event) => {
-                  const nutritionSource = event.currentTarget.value;
-                  onChange((current) => ({ ...current, nutritionSource }));
-                }}
-              />
-            </label>
-          </div>
-        </details>
-      </fieldset>
-
-      <IngredientServingMetadataEditor
+      <IngredientNutritionEditor
         value={value}
         errorFor={errorFor}
         onChange={onChange}
