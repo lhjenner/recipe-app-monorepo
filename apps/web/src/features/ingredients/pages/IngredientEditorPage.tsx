@@ -138,7 +138,23 @@ function IngredientEditorSession({
           return department;
         }}
         onCancel={session.cancel}
-        onSubmit={(event) => void session.submit(event)}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void (async () => {
+            if (session.form.servingUnit === 'ml'
+              && session.form.recommendedServingMl.trim()
+              && !session.form.gramsPerMl.trim()
+              && !await confirm({
+                title: 'Grams per millilitre missing',
+                message: 'Nutrition calculations for this serving need grams per millilitre. You can add it later.',
+                confirmLabel: 'Save anyway',
+                cancelLabel: 'Return to editing',
+              })) {
+              return;
+            }
+            await session.submit(event);
+          })();
+        }}
       />
       <ConfirmDialog
         open={blocker.state === 'blocked'}

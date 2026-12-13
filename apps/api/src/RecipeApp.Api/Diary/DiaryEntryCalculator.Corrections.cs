@@ -51,6 +51,7 @@ public static partial class DiaryEntryCalculator
                         NormalizedName = ingredient.Name.ToLowerInvariant(), Version = ingredient.Version,
                         Nutrition = ingredient.NutritionPer100G is decimal kcal ? new NutritionPer100g { EnergyKcal = kcal } : null,
                         RecommendedServingGrams = serving.RecommendedServingGrams,
+                        RecommendedServingMl = serving.RecommendedServingMl,
                         RecommendedServingLabel = serving.RecommendedServingLabel,
                         CountPerServing = serving.CountPerServing, CountUnit = serving.CountUnit,
                         GramsPerMl = serving.GramsPerMl, ServingSource = serving.ServingSource,

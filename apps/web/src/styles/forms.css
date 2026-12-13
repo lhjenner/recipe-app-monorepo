@@ -45,6 +45,7 @@
 
 /* :where() keeps these at class-level specificity so dropdowns.css can add the chevron. */
 .ingredient-form-field :where(input, select),
+.ingredient-serving-amount > input,
 .ingredient-lookup-field :where(input) {
   width: 100%;
   min-height: 40px;
@@ -135,6 +136,76 @@
   gap: 12px;
 }
 
+.ingredient-serving-amount {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'label .'
+    'amount unit'
+    'error .';
+  column-gap: 8px;
+  row-gap: 6px;
+  align-items: end;
+}
+
+.ingredient-serving-amount > label {
+  grid-area: label;
+}
+
+.ingredient-serving-amount > input {
+  grid-area: amount;
+  min-width: 0;
+}
+
+.ingredient-serving-amount > .ingredient-field-error {
+  grid-area: error;
+}
+
+.ingredient-serving-density {
+  padding-top: 12px;
+}
+
+.ingredient-serving-unit {
+  grid-area: unit;
+  display: flex;
+  min-height: 40px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.ingredient-serving-unit label {
+  position: relative;
+  display: flex;
+  cursor: pointer;
+}
+
+.ingredient-serving-unit input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.ingredient-serving-unit span {
+  display: grid;
+  min-width: 42px;
+  place-items: center;
+  padding: 8px;
+}
+
+.ingredient-serving-unit input:checked + span {
+  background: var(--color-primary);
+  color: var(--color-surface);
+}
+
+.ingredient-serving-unit input:focus-visible + span {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
 .ingredient-serving-content,
 .ingredient-nutrition-section {
   display: grid;
@@ -180,6 +251,10 @@
 }
 
 @media (max-width: 700px) {
+  .ingredient-serving-amount > label {
+    grid-column: 1 / -1;
+  }
+
   .ingredient-editor fieldset {
     padding: 14px;
   }
@@ -207,5 +282,17 @@
 
   .ingredient-lookup-field {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 400px) {
+  .ingredient-serving-amount > label {
+    font-size: var(--font-size-sm);
+  }
+}
+
+@media (max-width: 360px) {
+  .ingredient-serving-amount > label {
+    font-size: 13px;
   }
 }

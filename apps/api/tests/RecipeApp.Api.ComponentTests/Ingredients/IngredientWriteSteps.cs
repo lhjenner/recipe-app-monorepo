@@ -34,6 +34,57 @@ public sealed class IngredientWriteSteps(ApiAuthContext context)
             }
         });
 
+    [When("I create an ingredient with a volume serving and no density")]
+    public Task WhenICreateAnIngredientWithAVolumeServingAndNoDensity() =>
+        SendAsync(new
+        {
+            name = "Milk",
+            serving = new { recommendedServingMl = 200, countPerServing = 1, countUnit = "item", isAveragePortion = true }
+        });
+
+    [When("I create an ingredient with both serving weight and volume")]
+    public Task WhenICreateAnIngredientWithBothServingWeightAndVolume() =>
+        SendAsync(new { name = "Milk", serving = new { recommendedServingGrams = 180, recommendedServingMl = 200 } });
+
+    [Then("the volume serving and count conversion are preserved when reloaded")]
+    public async Task ThenVolumeServingAndCountConversionArePreservedWhenReloaded()
+    {
+        context.Response!.StatusCode.Should().Be(HttpStatusCode.Created);
+        var response = await context.Client.GetAsync(context.Response.Headers.Location);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var serving = document.RootElement.GetProperty("serving");
+        serving.GetProperty("recommendedServingMl").GetDecimal().Should().Be(200);
+        serving.GetProperty("recommendedServingGrams").ValueKind.Should().Be(JsonValueKind.Null);
+        serving.GetProperty("gramsPerMl").ValueKind.Should().Be(JsonValueKind.Null);
+        serving.GetProperty("countPerServing").GetDecimal().Should().Be(1);
+        serving.GetProperty("isAveragePortion").GetBoolean().Should().BeTrue();
+    }
+
+    [When("I add a density to the saved volume serving")]
+    public async Task WhenIAddADensityToTheSavedVolumeServing()
+    {
+        using var created = JsonDocument.Parse(await context.Response!.Content.ReadAsStringAsync());
+        var id = created.RootElement.GetProperty("id").GetGuid();
+        var version = created.RootElement.GetProperty("version").GetUInt32();
+        context.ScenarioIngredientId = id;
+        context.Response = await context.Client.PutAsJsonAsync($"/api/ingredients/{id}", new
+        {
+            name = "Milk", version,
+            serving = new { recommendedServingMl = 200, gramsPerMl = 1.03m, countPerServing = 1, countUnit = "item", isAveragePortion = true }
+        });
+    }
+
+    [Then("the reloaded volume serving has the new density")]
+    public async Task ThenTheReloadedVolumeServingHasTheNewDensity()
+    {
+        context.Response!.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var document = await GetIngredientAsync();
+        var serving = document.RootElement.GetProperty("serving");
+        serving.GetProperty("recommendedServingMl").GetDecimal().Should().Be(200);
+        serving.GetProperty("gramsPerMl").GetDecimal().Should().Be(1.03m);
+    }
+
     [Then("the ingredient is created with a version 7 ID and a location")]
     public async Task ThenIngredientIsCreatedWithVersionSevenIdAndLocation()
     {

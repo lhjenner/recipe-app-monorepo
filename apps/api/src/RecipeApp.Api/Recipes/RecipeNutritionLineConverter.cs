@@ -60,7 +60,8 @@ internal static class RecipeNutritionLineConverter
             ingredient.CountUnit,
             ingredient.GramsPerMl,
             ingredient.ServingSource,
-            ingredient.IsAveragePortion);
+            ingredient.IsAveragePortion,
+            ingredient.RecommendedServingMl);
 
     private static IngredientConversionResult Unresolved(string reason) =>
         new(IngredientConversionStatus.Unresolved, null, null, null, reason);

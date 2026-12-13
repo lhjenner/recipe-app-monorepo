@@ -23,7 +23,8 @@ public sealed record IngredientServingRequest(
     string? CountUnit,
     decimal? GramsPerMl,
     string? ServingSource,
-    bool IsAveragePortion);
+    bool IsAveragePortion,
+    decimal? RecommendedServingMl = null);
 
 public sealed record IngredientNutritionRequest(
     decimal? EnergyKcal,

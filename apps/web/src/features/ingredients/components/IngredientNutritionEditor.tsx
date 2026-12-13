@@ -1,5 +1,6 @@
 import { useId, type Dispatch, type SetStateAction } from 'react';
 import { useIsMobile } from '../../../shared/hooks/useIsMobile';
+import { useIngredientAccordionState } from '../hooks/useIngredientAccordionState';
 import { nutritionFields, type IngredientEditorState } from '../models/ingredientFormModel';
 import IngredientServingMetadataEditor from './IngredientServingMetadataEditor';
 
@@ -12,6 +13,7 @@ interface IngredientNutritionEditorProps {
 export default function IngredientNutritionEditor({ value, errorFor, onChange }: IngredientNutritionEditorProps) {
   const isMobile = useIsMobile();
   const sectionId = useId();
+  const accordion = useIngredientAccordionState();
   const nutritionFieldsContent = (
     <>
       <div className="ingredient-nutrition-grid">
@@ -50,21 +52,28 @@ export default function IngredientNutritionEditor({ value, errorFor, onChange }:
   if (isMobile) {
     return (
       <>
-        <fieldset key="mobile-nutrition" aria-label="Nutrition per 100 g">
-          <details>
-            <summary>Nutrition per 100 g</summary>
+        <fieldset key={`mobile-nutrition-${accordion.resetVersion}`} aria-label="Nutrition per 100 g">
+          <details open={accordion.mobileNutritionOpen}>
+            <summary onClick={accordion.rememberMobileNutrition}>Nutrition per 100 g</summary>
             <div className="ingredient-accordion-content">{nutritionFieldsContent}</div>
           </details>
         </fieldset>
-        <IngredientServingMetadataEditor value={value} errorFor={errorFor} onChange={onChange} />
+        <IngredientServingMetadataEditor
+          key={`mobile-serving-${accordion.resetVersion}`}
+          value={value}
+          errorFor={errorFor}
+          onChange={onChange}
+          initiallyOpen={accordion.mobileServingOpen}
+          onSummaryClick={accordion.rememberMobileServing}
+        />
       </>
     );
   }
 
   return (
-    <fieldset key="desktop-nutrition" aria-label="Nutrition">
-      <details>
-        <summary>Nutrition</summary>
+    <fieldset key={`desktop-nutrition-${accordion.resetVersion}`} aria-label="Nutrition">
+      <details open={accordion.desktopOpen}>
+        <summary onClick={accordion.rememberDesktop}>Nutrition</summary>
         <div className="ingredient-accordion-content ingredient-nutrition-sections">
           <section className="ingredient-nutrition-section" aria-labelledby={`${sectionId}-per-100g`}>
             <h3 id={`${sectionId}-per-100g`}>Per 100 g</h3>

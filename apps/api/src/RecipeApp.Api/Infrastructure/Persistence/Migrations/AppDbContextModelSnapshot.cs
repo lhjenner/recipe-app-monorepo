@@ -829,6 +829,10 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<decimal?>("RecommendedServingMl")
+                        .HasPrecision(9, 3)
+                        .HasColumnType("numeric(9,3)");
+
                     b.Property<string>("ServingSource")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
@@ -858,17 +862,21 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Ingredients", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Ingredients_AverageRequiresServing", "\"IsAveragePortion\" = FALSE OR \"RecommendedServingGrams\" IS NOT NULL");
+                            t.HasCheckConstraint("CK_Ingredients_AverageRequiresServing", "\"IsAveragePortion\" = FALSE OR \"RecommendedServingGrams\" IS NOT NULL OR \"RecommendedServingMl\" IS NOT NULL");
 
                             t.HasCheckConstraint("CK_Ingredients_CountPair", "(\"CountPerServing\" IS NULL) = (\"CountUnit\" IS NULL)");
 
                             t.HasCheckConstraint("CK_Ingredients_CountPerServingPositive", "\"CountPerServing\" IS NULL OR (\"CountPerServing\" > 0 AND \"CountPerServing\" <= 100000)");
 
-                            t.HasCheckConstraint("CK_Ingredients_CountRequiresServing", "\"CountPerServing\" IS NULL OR \"RecommendedServingGrams\" IS NOT NULL");
+                            t.HasCheckConstraint("CK_Ingredients_CountRequiresServing", "\"CountPerServing\" IS NULL OR \"RecommendedServingGrams\" IS NOT NULL OR \"RecommendedServingMl\" IS NOT NULL");
 
                             t.HasCheckConstraint("CK_Ingredients_GramsPerMlPositive", "\"GramsPerMl\" IS NULL OR (\"GramsPerMl\" > 0 AND \"GramsPerMl\" <= 100)");
 
+                            t.HasCheckConstraint("CK_Ingredients_RecommendedServingMlPositive", "\"RecommendedServingMl\" IS NULL OR (\"RecommendedServingMl\" > 0 AND \"RecommendedServingMl\" <= 100000)");
+
                             t.HasCheckConstraint("CK_Ingredients_RecommendedServingPositive", "\"RecommendedServingGrams\" IS NULL OR (\"RecommendedServingGrams\" > 0 AND \"RecommendedServingGrams\" <= 100000)");
+
+                            t.HasCheckConstraint("CK_Ingredients_ServingUnitExclusive", "\"RecommendedServingGrams\" IS NULL OR \"RecommendedServingMl\" IS NULL");
                         });
                 });
 

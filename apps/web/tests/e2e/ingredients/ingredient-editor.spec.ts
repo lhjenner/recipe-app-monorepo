@@ -81,6 +81,173 @@ async function mockEditorLookups(page: Parameters<typeof mockAuthApi>[0]) {
 }
 
 test.describe('Ingredient create and edit', () => {
+  for (const width of [1280, 320]) {
+    test(`retains separate serving units and warns before saving without density at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await mockAuthApi(page, { hasSession: true });
+      await mockEditorLookups(page);
+      let submitted: Record<string, unknown> | null = null;
+      await page.route('**/api/ingredients', (route) => {
+        submitted = route.request().postDataJSON() as Record<string, unknown>;
+        return route.fulfill({ json: detail('Milk') });
+      });
+      await page.route('**/api/ingredients?**', (route) => route.fulfill({
+        json: { items: [], totalCount: 0, page: 1, pageSize: 25 },
+      }));
+      await page.goto('/ingredient-maintenance/new');
+      await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Milk');
+      await page.getByText(width === 1280 ? 'Nutrition' : 'Serving and conversion metadata', { exact: true }).click();
+      const grams = page.getByRole('spinbutton', { name: 'Recommended serving weight (g)' });
+      const radio = page.getByRole('radio', { name: 'ml', exact: true });
+      const amountBounds = (await grams.boundingBox())!;
+      const unitBounds = (await radio.boundingBox())!;
+      expect(unitBounds.x).toBeGreaterThan(amountBounds.x + amountBounds.width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await grams.fill('88');
+      await expect(page.getByRole('spinbutton', { name: 'Grams per millilitre' })).toBeHidden();
+      await radio.check();
+      const millilitres = page.getByRole('spinbutton', { name: 'Recommended serving volume (ml)' });
+      await expect(millilitres).toHaveValue('');
+      await millilitres.fill('100');
+      await expect(page.getByRole('spinbutton', { name: 'Grams per millilitre' })).toBeVisible();
+      await page.getByRole('radio', { name: 'g', exact: true }).check();
+      await expect(grams).toHaveValue('88');
+      await page.getByRole('radio', { name: 'ml', exact: true }).check();
+      await expect(millilitres).toHaveValue('100');
+      await page.getByRole('button', { name: 'Save ingredient' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Grams per millilitre missing' });
+      await expect(dialog).toBeVisible();
+      expect(submitted).toBeNull();
+      await dialog.getByRole('button', { name: 'Return to editing' }).click();
+      await expect(millilitres).toHaveValue('100');
+      await page.getByRole('button', { name: 'Save ingredient' }).click();
+      await dialog.getByRole('button', { name: 'Save anyway' }).click();
+      await expect(page.getByRole('heading', { name: 'Ingredient Maintenance' })).toBeVisible();
+      expect(submitted).toMatchObject({
+        serving: { recommendedServingGrams: null, recommendedServingMl: 100, gramsPerMl: null },
+      });
+    });
+  }
+
+  for (const width of [1280, 320]) {
+    test(`animates density immediately below the serving amount at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await mockAuthApi(page, { hasSession: true });
+      await mockEditorLookups(page);
+      await page.goto('/ingredient-maintenance/new');
+      await page.getByText(width === 1280 ? 'Nutrition' : 'Serving and conversion metadata', { exact: true }).click();
+      const panel = page.getByTestId('serving-density-panel');
+      const ml = page.getByRole('radio', { name: 'ml', exact: true });
+      const g = page.getByRole('radio', { name: 'g', exact: true });
+      await expect(panel).toHaveAttribute('inert', '');
+      await ml.check();
+      await expect(panel).not.toHaveAttribute('inert', '');
+      const expansion = await panel.evaluate((element) => {
+        const animation = element.getAnimations().find((item) =>
+          item instanceof CSSTransition && item.transitionProperty === 'grid-template-rows');
+        if (!animation?.effect) throw new Error('Expected an expansion transition');
+        const duration = animation.effect.getComputedTiming().duration;
+        if (typeof duration !== 'number' || duration <= 0) throw new Error('Expected timed expansion');
+        animation.pause();
+        animation.currentTime = 0;
+        const initial = element.getBoundingClientRect().height;
+        animation.currentTime = duration / 2;
+        const halfway = element.getBoundingClientRect().height;
+        animation.play();
+        return { initial, halfway };
+      });
+      expect(expansion.halfway).toBeGreaterThan(expansion.initial);
+      const volume = page.getByRole('spinbutton', { name: 'Recommended serving volume (ml)' });
+      const density = page.getByRole('spinbutton', { name: 'Grams per millilitre' });
+      await expect(density).toBeVisible();
+      await expect.poll(() => panel.evaluate((element) => element.getAnimations().length)).toBe(0);
+      const pieces = page.getByRole('spinbutton', { name: 'Pieces per serve' });
+      const volumeBounds = (await volume.boundingBox())!;
+      const densityBounds = (await density.boundingBox())!;
+      const piecesBounds = (await pieces.boundingBox())!;
+      expect(densityBounds.y).toBeGreaterThan(volumeBounds.y + volumeBounds.height);
+      expect(piecesBounds.y).toBeGreaterThan(densityBounds.y + densityBounds.height);
+      if (width === 320) {
+        for (const mobileWidth of [320, 360, 361, 375, 390, 400, 401, 700]) {
+          await page.setViewportSize({ width: mobileWidth, height: 844 });
+          const label = page.getByText('Recommended serving volume (ml)', { exact: true });
+          const lineCount = await label.evaluate((element) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            return range.getClientRects().length;
+          });
+          expect(lineCount, `label wraps at ${mobileWidth}px`).toBe(1);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(mobileWidth);
+        }
+        await page.setViewportSize({ width, height: 844 });
+      }
+      await density.fill('1.03');
+      await g.check();
+      await expect(panel).toHaveAttribute('inert', '');
+      const collapse = await panel.evaluate((element) => {
+        const animation = element.getAnimations().find((item) =>
+          item instanceof CSSTransition && item.transitionProperty === 'grid-template-rows');
+        if (!animation?.effect) throw new Error('Expected a collapse transition');
+        const duration = animation.effect.getComputedTiming().duration;
+        if (typeof duration !== 'number' || duration <= 0) throw new Error('Expected timed collapse');
+        animation.pause();
+        animation.currentTime = 0;
+        const initial = element.getBoundingClientRect().height;
+        animation.currentTime = duration / 2;
+        const halfway = element.getBoundingClientRect().height;
+        animation.play();
+        return { initial, halfway };
+      });
+      expect(collapse.halfway).toBeLessThan(collapse.initial);
+      expect(collapse.halfway).toBeGreaterThan(0);
+      await expect(density).toBeHidden();
+      await ml.check();
+      await expect(density).toHaveValue('1.03');
+    });
+  }
+
+  test('reveals and hides density without animation for reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mockAuthApi(page, { hasSession: true });
+    await mockEditorLookups(page);
+    await page.goto('/ingredient-maintenance/new');
+    await page.getByText('Nutrition', { exact: true }).click();
+    const panel = page.getByTestId('serving-density-panel');
+    await page.getByRole('radio', { name: 'ml', exact: true }).check();
+    await expect(page.getByRole('spinbutton', { name: 'Grams per millilitre' })).toBeVisible();
+    expect(await panel.evaluate((element) => element.getAnimations().length)).toBe(0);
+    await page.getByRole('radio', { name: 'g', exact: true }).check();
+    await expect(page.getByRole('spinbutton', { name: 'Grams per millilitre', includeHidden: true })).toBeHidden();
+  });
+
+  test('loads and saves a volume serving with density without a warning', async ({ page }) => {
+    await mockAuthApi(page, { hasSession: true });
+    await mockEditorLookups(page);
+    let submitted: Record<string, unknown> | null = null;
+    await page.route('**/api/ingredients/*', (route) => {
+      if (route.request().method() === 'PUT') {
+        submitted = route.request().postDataJSON() as Record<string, unknown>;
+      }
+      return route.fulfill({ json: {
+        ...detail('Milk'),
+        serving: { recommendedServingMl: 200, recommendedServingGrams: null, gramsPerMl: null },
+      } });
+    });
+    await page.route('**/api/ingredients?**', (route) => route.fulfill({
+      json: { items: [], totalCount: 0, page: 1, pageSize: 25 },
+    }));
+    await page.goto('/ingredient-maintenance/00000000-0000-7000-8000-000000000001');
+    await page.getByText('Nutrition', { exact: true }).click();
+    await expect(page.getByRole('radio', { name: 'ml', exact: true })).toBeChecked();
+    await expect(page.getByRole('spinbutton', { name: 'Recommended serving volume (ml)' })).toHaveValue('200');
+    await page.getByRole('spinbutton', { name: 'Grams per millilitre' }).fill('1.03');
+    await page.getByRole('button', { name: 'Save ingredient' }).click();
+    await expect(page.getByRole('heading', { name: 'Ingredient Maintenance' })).toBeVisible();
+    expect(submitted).toMatchObject({
+      serving: { recommendedServingGrams: null, recommendedServingMl: 200, gramsPerMl: 1.03 },
+    });
+  });
+
   test('shares toggle styling outside the ingredient editor', async ({ page }) => {
     await mockAuthApi(page, { hasSession: true });
     await mockEditorLookups(page);
@@ -147,6 +314,74 @@ test.describe('Ingredient create and edit', () => {
     await expect(energy).toHaveValue('52');
     await expect(weight).toHaveValue('88');
   });
+
+  for (const width of [1280, 390]) {
+    test(`restores accordion states only across refreshes at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await mockAuthApi(page, { hasSession: true });
+      await mockEditorLookups(page);
+      await page.route('**/api/ingredients/*', (route) => route.fulfill({ json: detail('Basil') }));
+      await page.route('**/api/ingredients?**', (route) => route.fulfill({
+        json: { items: [], totalCount: 0, page: 1, pageSize: 25 },
+      }));
+      await page.goto('/ingredient-maintenance/00000000-0000-7000-8000-000000000001');
+      const nutrition = page.getByText(width === 1280 ? 'Nutrition' : 'Nutrition per 100 g', { exact: true });
+      const serving = page.getByText('Serving and conversion metadata', { exact: true });
+      const energy = page.getByRole('spinbutton', { name: 'Energy (kcal)' });
+      const weight = page.getByRole('spinbutton', { name: 'Recommended serving weight (g)' });
+      await expect(nutrition).toBeVisible();
+      await expect(energy).toBeHidden();
+      await expect(weight).toBeHidden();
+      await nutrition.focus();
+      await page.keyboard.press('Enter');
+      await page.reload();
+      await expect(energy).toBeVisible();
+      if (width === 390) {
+        await expect(weight).toBeHidden();
+        await serving.click();
+        await page.reload();
+        await expect(energy).toBeVisible();
+        await expect(weight).toBeVisible();
+        await nutrition.click();
+        await page.reload();
+        await expect(nutrition).toBeVisible();
+        await expect(energy).toBeHidden();
+        await expect(weight).toBeVisible();
+      } else {
+        await expect(weight).toBeVisible();
+        await nutrition.click();
+        await page.reload();
+        await expect(energy).toBeHidden();
+        await nutrition.click();
+      }
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(page.getByRole('heading', { name: 'Ingredient Maintenance' })).toBeVisible();
+      await page.goBack();
+      await expect(nutrition).toBeVisible();
+      await expect(energy).toBeHidden();
+      await expect(weight).toBeHidden();
+      await page.reload();
+      await expect(nutrition).toBeVisible();
+      await expect(energy).toBeHidden();
+      await expect(weight).toBeHidden();
+      await nutrition.click();
+      await page.goto('about:blank');
+      await page.goBack();
+      await expect(nutrition).toBeVisible();
+      await expect(energy).toBeHidden();
+      await expect(weight).toBeHidden();
+      await page.reload();
+      await expect(nutrition).toBeVisible();
+      await expect(energy).toBeHidden();
+      await expect(weight).toBeHidden();
+      await nutrition.click();
+      await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+      await expect(energy).toBeHidden();
+      await page.reload();
+      await expect(nutrition).toBeVisible();
+      await expect(energy).toBeHidden();
+    });
+  }
 
   test('combines nutrition and serving fields on desktop without changing mobile', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 844 });
@@ -656,7 +891,9 @@ test.describe('Ingredient create and edit', () => {
       'Not set', 'Piece', 'Item', 'Whole', 'Slice', 'Bar', 'Tin', 'Can', 'Bunch', 'Clove',
     ]);
     await countUnit.selectOption('slice');
-    await page.getByRole('spinbutton', { name: 'Density (g/ml)' }).fill('1');
+    await page.getByRole('radio', { name: 'ml', exact: true }).check();
+    await page.getByRole('spinbutton', { name: 'Grams per millilitre' }).fill('1');
+    await page.getByRole('radio', { name: 'g', exact: true }).check();
     await page.getByRole('textbox', { name: 'Serving or conversion source' }).fill('Synthetic fixture');
     await page.getByRole('checkbox', { name: 'Average portion estimate' }).check();
     await page.getByRole('checkbox', { name: 'Exclude from grocery list' }).check();

@@ -196,6 +196,7 @@ public sealed class IngredientWriteService(
             }
 
             ingredient.RecommendedServingGrams = recommendedServingGrams;
+            ingredient.RecommendedServingMl = serving?.RecommendedServingMl;
             ingredient.RecommendedServingLabel =
                 IngredientWritePersistence.CleanOptional(recommendedServingLabel);
             ingredient.CountPerServing = countPerServing;

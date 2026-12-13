@@ -59,6 +59,7 @@ const nutritionSchema = z.object({
 
 const servingSchema = z.object({
   recommendedServingGrams: z.number().nullable().optional(),
+  recommendedServingMl: z.number().nullable().optional(),
   recommendedServingLabel: z.string().nullable().optional(),
   countPerServing: z.number().nullable().optional(),
   countUnit: z.string().nullable().optional(),

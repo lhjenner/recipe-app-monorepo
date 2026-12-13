@@ -88,7 +88,8 @@ public static partial class DiaryEntryCalculator
             ingredient.CountUnit,
             ingredient.GramsPerMl,
             ingredient.ServingSource,
-            ingredient.IsAveragePortion);
+            ingredient.IsAveragePortion,
+            ingredient.RecommendedServingMl);
 
         if (amount.ContainsManualUnitPair())
         {
