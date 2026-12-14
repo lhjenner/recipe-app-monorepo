@@ -134,12 +134,20 @@ test('lays out step ingredients and instructions for desktop and mobile', async 
     await expect(control).toBeFocused();
   }
 
-  for (const width of [320, 700]) {
+  for (const width of [320, 375, 700]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(async () => (await bounds(instructions)).y < (await bounds(ingredients)).y).toBe(true);
-    expect((await bounds(ingredient)).y).toBeLessThan((await bounds(quantity)).y);
-    expect((await bounds(quantity)).y).toBeLessThan((await bounds(unit)).y);
-    expect((await bounds(unit)).y).toBeLessThan((await bounds(notes)).y);
+    const [ingredientBox, quantityBox, unitBox, notesBox] = await Promise.all(
+      [ingredient, quantity, unit, notes].map(bounds),
+    );
+    expect(ingredientBox.y).toBeLessThan(quantityBox.y);
+    expect(quantityBox.y).toBeCloseTo(unitBox.y, 1);
+    expect(quantityBox.x + quantityBox.width).toBeLessThan(unitBox.x);
+    expect(unitBox.y).toBeLessThan(notesBox.y);
+    expect(quantityBox.x).toBeCloseTo(ingredientBox.x, 1);
+    expect(notesBox.x).toBeCloseTo(ingredientBox.x, 1);
+    expect(notesBox.width).toBeCloseTo(ingredientBox.width, 1);
+    expect(unitBox.x + unitBox.width).toBeCloseTo(ingredientBox.x + ingredientBox.width, 1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
   await instructions.focus();

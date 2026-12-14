@@ -180,7 +180,11 @@
   }
 
   .recipe-authoring-item-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .recipe-authoring-item-grid > .ingredient-lookup-field {
+    grid-column: 1 / -1;
   }
 
   .recipe-authoring-step-body {
