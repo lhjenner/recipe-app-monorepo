@@ -13,6 +13,7 @@ public sealed class Recipe
     public string? PrepTimeText { get; set; }
     public string? CookTimeText { get; set; }
     public DateTime? DateAddedAtUtc { get; set; }
+    public DateTime? UserEditedAtUtc { get; set; }
     public bool IsArchived { get; set; }
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }

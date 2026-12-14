@@ -21,6 +21,7 @@ public sealed class RecipeConfiguration : IEntityTypeConfiguration<Recipe>
         recipe.Property(entity => entity.ServingsText);
         recipe.Property(entity => entity.PrepTimeText);
         recipe.Property(entity => entity.CookTimeText);
+        recipe.Property(entity => entity.UserEditedAtUtc);
         recipe.Property(entity => entity.Version).IsRowVersion();
         recipe.HasAlternateKey(entity => new { entity.Id, entity.OwnerUserId })
             .HasName("AK_Recipes_Id_OwnerUserId");

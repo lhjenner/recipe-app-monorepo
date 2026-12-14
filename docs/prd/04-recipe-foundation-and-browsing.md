@@ -7,6 +7,7 @@
 - Implementation sub-issues: [#54 (S1)](https://github.com/lhjenner/recipe-app-monorepo/issues/54), [#55 (S7)](https://github.com/lhjenner/recipe-app-monorepo/issues/55), [#56 (S2)](https://github.com/lhjenner/recipe-app-monorepo/issues/56), [#57 (S3)](https://github.com/lhjenner/recipe-app-monorepo/issues/57), [#58 (S4)](https://github.com/lhjenner/recipe-app-monorepo/issues/58), [#59 (S5)](https://github.com/lhjenner/recipe-app-monorepo/issues/59), and [#60 (S6)](https://github.com/lhjenner/recipe-app-monorepo/issues/60). See section 14 for scope and sequencing.
 - PRD pull request: [#52](https://github.com/lhjenner/recipe-app-monorepo/pull/52). Implementation pull requests: Not yet created.
 - Depends on: [PRD01 - Authentication & Login](./01-authentication-and-login.md), [PRD02 - App Shell & Navigation](./02-app-shell-and-navigation.md), and [PRD03 - Ingredient Maintenance](./03-ingredient-maintenance.md).
+- Follow-on authoring: [PRD07 - Recipe Authoring & Editing](./07-recipe-authoring-and-editing.md) specifies the create/edit capability intentionally excluded from PRD04.
 - Reuses the Ingredient foundation from [epic #39](https://github.com/lhjenner/recipe-app-monorepo/issues/39), particularly the migration tool introduced by [issue #42](https://github.com/lhjenner/recipe-app-monorepo/issues/42).
 - Each implementation issue and PR must link this PRD and identify its acceptance criteria. No issue number in this document implies that PRD04 work has already been created or completed.
 
