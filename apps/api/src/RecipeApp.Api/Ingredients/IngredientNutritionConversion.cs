@@ -15,7 +15,8 @@ public sealed record IngredientServingMetadata(
     string? CountUnit,
     decimal? GramsPerMl,
     string? ServingSource,
-    bool IsAveragePortion);
+    bool IsAveragePortion,
+    decimal? RecommendedServingMl = null);
 
 public sealed record IngredientConversionResult(
     IngredientConversionStatus Status,
@@ -46,9 +47,12 @@ public static class IngredientNutritionConversion
         decimal? energyKcalPer100g,
         IngredientServingMetadata metadata)
     {
-        if (metadata.RecommendedServingGrams is null)
+        var servingGrams = GetServingGrams(metadata);
+        if (servingGrams is null)
         {
-            return Unresolved("A recommended serving weight is missing.");
+            return Unresolved(metadata.RecommendedServingMl is not null
+                ? "The Ingredient density is missing."
+                : "A recommended serving weight is missing.");
         }
 
         var interpreted = QuantityInterpreter.Interpret(quantity, "item");
@@ -58,7 +62,7 @@ public static class IngredientNutritionConversion
         }
 
         return FromGrams(
-            interpreted.Amount.Value * metadata.RecommendedServingGrams.Value,
+            interpreted.Amount.Value * servingGrams.Value,
             energyKcalPer100g);
     }
 
@@ -68,11 +72,14 @@ public static class IngredientNutritionConversion
         decimal? energyKcalPer100g,
         IngredientServingMetadata metadata)
     {
-        if (metadata.RecommendedServingGrams is null
+        var servingGrams = GetServingGrams(metadata);
+        if (servingGrams is null
             || metadata.CountPerServing is null
             || metadata.CountUnit is null)
         {
-            return Unresolved("A matching count-to-serving conversion is missing.");
+            return Unresolved(metadata.RecommendedServingMl is not null && metadata.GramsPerMl is null
+                ? "The Ingredient density is missing."
+                : "A matching count-to-serving conversion is missing.");
         }
 
         if (!IngredientCountUnitCatalog.TryNormalize(countUnit, out var requestedCountUnit))
@@ -93,7 +100,7 @@ public static class IngredientNutritionConversion
         }
 
         var grams = interpreted.Amount.Value
-            * metadata.RecommendedServingGrams.Value
+            * servingGrams.Value
             / metadata.CountPerServing.Value;
         return FromGrams(grams, energyKcalPer100g);
     }
@@ -132,6 +139,12 @@ public static class IngredientNutritionConversion
             kj,
             null);
     }
+
+    private static decimal? GetServingGrams(IngredientServingMetadata metadata) =>
+        metadata.RecommendedServingGrams
+        ?? (metadata.RecommendedServingMl is decimal volume && metadata.GramsPerMl is decimal density
+            ? volume * density
+            : null);
 
     private static IngredientConversionResult Unresolved(string reason) =>
         new(IngredientConversionStatus.Unresolved, null, null, null, reason);

@@ -13,6 +13,7 @@ public sealed class Ingredient
     public string? NutritionSource { get; set; }
     public DateTime? NutritionUpdatedAtUtc { get; set; }
     public decimal? RecommendedServingGrams { get; set; }
+    public decimal? RecommendedServingMl { get; set; }
     public string? RecommendedServingLabel { get; set; }
     public decimal? CountPerServing { get; set; }
     public string? CountUnit { get; set; }

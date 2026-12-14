@@ -1,6 +1,8 @@
 @import './colors.css';
 @import './typography.css';
+@import './motion.css';
 @import './buttons.css';
+@import './toggles.css';
 @import './icons.css';
 @import './snackbar.css';
 @import './table.css';

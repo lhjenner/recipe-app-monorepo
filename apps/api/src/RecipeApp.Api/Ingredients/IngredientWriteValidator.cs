@@ -82,6 +82,7 @@ internal static class IngredientWriteValidator
     {
         var serving = request.Serving;
         var recommendedServingGrams = serving?.RecommendedServingGrams;
+        var recommendedServingMl = serving?.RecommendedServingMl;
         var recommendedServingLabel = serving?.RecommendedServingLabel;
         var countPerServing = serving?.CountPerServing;
         var countUnit = serving?.CountUnit;
@@ -96,10 +97,20 @@ internal static class IngredientWriteValidator
             "Recommended serving weight must be positive.",
             errors);
         CheckPositiveDecimal(
+            recommendedServingMl,
+            100_000,
+            "Serving.RecommendedServingMl",
+            "Recommended serving volume must be positive.",
+            errors);
+        if (recommendedServingGrams is not null && recommendedServingMl is not null)
+        {
+            Add(errors, "Serving.RecommendedServingMl", "Specify a serving weight or volume, not both.");
+        }
+        CheckPositiveDecimal(
             countPerServing,
             100_000,
             "Serving.CountPerServing",
-            "Count per serving must be positive.",
+            "Pieces per serve must be positive.",
             errors);
         CheckPositiveDecimal(
             gramsPerMl,
@@ -124,17 +135,17 @@ internal static class IngredientWriteValidator
         if (hasCount != hasCountUnit)
         {
             Add(errors, "Serving.CountPerServing",
-                "Count per serving and count unit must be supplied together.");
+                "Pieces per serve and count unit must be supplied together.");
         }
-        if ((hasCount || hasCountUnit) && recommendedServingGrams is null)
+        if ((hasCount || hasCountUnit) && recommendedServingGrams is null && recommendedServingMl is null)
         {
             Add(errors, "Serving.RecommendedServingGrams",
-                "A count conversion requires a recommended serving weight.");
+                "A count conversion requires a recommended serving weight or volume.");
         }
-        if (isAveragePortion && recommendedServingGrams is null)
+        if (isAveragePortion && recommendedServingGrams is null && recommendedServingMl is null)
         {
             Add(errors, "Serving.RecommendedServingGrams",
-                "An average portion requires a recommended serving weight.");
+                "An average portion requires a recommended serving weight or volume.");
         }
 
         if (hasCountUnit)

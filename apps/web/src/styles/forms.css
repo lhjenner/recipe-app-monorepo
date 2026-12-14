@@ -16,7 +16,7 @@
   gap: 16px;
   min-width: 0;
   padding: 18px;
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--color-primary);
   border-radius: 6px;
   background: var(--color-surface);
 }
@@ -24,6 +24,17 @@
 .ingredient-editor legend {
   padding-inline: 8px;
   font-weight: var(--font-weight-semibold);
+}
+
+.ingredient-editor summary {
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.ingredient-accordion-content {
+  display: grid;
+  gap: 16px;
+  padding-top: 16px;
 }
 
 .ingredient-form-field,
@@ -34,6 +45,7 @@
 
 /* :where() keeps these at class-level specificity so dropdowns.css can add the chevron. */
 .ingredient-form-field :where(input, select),
+.ingredient-serving-amount > input,
 .ingredient-lookup-field :where(input) {
   width: 100%;
   min-height: 40px;
@@ -70,11 +82,13 @@
   cursor: pointer;
 }
 
-.ingredient-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
+.ingredient-editor .toggle {
+  flex-direction: row-reverse;
+}
+
+.ingredient-details-fields {
+  display: grid;
+  gap: 16px;
 }
 
 .ingredient-store-editor,
@@ -92,8 +106,22 @@
   margin: 0;
 }
 
-.ingredient-product-link .ingredient-remove-link {
-  justify-self: start;
+.ingredient-product-link-actions {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ingredient-product-url-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ingredient-product-url-control input {
+  min-width: 0;
+  flex: 1;
 }
 
 .ingredient-nutrition-grid {
@@ -108,6 +136,88 @@
   gap: 12px;
 }
 
+.ingredient-serving-amount {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'label .'
+    'amount unit'
+    'error .';
+  column-gap: 8px;
+  row-gap: 6px;
+  align-items: end;
+}
+
+.ingredient-serving-amount > label {
+  grid-area: label;
+}
+
+.ingredient-serving-amount > input {
+  grid-area: amount;
+  min-width: 0;
+}
+
+.ingredient-serving-amount > .ingredient-field-error {
+  grid-area: error;
+}
+
+.ingredient-serving-density {
+  padding-top: 12px;
+}
+
+.ingredient-serving-unit {
+  grid-area: unit;
+  display: flex;
+  min-height: 40px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.ingredient-serving-unit label {
+  position: relative;
+  display: flex;
+  cursor: pointer;
+}
+
+.ingredient-serving-unit input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.ingredient-serving-unit span {
+  display: grid;
+  min-width: 42px;
+  place-items: center;
+  padding: 8px;
+}
+
+.ingredient-serving-unit input:checked + span {
+  background: var(--color-primary);
+  color: var(--color-surface);
+}
+
+.ingredient-serving-unit input:focus-visible + span {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.ingredient-serving-content,
+.ingredient-nutrition-section {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  align-content: start;
+}
+
+.ingredient-nutrition-section h3 {
+  margin: 0;
+}
+
 .ingredient-field-error {
   color: var(--color-danger);
   font-size: var(--font-size-sm);
@@ -119,15 +229,47 @@
   gap: 12px;
 }
 
+@media (min-width: 701px) {
+  .ingredient-details-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .ingredient-product-url {
+    grid-column: 1 / -1;
+  }
+
+  .ingredient-nutrition-sections {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .ingredient-nutrition-grid,
+  .ingredient-nutrition-sections .ingredient-serving-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 700px) {
+  .ingredient-serving-amount > label {
+    grid-column: 1 / -1;
+  }
+
   .ingredient-editor fieldset {
     padding: 14px;
-    border-color: var(--color-primary);
   }
 
   .ingredient-store-editor,
   .ingredient-product-link {
     grid-template-columns: 1fr;
+  }
+
+  .ingredient-product-link-actions button {
+    min-height: 44px;
+  }
+
+  .ingredient-open-product-link {
+    display: none;
   }
 
   .ingredient-nutrition-grid {
@@ -140,5 +282,17 @@
 
   .ingredient-lookup-field {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 400px) {
+  .ingredient-serving-amount > label {
+    font-size: var(--font-size-sm);
+  }
+}
+
+@media (max-width: 360px) {
+  .ingredient-serving-amount > label {
+    font-size: 13px;
   }
 }

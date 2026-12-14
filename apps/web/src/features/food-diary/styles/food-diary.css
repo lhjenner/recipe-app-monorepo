@@ -598,11 +598,11 @@
   grid-template-rows: 1fr;
   flex: 1 1 100%;
   min-width: 0;
-  animation: diary-graph-range-expand 240ms ease-in-out both;
+  animation: diary-graph-range-expand var(--motion-expand-duration) var(--motion-expand-easing) both;
 }
 
 .diary-graph-custom-range-panel.is-closing {
-  animation: diary-graph-range-collapse 240ms ease-in-out forwards;
+  animation: diary-graph-range-collapse var(--motion-expand-duration) var(--motion-expand-easing) forwards;
 }
 
 @keyframes diary-graph-range-expand {

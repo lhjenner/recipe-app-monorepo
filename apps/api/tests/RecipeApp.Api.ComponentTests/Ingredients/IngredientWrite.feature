@@ -8,6 +8,18 @@ Feature: Ingredient create and edit APIs
     When I create an ingredient named "Added Ingredient"
     Then the ingredient is created with a version 7 ID and a location
 
+  Scenario: Save a volume serving without density
+    Given a logged in user
+    When I create an ingredient with a volume serving and no density
+    Then the volume serving and count conversion are preserved when reloaded
+    When I add a density to the saved volume serving
+    Then the reloaded volume serving has the new density
+
+  Scenario: Reject serving weight and volume together
+    Given a logged in user
+    When I create an ingredient with both serving weight and volume
+    Then the response is a 400 problem details response
+
   Scenario: Reject invalid nutrition values
     Given a logged in user
     When I create an ingredient with negative energy

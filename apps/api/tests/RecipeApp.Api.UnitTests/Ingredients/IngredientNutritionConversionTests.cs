@@ -6,6 +6,27 @@ namespace RecipeApp.Api.UnitTests.Ingredients;
 public sealed class IngredientNutritionConversionTests
 {
     [Fact]
+    public void Volume_serving_requires_density_and_uses_it_for_serving_and_count_conversion()
+    {
+        var metadata = new IngredientServingMetadata(
+            null, null, 2, "slice", null, null, false, RecommendedServingMl: 100);
+
+        var missingDensity = IngredientNutritionConversion.FromServing("1", 200, metadata);
+        missingDensity.Status.Should().Be(IngredientConversionStatus.Unresolved);
+        missingDensity.UnresolvedReason.Should().Contain("density");
+        IngredientNutritionConversion.FromCount("1", "slice", 200, metadata)
+            .UnresolvedReason.Should().Contain("density");
+
+        var withDensity = metadata with { GramsPerMl = 0.9m };
+        var serving = IngredientNutritionConversion.FromServing("1", 200, withDensity);
+        var count = IngredientNutritionConversion.FromCount("1", "slice", 200, withDensity);
+        serving.Grams.Should().Be(90);
+        serving.EnergyKcal.Should().Be(180);
+        count.Grams.Should().Be(45);
+        count.EnergyKcal.Should().Be(90);
+    }
+
+    [Fact]
     public void Custard_serving_and_grams_are_equivalent()
     {
         var metadata = new IngredientServingMetadata(

@@ -61,7 +61,8 @@ public sealed record IngredientServingResponse(
     string? CountUnit,
     decimal? GramsPerMl,
     string? ServingSource,
-    bool IsAveragePortion);
+    bool IsAveragePortion,
+    decimal? RecommendedServingMl = null);
 
 /// <summary>Full read-only ingredient details including lookup and store data.</summary>
 public sealed record IngredientDetailResponse(

@@ -128,6 +128,7 @@ public sealed class IngredientReadService(
             ingredient.NutritionSource,
             ToDateTimeOffset(ingredient.NutritionUpdatedAtUtc),
             ingredient.RecommendedServingGrams is null
+                && ingredient.RecommendedServingMl is null
                 && ingredient.RecommendedServingLabel is null
                 && ingredient.CountPerServing is null
                 && ingredient.CountUnit is null
@@ -142,7 +143,8 @@ public sealed class IngredientReadService(
                         ingredient.CountUnit,
                         ingredient.GramsPerMl,
                         ingredient.ServingSource,
-                        ingredient.IsAveragePortion),
+                        ingredient.IsAveragePortion,
+                        ingredient.RecommendedServingMl),
             ToDateTimeOffset(ingredient.CreatedAtUtc)!.Value,
             ToDateTimeOffset(ingredient.UpdatedAtUtc)!.Value,
             ToDateTimeOffset(ingredient.ArchivedAtUtc),

@@ -7,6 +7,24 @@ namespace RecipeApp.Api.UnitTests.Diary;
 
 public sealed class DiaryEntryCorrectionTests
 {
+    [Fact]
+    public void Volume_serving_corrections_use_captured_volume_and_density()
+    {
+        var source = new Ingredient
+        {
+            Id = Guid.CreateVersion7(), OwnerUserId = Guid.CreateVersion7(), Name = "Milk", NormalizedName = "milk",
+            Nutrition = new NutritionPer100g { EnergyKcal = 100 }, RecommendedServingMl = 100, GramsPerMl = 0.9m
+        };
+        var recorded = new DiaryEntryWriteRequest(DiaryEntryKind.Ingredient, source.Id, null,
+            "Milk", """{"basis":"servings","servings":"1"}""");
+        DiaryEntryCalculator.ValidateAndCalculate(recorded, source, null, null, null).Should().BeEmpty();
+        var original = FromWrite(recorded);
+        source.GramsPerMl = 1;
+        var correction = recorded with { RequestedAmountJson = """{"basis":"servings","servings":"2"}""" };
+        DiaryEntryCalculator.ValidateHistoricalCorrection(correction, original).Should().BeEmpty();
+        Kcal(correction).Should().Be(180);
+    }
+
     [Theory]
     [InlineData("""{"basis":"units","units":"1"}""", 44)]
     [InlineData("""{"basis":"servings","servings":"2"}""", 176)]

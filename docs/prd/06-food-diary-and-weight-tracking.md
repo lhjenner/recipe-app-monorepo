@@ -136,13 +136,15 @@ These fill details not explicitly settled during planning. For S5 (#98), P1, P4,
 
 ### 6.2 Recommended servings and generic items
 
-- An Ingredient may have one positive recommended-serving weight in edible grams, with an optional descriptive label such as "2 slices", "50 g custard", "1 bar" or "1 average banana".
-- A serving multiplier converts through that saved weight. Changing the multiplier does not change the stored per-100-g nutrition.
+- An Ingredient may have one positive recommended-serving amount in edible grams or millilitres, with an optional descriptive label such as "2 slices", "50 g custard", "1 bar" or "1 average banana".
+- The editor offers g and ml on desktop and mobile, retains separately entered amounts while switching, and saves only the selected unit. Grams per millilitre expands directly below the amount for ml; saving a volume without it requires confirmation and leaves volume-based nutrition unresolved until it is supplied.
+- The ingredient editor labels count per serving as "Pieces per serve" and does not edit the descriptive serving label; existing labels are preserved on save. Egg, Onion, Banana and Avocado are not new count-unit choices, but previously saved values remain available on their ingredients.
+- A serving multiplier converts through that saved amount; volume servings require grams per millilitre to calculate weight. Changing the multiplier does not change the stored per-100-g nutrition.
 - Store optional structured count-per-serving and count-unit data when count conversion is needed. A label alone is not machine-readable: "2 slices = 88 g" needs a count of 2 and a slice unit to resolve a Recipe using 3 slices.
 - Keep generic default/average weights on the owner-scoped Ingredient serving record, not in a second competing nutrition table. Record a source and identify average portions as estimates. Weights exclude inedible peel, stones or packaging unless the description explicitly states otherwise.
 - Banana, onion and avocado are examples for the initial reference-data inventory, not permission to invent their kcal or average weights. Curate source-backed values and labels before including any seed/reference data; user-maintained values remain possible.
 - Existing Ingredients start with serving/conversion metadata unknown. No blanket 100 g recommended serving, default density or guessed average item weight is backfilled.
-- Without a serving weight, gram-based logging still works when nutrition is known. A serving-based entry may be saved as unresolved, with a specific missing-serving explanation.
+- Without a serving amount or the density needed to convert it, gram-based logging still works when nutrition is known. A serving-based entry may be saved as unresolved, with a specific explanation.
 
 ### 6.3 Volume and count conversion
 
@@ -150,8 +152,8 @@ These fill details not explicitly settled during planning. For S5 (#98), P1, P4,
 - Volume becomes mass only through that Ingredient's explicit positive grams-per-ml value. Never assume 1 ml = 1 g, including milk, oil or dry Ingredients measured by volume.
 - Count becomes mass only through a matching saved count/serving relationship or an explicit Recipe-line mass resolution. Do not equate slices, bars, tins, cloves or whole items.
 - Thus 1 tbsp olive oil is 15 ml, then grams using the saved oil density, then energy using its per-100-g nutrition. Missing density produces unresolved energy, not an oil-specific heuristic.
-- The diary entry UI offers grams, servings and units, including when editing items and saving/reusing meal templates. Units counts the Ingredient's saved count unit independently of serving size: consumed grams = units × recommended-serving grams ÷ count-per-serving. For example, 0.5 Units is half an average avocado, not half a recommended serving. A source-backed average edible item weight can be represented by a count of 1 and its gram weight without implying a suggested portion. Require an explicit saved count unit/count/weight relationship; do not assume one serving equals one item. Missing conversion or nutrition remains explicitly unknown. Unit counts must be positive, at most 100000, and exactly representable to three decimal places.
-- Recipe conversion supports the recognized source units. A saved serving can describe a glass or other volume once its edible gram weight is known. This Units addition does not backfill reference data or require a schema migration.
+- The diary entry UI offers grams, servings and units, including when editing items and saving/reusing meal templates. Units counts the Ingredient's saved count unit independently of serving size: consumed grams = units × recommended-serving grams ÷ count-per-serving, converting a volume serving to grams first. For example, 0.5 Units is half an average avocado, not half a recommended serving. A source-backed average edible item weight can be represented by a count of 1 and its gram weight without implying a suggested portion. Require an explicit saved count unit/count/weight relationship; do not assume one serving equals one item. Missing conversion or nutrition remains explicitly unknown. Unit counts must be positive, at most 100000, and exactly representable to three decimal places.
+- Recipe conversion supports the recognized source units. A saved serving can describe a glass or other volume; its edible gram weight is resolved using grams per millilitre when available. This does not backfill reference data.
 - Do not infer nutrition from ProductLink URLs, grocery purchase quantities, product names or unrelated Ingredients.
 
 ### 6.4 Recipe nutrition readiness

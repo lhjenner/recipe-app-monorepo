@@ -27,6 +27,8 @@ export interface IngredientEditorState {
   nutrition: Record<NutritionField, string>;
   nutritionSource: string;
   recommendedServingGrams: string;
+  recommendedServingMl: string;
+  servingUnit: 'g' | 'ml';
   recommendedServingLabel: string;
   countPerServing: string;
   countUnit: string;
@@ -54,6 +56,8 @@ export function createEmptyIngredient(stores: SupermarketStore[]): IngredientEdi
     nutrition: Object.fromEntries(nutritionFields.map(([field]) => [field, ''])) as Record<NutritionField, string>,
     nutritionSource: '',
     recommendedServingGrams: '',
+    recommendedServingMl: '',
+    servingUnit: 'g',
     recommendedServingLabel: '',
     countPerServing: '',
     countUnit: '',
@@ -98,6 +102,10 @@ export function ingredientToEditorState(
     recommendedServingGrams: ingredient.serving?.recommendedServingGrams == null
       ? ''
       : String(ingredient.serving.recommendedServingGrams),
+    recommendedServingMl: ingredient.serving?.recommendedServingMl == null
+      ? ''
+      : String(ingredient.serving.recommendedServingMl),
+    servingUnit: ingredient.serving?.recommendedServingMl == null ? 'g' : 'ml',
     recommendedServingLabel: ingredient.serving?.recommendedServingLabel ?? '',
     countPerServing: ingredient.serving?.countPerServing == null
       ? ''
@@ -160,8 +168,13 @@ export function ingredientWriteRequest(
     return [field, numberValue];
   })) as IngredientWriteRequest['nutrition'];
   const recommendedServingGrams = parseOptionalDecimal(
-    state.recommendedServingGrams,
-    'RecommendedServingGrams',
+    state.servingUnit === 'g' ? state.recommendedServingGrams : '',
+    'Serving.RecommendedServingGrams',
+    errors,
+  );
+  const recommendedServingMl = parseOptionalDecimal(
+    state.servingUnit === 'ml' ? state.recommendedServingMl : '',
+    'Serving.RecommendedServingMl',
     errors,
   );
   const countPerServing = parseOptionalDecimal(
@@ -185,6 +198,7 @@ export function ingredientWriteRequest(
       nutritionSource: state.nutritionSource || null,
       serving: {
         recommendedServingGrams,
+        recommendedServingMl,
         recommendedServingLabel: state.recommendedServingLabel.trim() || null,
         countPerServing,
         countUnit: state.countUnit.trim() || null,
@@ -194,7 +208,9 @@ export function ingredientWriteRequest(
       },
       storeMappings: stores.map((store) => ({
         storeId: store.id,
-        departmentId: state.stores[store.id]?.departmentId ?? null,
+        departmentId: state.stores[store.id]?.isNotStocked
+          ? null
+          : state.stores[store.id]?.departmentId ?? null,
         isNotStocked: state.stores[store.id]?.isNotStocked ?? false,
       })),
       productLinks: state.productLinks.map((link) => ({
