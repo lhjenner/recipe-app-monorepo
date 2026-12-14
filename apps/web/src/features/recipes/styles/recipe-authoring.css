@@ -1,7 +1,3 @@
-.recipe-authoring {
-  max-width: 960px;
-}
-
 .recipe-authoring form,
 .recipe-authoring-field,
 .recipe-authoring-tags,
@@ -10,6 +6,10 @@
 .recipe-authoring-item {
   display: grid;
   gap: 12px;
+}
+
+.recipe-authoring-field {
+  gap: 6px;
 }
 
 .recipe-authoring-grid,
@@ -26,21 +26,29 @@
 
 .recipe-authoring-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: start;
   column-gap: 16px;
   margin: 20px 0;
 }
 
-.recipe-authoring-name,
-.recipe-authoring-servings,
-.recipe-authoring-source,
-.recipe-authoring-tags {
-  grid-column: span 3;
+.recipe-authoring-name {
+  grid-column: span 6;
   min-width: 0;
 }
 
-.recipe-authoring-grid > .recipe-authoring-field:not(.recipe-authoring-name, .recipe-authoring-servings) {
+.recipe-authoring-servings,
+.recipe-authoring-prep-time,
+.recipe-authoring-cook-time {
   grid-column: span 2;
+  min-width: 0;
+}
+
+.recipe-authoring-source,
+.recipe-authoring-tags,
+.recipe-authoring-grid > .recipe-authoring-field:not(.recipe-authoring-name, .recipe-authoring-servings, .recipe-authoring-prep-time, .recipe-authoring-cook-time) {
+  grid-column: span 4;
+  min-width: 0;
 }
 
 .recipe-authoring-field input,

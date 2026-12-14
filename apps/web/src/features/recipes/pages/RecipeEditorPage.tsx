@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom';
 import PageTitle from '../../../shared/components/PageTitle';
 import ConfirmDialog from '../../../shared/components/ConfirmDialog';
+import { useIsMobile } from '../../../shared/hooks/useIsMobile';
 import LookupTypeahead from '../../ingredients/components/LookupTypeahead';
 import { getIngredientList, type LookupValue } from '../../ingredients/services/ingredientsApi';
 import { toTitleCase } from '../../../shared/utils/titleCase';
@@ -92,6 +93,7 @@ function normalizeForm(form: EditorForm): EditorForm {
 function RecipeEditorPage() {
   const { id } = useParams<{ id: string }>();
   const isEdit = Boolean(id);
+  const isMobile = useIsMobile();
   const location = useLocation();
   const navigate = useNavigate();
   const [form, setForm] = useState<EditorForm>(blankForm);
@@ -436,6 +438,93 @@ function RecipeEditorPage() {
     setRecoveryOffer(null);
   }
 
+  const metadataFields = {
+    name: (
+      <div className="recipe-authoring-field recipe-authoring-name" key="name">
+        <label htmlFor="recipe-name">Recipe name</label>
+        <input
+          id="recipe-name"
+          value={form.name}
+          maxLength={200}
+          onChange={(event) => updateField('name', event.currentTarget.value)}
+          onBlur={() => updateField('name', toTitleCase(form.name.trim()))}
+          aria-invalid={Boolean(fieldErrors.Name)}
+        />
+      </div>
+    ),
+    servings: (
+      <label className="recipe-authoring-field recipe-authoring-servings" key="servings">
+        <span>Servings</span>
+        <input value={form.servingsText} onChange={(event) => updateField('servingsText', event.currentTarget.value)} />
+      </label>
+    ),
+    source: (
+      <div className="recipe-authoring-source" key="source">
+        <LookupTypeahead
+          accessibleLabel="Source"
+          label="Source"
+          options={sourceOptions}
+          value={form.sourceText}
+          maxLength={4000}
+          formatValue={(value) => value}
+          onChange={(_id, value) => updateField('sourceText', value)}
+        />
+      </div>
+    ),
+    tags: (
+      <div className="recipe-authoring-tags" key="tags">
+        <LookupTypeahead
+          accessibleLabel="Recipe tag"
+          label="Tags"
+          options={tagOptions}
+          value={pendingTag}
+          selectedId={null}
+          formatValue={(value) => value}
+          onChange={(optionId, value) => {
+            if (optionId) {
+              addTag(value);
+            } else {
+              setPendingTag(value);
+            }
+          }}
+          onCommit={addTag}
+        />
+        <div className="recipe-authoring-tag-list" aria-label="Recipe tags">
+          {form.tags.map((tag, position) => (
+            <span className="recipe-authoring-tag" key={`${tag}-${position}`}>
+              {tag}
+              <button type="button" aria-label={`Remove tag ${tag}`} onClick={() => updateField(
+                'tags',
+                form.tags.filter((_, index) => index !== position),
+              )}>×</button>
+            </span>
+          ))}
+        </div>
+      </div>
+    ),
+    sourceUrl: (
+      <label className="recipe-authoring-field recipe-authoring-source-url" key="sourceUrl">
+        <span>Source URL</span>
+        <input type="url" value={form.sourceUrl} onChange={(event) => updateField('sourceUrl', event.currentTarget.value)} />
+      </label>
+    ),
+    prepTime: (
+      <label className="recipe-authoring-field recipe-authoring-prep-time" key="prepTime">
+        <span>Prep time</span>
+        <input value={form.prepTimeText} onChange={(event) => updateField('prepTimeText', event.currentTarget.value)} />
+      </label>
+    ),
+    cookTime: (
+      <label className="recipe-authoring-field recipe-authoring-cook-time" key="cookTime">
+        <span>Cook time</span>
+        <input value={form.cookTimeText} onChange={(event) => updateField('cookTimeText', event.currentTarget.value)} />
+      </label>
+    ),
+  };
+  const metadataOrder: (keyof typeof metadataFields)[] = isMobile
+    ? ['name', 'servings', 'source', 'tags', 'sourceUrl', 'prepTime', 'cookTime']
+    : ['name', 'servings', 'prepTime', 'cookTime', 'tags', 'source', 'sourceUrl'];
+
   return (
     <>
       <PageTitle title={isEdit ? 'Edit Recipe' : 'Add Recipe'} />
@@ -504,73 +593,7 @@ function RecipeEditorPage() {
               )}
 
               <div className="recipe-authoring-grid">
-                <div className="recipe-authoring-field recipe-authoring-name">
-                  <label htmlFor="recipe-name">Recipe name</label>
-                  <input
-                    id="recipe-name"
-                    value={form.name}
-                    maxLength={200}
-                    onChange={(event) => updateField('name', event.currentTarget.value)}
-                    onBlur={() => updateField('name', toTitleCase(form.name.trim()))}
-                    aria-invalid={Boolean(fieldErrors.Name)}
-                  />
-                </div>
-                <label className="recipe-authoring-field recipe-authoring-servings">
-                  <span>Servings</span>
-                  <input value={form.servingsText} onChange={(event) => updateField('servingsText', event.currentTarget.value)} />
-                </label>
-                <div className="recipe-authoring-source">
-                  <LookupTypeahead
-                    accessibleLabel="Source"
-                    label="Source"
-                    options={sourceOptions}
-                    value={form.sourceText}
-                    maxLength={4000}
-                    formatValue={(value) => value}
-                    onChange={(_id, value) => updateField('sourceText', value)}
-                  />
-                </div>
-                <div className="recipe-authoring-tags">
-                  <LookupTypeahead
-                    accessibleLabel="Recipe tag"
-                    label="Tags"
-                    options={tagOptions}
-                    value={pendingTag}
-                    selectedId={null}
-                    formatValue={(value) => value}
-                    onChange={(optionId, value) => {
-                      if (optionId) {
-                        addTag(value);
-                      } else {
-                        setPendingTag(value);
-                      }
-                    }}
-                    onCommit={addTag}
-                  />
-                  <div className="recipe-authoring-tag-list" aria-label="Recipe tags">
-                    {form.tags.map((tag, position) => (
-                      <span className="recipe-authoring-tag" key={`${tag}-${position}`}>
-                        {tag}
-                        <button type="button" aria-label={`Remove tag ${tag}`} onClick={() => updateField(
-                          'tags',
-                          form.tags.filter((_, index) => index !== position),
-                        )}>×</button>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <label className="recipe-authoring-field recipe-authoring-source-url">
-                  <span>Source URL</span>
-                  <input type="url" value={form.sourceUrl} onChange={(event) => updateField('sourceUrl', event.currentTarget.value)} />
-                </label>
-                <label className="recipe-authoring-field">
-                  <span>Prep time</span>
-                  <input value={form.prepTimeText} onChange={(event) => updateField('prepTimeText', event.currentTarget.value)} />
-                </label>
-                <label className="recipe-authoring-field">
-                  <span>Cook time</span>
-                  <input value={form.cookTimeText} onChange={(event) => updateField('cookTimeText', event.currentTarget.value)} />
-                </label>
+                {metadataOrder.map((field) => metadataFields[field])}
                 {isEdit && (
                   <label className="recipe-authoring-field">
                     <span>Date added</span>

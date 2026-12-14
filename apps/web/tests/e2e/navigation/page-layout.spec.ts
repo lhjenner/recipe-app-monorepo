@@ -10,6 +10,7 @@ const pages = [
   { route: '/recipes', heading: 'Recipe List' },
   { route: `/recipes/${recipeId}`, heading: 'Tofu Bowl' },
   { route: '/recipes/new', heading: 'Add Recipe' },
+  { route: `/recipes/${recipeId}/edit`, heading: 'Edit Recipe' },
   { route: '/meal-planner', heading: 'Meal Planner' },
   { route: '/recipes/archived', heading: 'Archived Recipes' },
 ];
@@ -18,6 +19,14 @@ test.describe('Shared page layout', () => {
   test.beforeEach(async ({ page }) => {
     await mockAuthApi(page, { hasSession: true });
     await mockRecipeApi(page);
+    await page.route('**/api/recipes/authoring-options', (route) =>
+      route.fulfill({ json: { tags: [], units: [], sources: [] } }));
+    await page.route(`**/api/recipes/${recipeId}/edit`, (route) =>
+      route.fulfill({ json: {
+        id: recipeId, name: 'Tofu Bowl', sourceText: null, sourceUrl: null,
+        servingsText: null, prepTimeText: null, cookTimeText: null,
+        dateAddedAtUtc: null, version: 1, tags: [], steps: [],
+      } }));
     await page.route('**/api/supermarkets', (route) =>
       route.fulfill({ json: [] }));
     await page.route('**/api/ingredients**', (route) =>
@@ -32,6 +41,9 @@ test.describe('Shared page layout', () => {
 
         const panel = page.getByRole('region', { name: destination.heading, exact: true });
         await expect(panel).toBeVisible();
+        if (destination.heading === 'Add Recipe' || destination.heading === 'Edit Recipe') {
+          await expect(panel.getByRole('textbox', { name: 'Recipe name' })).toBeVisible();
+        }
         const bounds = await panel.boundingBox();
         if (!bounds) {
           throw new Error('The page panel has no bounding box.');
