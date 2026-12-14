@@ -59,7 +59,11 @@
 
 .recipe-authoring-field textarea {
   min-height: 96px;
-  resize: vertical;
+  overflow-y: hidden;
+  resize: none;
+  font: inherit;
+  line-height: 1.5;
+  transition: height 180ms ease;
 }
 
 .recipe-authoring-steps {
@@ -69,16 +73,24 @@
   border-radius: 8px;
 }
 
+.recipe-authoring-tag-list {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
 .recipe-authoring-tag {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
   padding: 4px 8px;
   border: 1px solid var(--color-primary);
   border-radius: 999px;
+  overflow-wrap: anywhere;
 }
 
 .recipe-authoring-tag button {
+  flex-shrink: 0;
   border: 0;
   background: transparent;
   color: inherit;
@@ -93,9 +105,18 @@
 
 .recipe-authoring-step-body {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: 12px;
   padding: 16px;
   border-top: 1px solid var(--color-border);
+}
+
+.recipe-authoring-step-ingredients,
+.recipe-authoring-items {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
 }
 
 .recipe-authoring-item {
@@ -111,8 +132,16 @@
 
 .recipe-authoring-item-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: 12px;
+  grid-template-columns: minmax(0, 2fr) minmax(65px, 1fr) minmax(75px, 1fr);
+  align-items: start;
+}
+
+.recipe-authoring-item-grid > * {
+  min-width: 0;
+}
+
+.recipe-authoring-item-notes {
+  grid-column: 1 / -1;
 }
 
 .recipe-authoring-error,
@@ -139,18 +168,22 @@
   }
 
   .recipe-authoring-name,
-  .recipe-authoring-servings,
-  .recipe-authoring-grid > .recipe-authoring-source-url {
+  .recipe-authoring-source,
+  .recipe-authoring-grid > .recipe-authoring-field.recipe-authoring-source-url {
     grid-column: 1 / -1;
   }
 
-  .recipe-authoring-source,
+  .recipe-authoring-servings,
   .recipe-authoring-tags,
   .recipe-authoring-grid > .recipe-authoring-field:not(.recipe-authoring-name, .recipe-authoring-servings, .recipe-authoring-source-url) {
     grid-column: span 1;
   }
 
   .recipe-authoring-item-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .recipe-authoring-step-body {
     grid-template-columns: 1fr;
   }
 
@@ -166,5 +199,11 @@
 
   .recipe-authoring-item-actions {
     width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recipe-authoring-field textarea {
+    transition: none;
   }
 }

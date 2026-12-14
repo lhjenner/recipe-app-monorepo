@@ -6,6 +6,7 @@ import { useIsMobile } from '../../../shared/hooks/useIsMobile';
 import LookupTypeahead from '../../ingredients/components/LookupTypeahead';
 import { getIngredientList, type LookupValue } from '../../ingredients/services/ingredientsApi';
 import { toTitleCase } from '../../../shared/utils/titleCase';
+import AutoExpandingInstructions from '../components/AutoExpandingInstructions';
 import {
   createRecipe,
   getRecipeAuthoringOptions,
@@ -489,19 +490,21 @@ function RecipeEditorPage() {
           }}
           onCommit={addTag}
         />
-        <div className="recipe-authoring-tag-list" aria-label="Recipe tags">
-          {form.tags.map((tag, position) => (
-            <span className="recipe-authoring-tag" key={`${tag}-${position}`}>
-              {tag}
-              <button type="button" aria-label={`Remove tag ${tag}`} onClick={() => updateField(
-                'tags',
-                form.tags.filter((_, index) => index !== position),
-              )}>×</button>
-            </span>
-          ))}
-        </div>
       </div>
     ),
+    selectedTags: form.tags.length > 0 ? (
+      <div className="recipe-authoring-tag-list" aria-label="Recipe tags" key="selectedTags">
+        {form.tags.map((tag, position) => (
+          <span className="recipe-authoring-tag" key={`${tag}-${position}`}>
+            {tag}
+            <button type="button" aria-label={`Remove tag ${tag}`} onClick={() => updateField(
+              'tags',
+              form.tags.filter((_, index) => index !== position),
+            )}>×</button>
+          </span>
+        ))}
+      </div>
+    ) : null,
     sourceUrl: (
       <label className="recipe-authoring-field recipe-authoring-source-url" key="sourceUrl">
         <span>Source URL</span>
@@ -522,8 +525,8 @@ function RecipeEditorPage() {
     ),
   };
   const metadataOrder: (keyof typeof metadataFields)[] = isMobile
-    ? ['name', 'servings', 'source', 'tags', 'sourceUrl', 'prepTime', 'cookTime']
-    : ['name', 'servings', 'prepTime', 'cookTime', 'tags', 'source', 'sourceUrl'];
+    ? ['name', 'selectedTags', 'servings', 'tags', 'prepTime', 'cookTime', 'source', 'sourceUrl']
+    : ['name', 'servings', 'prepTime', 'cookTime', 'tags', 'source', 'sourceUrl', 'selectedTags'];
 
   return (
     <>
@@ -609,17 +612,18 @@ function RecipeEditorPage() {
                     Add Step
                   </button>
                 )}
-                {form.steps.map((step, stepIndex) => (
-                  <details className="recipe-authoring-step" key={step.id ?? `new-step-${stepIndex}`} open>
-                    <summary className="accordion-header">Step {stepIndex + 1}</summary>
-                    <div className="recipe-authoring-step-body">
-                      <label className="recipe-authoring-field">
-                        <span>Instructions</span>
-                        <textarea
-                          value={step.instructions}
-                          onChange={(event) => updateStep(step.position, { instructions: event.currentTarget.value })}
-                        />
-                      </label>
+                {form.steps.map((step, stepIndex) => {
+                  const instructions = (
+                    <label className="recipe-authoring-field" key="instructions">
+                      <span>Instructions</span>
+                      <AutoExpandingInstructions
+                        value={step.instructions}
+                        onChange={(value) => updateStep(step.position, { instructions: value })}
+                      />
+                    </label>
+                  );
+                  const ingredients = (
+                    <div className="recipe-authoring-step-ingredients" key="ingredients">
                       <div className="recipe-authoring-items" aria-label={`Items in step ${stepIndex + 1}`}>
                         {step.items.map((item, itemIndex) => (
                           <div className="recipe-authoring-item" key={item.id ?? `new-item-${itemIndex}`}>
@@ -632,7 +636,7 @@ function RecipeEditorPage() {
                               </div>
                             </div>
                             {item.kind === 'ingredient' ? (
-                              <>
+                              <div className="recipe-authoring-item-grid">
                                 <LookupTypeahead
                                   accessibleLabel={`Ingredient for item ${itemIndex + 1} in step ${stepIndex + 1}`}
                                   label="Ingredient"
@@ -644,24 +648,22 @@ function RecipeEditorPage() {
                                     text: name,
                                   })}
                                 />
-                                <div className="recipe-authoring-item-grid">
-                                  <label className="recipe-authoring-field">
-                                    <span>Quantity</span>
-                                    <input value={item.quantityText ?? ''} onChange={(event) => updateItem(step.position, item.position, { quantityText: event.currentTarget.value })} />
-                                  </label>
-                                  <label className="recipe-authoring-field">
-                                    <span>Unit</span>
-                                    <select value={item.unitText ?? ''} onChange={(event) => updateItem(step.position, item.position, { unitText: event.currentTarget.value || null })}>
-                                      <option value="">(none)</option>
-                                      {unitOptions.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
-                                    </select>
-                                  </label>
-                                  <label className="recipe-authoring-field">
-                                    <span>Notes</span>
-                                    <input value={item.notesText ?? ''} onChange={(event) => updateItem(step.position, item.position, { notesText: event.currentTarget.value })} />
-                                  </label>
-                                </div>
-                              </>
+                                <label className="recipe-authoring-field">
+                                  <span>Quantity</span>
+                                  <input value={item.quantityText ?? ''} onChange={(event) => updateItem(step.position, item.position, { quantityText: event.currentTarget.value })} />
+                                </label>
+                                <label className="recipe-authoring-field">
+                                  <span>Unit</span>
+                                  <select value={item.unitText ?? ''} onChange={(event) => updateItem(step.position, item.position, { unitText: event.currentTarget.value || null })}>
+                                    <option value="">(none)</option>
+                                    {unitOptions.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+                                  </select>
+                                </label>
+                                <label className="recipe-authoring-field recipe-authoring-item-notes">
+                                  <span>Notes</span>
+                                  <input value={item.notesText ?? ''} onChange={(event) => updateItem(step.position, item.position, { notesText: event.currentTarget.value })} />
+                                </label>
+                              </div>
                             ) : (
                               <label className="recipe-authoring-field">
                                 <span>{item.kind === 'heading' ? 'Heading text' : 'Note text'}</span>
@@ -681,8 +683,16 @@ function RecipeEditorPage() {
                         <button type="button" className="btn btn-danger-secondary" onClick={() => deleteStep(step.position)}>Delete step</button>
                       </div>
                     </div>
-                  </details>
-                ))}
+                  );
+                  return (
+                    <details className="recipe-authoring-step" key={step.id ?? `new-step-${stepIndex}`} open>
+                      <summary className="accordion-header">Step {stepIndex + 1}</summary>
+                      <div className="recipe-authoring-step-body">
+                        {isMobile ? [instructions, ingredients] : [ingredients, instructions]}
+                      </div>
+                    </details>
+                  );
+                })}
               </fieldset>
 
               <div className="recipe-authoring-actions recipe-authoring-save-actions">

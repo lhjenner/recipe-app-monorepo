@@ -13,6 +13,32 @@ async function setupEditor(page: Page) {
   await expect(page.getByRole('heading', { name: 'Add Recipe' })).toBeVisible();
 }
 
+async function expectMobileMetadataRows(page: Page) {
+  const box = async (label: string) => {
+    const bounds = await page.getByLabel(label, { exact: true }).boundingBox();
+    expect(bounds).not.toBeNull();
+    return bounds!;
+  };
+  await expect.poll(async () => (await box('Servings')).y === (await box('Recipe tag')).y).toBe(true);
+
+  const rows = await Promise.all([
+    ['Recipe name'], ['Servings', 'Recipe tag'], ['Prep time', 'Cook time'], ['Source'], ['Source URL'],
+  ].map((labels) => Promise.all(labels.map(box))));
+  for (let index = 1; index < rows.length; index++) {
+    expect(rows[index][0].y).toBeGreaterThan(rows[index - 1][0].y);
+  }
+  for (const row of [rows[1], rows[2]]) {
+    expect(row[0].y).toBeCloseTo(row[1].y, 1);
+    expect(row[0].x).toBeCloseTo(rows[0][0].x, 1);
+    expect(row[0].x + row[0].width).toBeLessThan(row[1].x);
+    expect(row[1].x + row[1].width).toBeCloseTo(rows[0][0].x + rows[0][0].width, 1);
+  }
+  for (const row of [rows[3], rows[4]]) {
+    expect(row[0].x).toBeCloseTo(rows[0][0].x, 1);
+    expect(row[0].width).toBeCloseTo(rows[0][0].width, 1);
+  }
+}
+
 test('Steps container fills the form width on desktop and mobile', async ({ page }) => {
   await setupEditor(page);
   for (const width of [320, 375, 1280]) {
@@ -57,6 +83,118 @@ test('Unit dropdown uses the shared dropdown styling on desktop and mobile', asy
     await unit.selectOption('g');
     await expect(unit).toHaveValue('g');
   }
+});
+
+test('lays out step ingredients and instructions for desktop and mobile', async ({ page }) => {
+  await setupEditor(page);
+  const step = page.locator('.recipe-authoring-step').first();
+  const ingredients = step.locator('.recipe-authoring-items');
+  const instructions = step.getByLabel('Instructions');
+  const ingredient = step.getByRole('combobox', { name: 'Ingredient for item 1 in step 1' });
+  const quantity = step.getByLabel('Quantity');
+  const unit = step.getByRole('combobox', { name: 'Unit', exact: true });
+  const notes = step.getByLabel('Notes');
+  const bounds = async (locator: typeof instructions) => {
+    const box = await locator.boundingBox();
+    expect(box).not.toBeNull();
+    return box!;
+  };
+
+  for (const width of [701, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const left = await bounds(ingredients);
+    const right = await bounds(instructions);
+    expect(left.x).toBeLessThan(right.x);
+    expect(left.width).toBeCloseTo(right.width, 0);
+    expect(Math.abs(left.y - right.y)).toBeLessThan(50);
+    const [ingredientBox, quantityBox, unitBox, notesBox] = await Promise.all(
+      [ingredient, quantity, unit, notes].map(bounds),
+    );
+    expect(ingredientBox.y).toBeCloseTo(quantityBox.y, 1);
+    expect(quantityBox.y).toBeCloseTo(unitBox.y, 1);
+    expect(ingredientBox.x).toBeLessThan(quantityBox.x);
+    expect(quantityBox.x).toBeLessThan(unitBox.x);
+    expect(notesBox.y).toBeGreaterThan(ingredientBox.y);
+    expect(notesBox.x).toBeCloseTo(ingredientBox.x, 1);
+    expect(notesBox.width).toBeCloseTo(unitBox.x + unitBox.width - notesBox.x, 1);
+    expect((await bounds(step.getByRole('button', { name: 'Add ingredient' }))).y).toBeGreaterThan(notesBox.y);
+    expect((await bounds(step.getByRole('button', { name: 'Add step below' }))).y)
+      .toBeGreaterThan((await bounds(step.getByRole('button', { name: 'Add ingredient' }))).y);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+
+  await ingredient.focus();
+  for (const control of [
+    quantity, unit, notes, step.getByRole('button', { name: 'Add ingredient' }),
+    step.getByRole('button', { name: 'Add heading' }), step.getByRole('button', { name: 'Add note' }),
+    step.getByRole('button', { name: 'Add step below' }), step.getByRole('button', { name: 'Delete step' }),
+    instructions,
+  ]) {
+    await page.keyboard.press('Tab');
+    await expect(control).toBeFocused();
+  }
+
+  for (const width of [320, 700]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(async () => (await bounds(instructions)).y < (await bounds(ingredients)).y).toBe(true);
+    expect((await bounds(ingredient)).y).toBeLessThan((await bounds(quantity)).y);
+    expect((await bounds(quantity)).y).toBeLessThan((await bounds(unit)).y);
+    expect((await bounds(unit)).y).toBeLessThan((await bounds(notes)).y);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await instructions.focus();
+  await page.keyboard.press('Tab');
+  await expect(step.getByRole('button', { name: 'Delete item' })).toBeFocused();
+});
+
+test('instructions expand in two-line increments and adapt to text and width', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await setupEditor(page);
+  const instructions = page.getByLabel('Instructions').first();
+  await expect(instructions).toHaveCSS('transition-duration', '0s');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(instructions).toHaveCSS('transition-duration', '0.18s');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const metrics = () => instructions.evaluate((element: HTMLTextAreaElement) => ({
+    height: element.getBoundingClientRect().height,
+    lineHeight: Number.parseFloat(getComputedStyle(element).lineHeight),
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+  }));
+  const initial = await metrics();
+  await instructions.fill('One\nTwo\nThree\nFour');
+  await expect.poll(async () => (await metrics()).height).toBeCloseTo(initial.height + 2 * initial.lineHeight, 0);
+  const expanded = await metrics();
+  expect(expanded.height - initial.height).toBeCloseTo(2 * expanded.lineHeight, 0);
+  expect(expanded.scrollHeight).toBeLessThanOrEqual(expanded.clientHeight);
+
+  await instructions.fill('A longer line of instructions that will wrap when the viewport becomes narrower. '.repeat(5));
+  await expect.poll(async () => {
+    const current = await metrics();
+    return current.scrollHeight <= current.clientHeight;
+  }).toBe(true);
+  const desktop = await metrics();
+  expect(desktop.scrollHeight).toBeLessThanOrEqual(desktop.clientHeight);
+  await page.setViewportSize({ width: 320, height: 900 });
+  await expect.poll(async () => {
+    const current = await metrics();
+    return current.scrollHeight <= current.clientHeight;
+  }).toBe(true);
+  const mobile = await metrics();
+  expect(mobile.height).toBeGreaterThan(desktop.height);
+  expect((mobile.height - initial.height) / (2 * mobile.lineHeight)).toBeCloseTo(
+    Math.round((mobile.height - initial.height) / (2 * mobile.lineHeight)), 1,
+  );
+  await instructions.fill('');
+  await expect.poll(async () => (await metrics()).height).toBe(initial.height);
+  await page.getByRole('button', { name: 'Add step below' }).click();
+  const second = page.getByLabel('Instructions').nth(1);
+  await second.fill('One\nTwo\nThree\nFour');
+  await expect.poll(async () => (await second.boundingBox())!.height).toBeCloseTo(
+    initial.height + 2 * initial.lineHeight, 0,
+  );
+  expect((await metrics()).height).toBe(initial.height);
 });
 
 test('Recipe authoring single-line fields and dropdowns have matching heights', async ({ page }) => {
@@ -186,14 +324,18 @@ test('arranges desktop and mobile controls on the requested rows', async ({ page
 
   for (const width of [320, 375, 700]) {
     await page.setViewportSize({ width, height: 900 });
-    expect((await box('Prep time')).y).toBe((await box('Cook time')).y);
-    expect((await box('Source')).y).toBe((await box('Recipe tag')).y);
-    expect((await box('Source')).x).toBeLessThan((await box('Recipe tag')).x);
-    expect((await box('Source URL')).y).toBeGreaterThan((await box('Source')).y);
-    expect((await box('Prep time')).y).toBeGreaterThan((await box('Source URL')).y);
-    await checkTabOrder(['Recipe name', 'Servings', 'Source', 'Recipe tag', 'Source URL', 'Prep time', 'Cook time']);
+    await expectMobileMetadataRows(page);
+    await checkTabOrder(['Recipe name', 'Servings', 'Recipe tag', 'Prep time', 'Cook time', 'Source', 'Source URL']);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
+  await page.setViewportSize({ width: 320, height: 900 });
+  const tag = page.getByRole('combobox', { name: 'Recipe tag' });
+  await tag.fill('qui');
+  await page.getByRole('option', { name: 'quick' }).click();
+  const selectedTag = await page.getByRole('button', { name: 'Remove tag quick' }).boundingBox();
+  expect(selectedTag).not.toBeNull();
+  expect((await box('Prep time')).y).toBeGreaterThan(selectedTag!.y + selectedTag!.height);
+  await expectMobileMetadataRows(page);
   await expect(page.getByRole('button', { name: 'Add tag', exact: true })).toHaveCount(0);
   const buttons = await Promise.all(['Save', 'Save and continue editing', 'Cancel'].map(async (name) =>
     page.getByRole('button', { name, exact: true }).boundingBox()));
@@ -202,6 +344,65 @@ test('arranges desktop and mobile controls on the requested rows', async ({ page
   expect(buttons[1]!.y).toBeLessThan(buttons[2]!.y);
   expect(buttons[0]!.width).toBeCloseTo(buttons[1]!.width);
   expect(buttons[1]!.width).toBeCloseTo(buttons[2]!.width);
+});
+
+test('selected tags use the full row and wrap on mobile and desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await setupEditor(page);
+  const tagInput = page.getByRole('combobox', { name: 'Recipe tag' });
+  await tagInput.fill('first');
+  await tagInput.press('Enter');
+  await page.getByRole('button', { name: 'Remove tag first' }).click();
+  await expect(page.getByRole('button', { name: 'Remove tag first' })).toHaveCount(0);
+  await expectMobileMetadataRows(page);
+
+  for (let index = 0; index < 36; index++) {
+    await tagInput.fill(`tag${String(index).padStart(2, '0')}`);
+    await tagInput.press('Enter');
+  }
+  await expect(tagInput).toBeFocused();
+  const list = page.locator('.recipe-authoring-tag-list');
+  const tags = list.locator('.recipe-authoring-tag');
+  await expect(tags).toHaveCount(36);
+
+  for (const width of [320, 375, 700, 701, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const grid = await page.locator('.recipe-authoring-grid').boundingBox();
+    const listBox = await list.boundingBox();
+    const inputBox = await tagInput.boundingBox();
+    const nameBox = await page.getByLabel('Recipe name', { exact: true }).boundingBox();
+    const sourceUrlBox = await page.getByLabel('Source URL').boundingBox();
+    const servingsBox = await page.getByLabel('Servings').boundingBox();
+    expect(grid && listBox && inputBox && nameBox && sourceUrlBox && servingsBox).toBeTruthy();
+    expect(listBox!.x).toBeCloseTo(grid!.x, 1);
+    expect(listBox!.width).toBeCloseTo(grid!.width, 1);
+    if (width <= 700) {
+      expect(listBox!.y).toBeGreaterThan(nameBox!.y + nameBox!.height);
+      expect(servingsBox!.y).toBeGreaterThan(listBox!.y + listBox!.height);
+    } else {
+      expect(listBox!.y).toBeGreaterThan(sourceUrlBox!.y + sourceUrlBox!.height);
+    }
+
+    const boxes = await Promise.all((await tags.all()).map((tag) => tag.boundingBox()));
+    expect(boxes.every(Boolean)).toBe(true);
+    const firstRow = boxes.filter((box) => box!.y === boxes[0]!.y);
+    expect(firstRow.at(-1)!.x + firstRow.at(-1)!.width - firstRow[0]!.x).toBeGreaterThan(inputBox!.width);
+    expect(boxes.at(-1)!.y).toBeGreaterThan(boxes[0]!.y);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width === 320 || width === 1280) {
+      await page.getByLabel(width === 320 ? 'Recipe name' : 'Source URL', { exact: true }).focus();
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('button', { name: 'Remove tag tag00' })).toBeFocused();
+    }
+  }
+  await page.setViewportSize({ width: 320, height: 900 });
+  const longTag = 'longtag'.repeat(20);
+  await tagInput.fill(longTag);
+  await tagInput.press('Enter');
+  const longTagBox = await tags.last().boundingBox();
+  const listBox = await list.boundingBox();
+  expect(longTagBox!.width).toBeLessThanOrEqual(listBox!.width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
 for (const width of [375, 1280]) {
@@ -324,17 +525,21 @@ test('removing an empty default step renumbers the remaining step', async ({ pag
 
 test('editing an existing item-free step shows an empty ingredient without altering its source', async ({ page }) => {
   const recipeId = '019a0000-0000-7000-8000-000000000001';
+  const savedInstructions = 'A saved instruction that wraps and needs room. '.repeat(20);
   await page.route(`**/api/recipes/${recipeId}/edit`, (route) => route.fulfill({ json: {
     id: recipeId, name: 'Soup', sourceText: 'My new source', sourceUrl: null,
     servingsText: null, prepTimeText: null, cookTimeText: null,
-    dateAddedAtUtc: '2026-10-25T00:00:00Z', version: 1, tags: [], steps: [{
-      id: '019a0000-0000-7000-8000-000000000002', position: 0, instructions: 'Cook.', items: [],
+    dateAddedAtUtc: '2026-10-25T00:00:00Z', version: 1, tags: [{ position: 0, text: 'quick' }], steps: [{
+      id: '019a0000-0000-7000-8000-000000000002', position: 0, instructions: savedInstructions, items: [],
     }],
   } }));
   await setupEditor(page);
   await page.goto(`/recipes/${recipeId}/edit`);
   await expect(page.getByRole('combobox', { name: 'Source', exact: true })).toHaveValue('My new source');
+  await expect(page.getByRole('button', { name: 'Remove tag quick' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Ingredient for item 1 in step 1' })).toBeVisible();
+  await expect.poll(() => page.getByLabel('Instructions').evaluate((element: HTMLTextAreaElement) =>
+    element.scrollHeight <= element.clientHeight)).toBe(true);
   await page.setViewportSize({ width: 1280, height: 900 });
   const firstRow = await Promise.all(['Recipe name', 'Servings', 'Prep time', 'Cook time'].map(
     (label) => page.getByLabel(label, { exact: true }).boundingBox(),
@@ -344,9 +549,15 @@ test('editing an existing item-free step shows an empty ingredient without alter
   ));
   expect(firstRow.every((bounds) => bounds?.y === firstRow[0]?.y)).toBe(true);
   expect(secondRow.every((bounds) => bounds?.y === secondRow[0]?.y)).toBe(true);
+  const tagsOnDesktop = await page.locator('.recipe-authoring-tag-list').boundingBox();
+  expect(tagsOnDesktop!.y).toBeGreaterThan(secondRow[0]!.y);
   expect((await page.getByLabel('Date added').boundingBox())!.y).toBeGreaterThan(secondRow[0]!.y);
   await page.getByLabel('Recipe name').fill('Edited soup');
   await page.setViewportSize({ width: 375, height: 900 });
+  await expectMobileMetadataRows(page);
+  const tagsOnMobile = await page.locator('.recipe-authoring-tag-list').boundingBox();
+  expect(tagsOnMobile!.y).toBeGreaterThan((await page.getByLabel('Recipe name').boundingBox())!.y);
+  expect(tagsOnMobile!.y).toBeLessThan((await page.getByLabel('Servings').boundingBox())!.y);
   await expect(page.getByLabel('Recipe name')).toHaveValue('Edited soup');
   await expect(page.getByRole('combobox', { name: 'Source', exact: true })).toHaveValue('My new source');
   await page.setViewportSize({ width: 1280, height: 900 });
