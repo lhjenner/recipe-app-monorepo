@@ -76,7 +76,8 @@ public sealed record RecipeEditResponse(
 
 public sealed record RecipeAuthoringOptionsResponse(
     IReadOnlyList<string> Tags,
-    IReadOnlyList<string> Units);
+    IReadOnlyList<string> Units,
+    IReadOnlyList<string> Sources);
 
 public sealed record RecipeWriteOutcome(
     RecipeEditResponse? Recipe,

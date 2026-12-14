@@ -38,7 +38,15 @@ public sealed class RecipeWriteService(
             .Distinct()
             .OrderBy(unit => unit)
             .ToListAsync(cancellationToken);
-        return new RecipeAuthoringOptionsResponse(tags, units);
+        var sources = await database.Recipes
+            .Where(recipe => recipe.OwnerUserId == ownerId)
+            .Select(recipe => recipe.SourceText)
+            .Where(source => source != null && source.Trim() != "")
+            .Select(source => source!)
+            .Distinct()
+            .OrderBy(source => source)
+            .ToListAsync(cancellationToken);
+        return new RecipeAuthoringOptionsResponse(tags, units, sources);
     }
 
     public async Task<RecipeWriteOutcome> CreateAsync(

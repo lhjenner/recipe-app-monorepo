@@ -124,7 +124,7 @@ These are current implementation observations, not claims that Recipe authoring 
 
 ### Add and edit routes
 
-- `/recipes/new` renders the create form. It starts with blank Recipe values and does not create a database record until Save succeeds.
+- `/recipes/new` renders the create form with one empty Step and an empty Ingredient placeholder. It does not create a database record until Save succeeds.
 - `/recipes/:id/edit` renders the edit form for an active Recipe. It loads current Recipe data and the Recipe concurrency version. Invalid IDs and inaccessible, archived, or missing Recipes show an explicit not-found state.
 - Recipe View provides an Edit link/button. On mobile it is at the top-right of the Back to recipes row; on desktop it is to the right of the Recipe name.
 - Add and edit use the same form controls and validation, with distinct page titles and submit labels.
@@ -138,13 +138,16 @@ These are current implementation observations, not claims that Recipe authoring 
 
 - Recipe name is required. Duplicate names are allowed.
 - Source text, source URL, servings, prep time, and cook time are optional text fields. Do not parse servings or time strings into numeric values in this PRD.
+- Source uses the shared typeahead, suggests distinct nonblank sources from the signed-in user's Recipes (including archived Recipes), and accepts new free-form values. Saved sources become suggestions.
 - Date Added is set on creation and shown read-only when editing. It is not the database creation or update timestamp.
-- Tags are an ordered list of free-form text values with type-ahead suggestions from the signed-in user's existing Recipe tags. Use the shared `LookupTypeahead`; values not in the suggestions are accepted and, after a successful save, included in future suggestions.
+- Tags are an ordered list of free-form text values with type-ahead suggestions from the signed-in user's existing Recipe tags. Use the shared `LookupTypeahead`; choosing a suggestion adds it immediately, and free text is added on Enter or blur. Values not in the suggestions are accepted and, after a successful save, included in future suggestions.
+- Show Source and Tags side by side on desktop and mobile. On desktop, Source URL, prep time, and cook time share a row.
 - A Step has an editable instructions field and an ordered list of Items. An Item is Ingredient, Heading, or Note.
 - A Step may contain only Items, only instructions, or both. Empty Steps are handled by the Save behavior below, not by requiring an Item/instructions pairing.
 - Ingredient Items select an Ingredient and may include quantity text, unit text, and notes. Unit is a native `<select>` with a blank option and distinct unit values found on the signed-in user's existing Recipes. Heading/Note Items have editable text and may also retain optional quantity, unit, or notes as supported by the model.
 - Ingredient Item references are real same-owner Ingredient IDs. The UI excludes archived Ingredients from new selections; existing archived references remain visible and are preserved unless the user explicitly changes/removes them.
-- Each Step is an accordion, expanded by default. Its header/actions provide Add step below and Delete step controls; controls remain operable when the accordion is collapsed. Adding the first Step when none exist uses a standalone Add Step action.
+- Each Step is an accordion, expanded by default, with a reusable primary-colour header. Its header/actions provide Add step below and Delete step controls; controls remain operable when the accordion is collapsed. Adding the first Step when none exist uses a standalone Add Step action.
+- New Steps and loaded Steps with no Items display one blank Ingredient placeholder. Blank placeholder Items are omitted from writes and do not make a Step nonempty.
 - Accordion toggles and Step actions are separate accessible controls; action buttons are not nested inside the accordion toggle.
 - Users may add, remove, and edit Steps and Items. Add step below inserts immediately after the Step whose action was used and expands the new Step. Removal of populated content is explicit, never a side effect of reordering.
 - Existing Recipe images are preserved without an upload, replace, or remove control.
@@ -217,11 +220,11 @@ All routes require authentication, use the authenticated owner's scope, and use 
 | `POST /api/recipes` | Create a Recipe; return `201 Created` with the created Recipe and Location for Recipe View. |
 | `GET /api/recipes/{id}` | Continue returning Recipe View data. |
 | `GET /api/recipes/{id}/edit` | Return the active Recipe's editable fields, stable Step/Item IDs, and opaque concurrency version. |
-| `GET /api/recipes/authoring-options` | Return distinct persisted Tag suggestions and unit values for the authenticated owner's Recipes, including archived Recipes. |
+| `GET /api/recipes/authoring-options` | Return distinct persisted Tag and Source suggestions and unit values for the authenticated owner's Recipes, including archived Recipes. |
 | `PUT /api/recipes/{id}` | Update editable Recipe fields and the complete ordered Tag/Step/Item collections atomically, requiring the current Recipe version. |
 
 - The write request contains only client-editable fields: Recipe metadata, ordered Tags, ordered Steps, and ordered Items. Existing child IDs identify records to preserve; omitted existing child IDs represent explicit removal.
-- The authoring-options response is owner-scoped. Newly saved free-form Tags become suggestions on subsequent requests; unit values are the distinct nonblank `UnitText` values already present in that owner's Recipe Items.
+- The authoring-options response is owner-scoped. Newly saved free-form Tags and Sources become suggestions on subsequent requests; unit values are the distinct nonblank `UnitText` values already present in that owner's Recipe Items.
 - `IngredientId` is required for Ingredient Items and null for Heading/Note Items. Enforce the Item-kind/Ingredient relationship in request validation and retain database constraints.
 - A create request cannot supply a Recipe ID, OwnerUserId, LegacyId, date-added value, archive state, image, import provenance, nutrition settings, audit timestamp, or version.
 - An update request cannot change Recipe identity, owner, LegacyId, DateAddedAtUtc, archive state, image, provenance, or nutrition settings.

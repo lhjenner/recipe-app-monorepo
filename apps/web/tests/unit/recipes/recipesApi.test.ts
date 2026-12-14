@@ -157,10 +157,12 @@ test('loads edit data and authoring options through typed endpoints', async () =
   };
   vi.stubGlobal('fetch', vi.fn()
     .mockResolvedValueOnce(new Response(JSON.stringify(edit), { status: 200 }))
-    .mockResolvedValueOnce(new Response(JSON.stringify({ tags: ['quick'], units: ['g'] }), { status: 200 })));
+    .mockResolvedValueOnce(new Response(JSON.stringify({ tags: ['quick'], units: ['g'], sources: ['Family Cookbook'] }), { status: 200 })));
 
   await expect(getRecipeEdit(recipeId)).resolves.toMatchObject({ version: 7, name: 'Tofu bowl' });
-  await expect(getRecipeAuthoringOptions()).resolves.toMatchObject({ tags: ['quick'], units: ['g'] });
+  await expect(getRecipeAuthoringOptions()).resolves.toMatchObject({
+    tags: ['quick'], units: ['g'], sources: ['Family Cookbook'],
+  });
 });
 
 test('creates and updates recipes with the aggregate write payload', async () => {

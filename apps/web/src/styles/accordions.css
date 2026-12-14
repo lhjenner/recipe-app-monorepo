@@ -1,0 +1,17 @@
+.accordion-header {
+  padding: 12px 16px;
+  border-radius: 7px;
+  background-color: var(--color-primary);
+  color: var(--color-surface);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.accordion-header:hover {
+  background-color: var(--color-primary-hover);
+}
+
+details[open] > .accordion-header {
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}

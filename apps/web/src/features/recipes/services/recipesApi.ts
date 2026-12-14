@@ -96,6 +96,7 @@ const recipeEditSchema = z.object({
 const recipeAuthoringOptionsSchema = z.object({
   tags: z.array(z.string()),
   units: z.array(z.string()),
+  sources: z.array(z.string()),
 });
 
 const problemDetailsSchema = z.object({

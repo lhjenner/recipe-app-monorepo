@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom';
 import PageTitle from '../../../shared/components/PageTitle';
 import ConfirmDialog from '../../../shared/components/ConfirmDialog';
@@ -29,10 +29,21 @@ interface EditorForm {
   version: number;
 }
 
+function blankIngredient(): RecipeWriteItem {
+  return {
+    id: null, position: 0, kind: 'ingredient', ingredientId: null,
+    text: '', quantityText: null, unitText: null, notesText: null,
+  };
+}
+
+function blankStep(): RecipeWriteStep {
+  return { id: null, position: 0, instructions: '', items: [blankIngredient()] };
+}
+
 function blankForm(): EditorForm {
   return {
     name: '', sourceText: '', sourceUrl: '', servingsText: '',
-    prepTimeText: '', cookTimeText: '', tags: [], steps: [], version: 0,
+    prepTimeText: '', cookTimeText: '', tags: [], steps: [blankStep()], version: 0,
   };
 }
 
@@ -49,7 +60,7 @@ function fromEdit(recipe: RecipeEdit): EditorForm {
       id: step.id,
       position: step.position,
       instructions: step.instructions,
-      items: [...step.items].sort((a, b) => a.position - b.position).map((item) => ({
+      items: step.items.length === 0 ? [blankIngredient()] : [...step.items].sort((a, b) => a.position - b.position).map((item) => ({
         id: item.id,
         position: item.position,
         kind: item.kind,
@@ -87,6 +98,7 @@ function RecipeEditorPage() {
   const [baseline, setBaseline] = useState(blankForm);
   const [dateAdded, setDateAdded] = useState<string | null>(null);
   const [tagOptions, setTagOptions] = useState<LookupValue[]>([]);
+  const [sourceOptions, setSourceOptions] = useState<LookupValue[]>([]);
   const [unitOptions, setUnitOptions] = useState<string[]>([]);
   const [ingredientOptions, setIngredientOptions] = useState<LookupValue[]>([]);
   const [pendingTag, setPendingTag] = useState('');
@@ -96,20 +108,21 @@ function RecipeEditorPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [isSaving, setIsSaving] = useState(false);
   const [emptyStepReview, setEmptyStepReview] = useState(false);
-  const [recoveryOffer, setRecoveryOffer] = useState<EditorForm | null>(null);
+  const [recoveryOffer, setRecoveryOffer] = useState<{ form: EditorForm; pendingTag: string } | null>(null);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [draftReturnTo, setDraftReturnTo] = useState('/recipes');
+  const allowNavigation = useRef(false);
   const draftKey = `recipe-authoring:${id ?? 'new'}`;
   const originState = (location.state as { returnTo?: string } | null)?.returnTo;
   const addReturnTo = originState ?? draftReturnTo;
 
   const dirty = useMemo(
-    () => JSON.stringify(form) !== JSON.stringify(baseline),
-    [form, baseline],
+    () => JSON.stringify(form) !== JSON.stringify(baseline) || Boolean(pendingTag.trim()),
+    [form, baseline, pendingTag],
   );
 
   const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) => dirty
+    ({ currentLocation, nextLocation }) => dirty && !allowNavigation.current
       && currentLocation.pathname !== nextLocation.pathname,
   );
 
@@ -122,6 +135,7 @@ function RecipeEditorPage() {
     ])
       .then(([options, ingredients, edit]) => {
         setTagOptions(options.tags.map((name: string, index: number) => ({ id: `tag-${index}`, name })));
+        setSourceOptions(options.sources.map((name, index) => ({ id: `source-${index}`, name })));
         setUnitOptions(options.units);
         setIngredientOptions(ingredients.items.map((ingredient: { id: string; name: string }) => ({
           id: ingredient.id,
@@ -140,9 +154,9 @@ function RecipeEditorPage() {
         const stored = sessionStorage.getItem(draftKey);
         if (stored) {
           try {
-            const parsed = JSON.parse(stored) as { form?: EditorForm; addReturnTo?: string };
+            const parsed = JSON.parse(stored) as { form?: EditorForm; pendingTag?: string; addReturnTo?: string };
             if (parsed.form) {
-              setRecoveryOffer(parsed.form);
+              setRecoveryOffer({ form: parsed.form, pendingTag: parsed.pendingTag ?? '' });
               if (parsed.addReturnTo) {
                 setDraftReturnTo(parsed.addReturnTo);
               }
@@ -169,26 +183,30 @@ function RecipeEditorPage() {
     if (dirty) {
       sessionStorage.setItem(draftKey, JSON.stringify({
         form,
+        pendingTag,
         addReturnTo,
         timestamp: Date.now(),
       }));
     } else {
       sessionStorage.removeItem(draftKey);
     }
-  }, [dirty, form, loading, recoveryOffer, draftKey, addReturnTo]);
+  }, [dirty, form, pendingTag, loading, recoveryOffer, draftKey, addReturnTo]);
 
   function updateField<K extends keyof EditorForm>(key: K, value: EditorForm[K]) {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
+  function addTag(value: string) {
+    const tag = value.trim();
+    if (tag) {
+      setForm((current) => ({ ...current, tags: [...current.tags, tag] }));
+    }
+    setPendingTag('');
+  }
+
   function addStep(afterPosition?: number) {
     setForm((current) => {
-      const nextStep: RecipeWriteStep = {
-        id: null,
-        position: 0,
-        instructions: '',
-        items: [],
-      };
+      const nextStep = blankStep();
       const steps = [...current.steps];
       const insertAt = afterPosition === undefined ? steps.length : afterPosition + 1;
       steps.splice(insertAt, 0, nextStep);
@@ -299,12 +317,15 @@ function RecipeEditorPage() {
     setIsSaving(true);
     setSaveError('');
     setFieldErrors({});
-    let nextForm = normalizeForm(form);
+    let nextForm = normalizeForm({
+      ...form,
+      tags: pendingTag.trim() ? [...form.tags, pendingTag] : form.tags,
+    });
     if (removeEmptySteps) {
-      nextForm = {
+      nextForm = normalizeForm({
         ...nextForm,
         steps: nextForm.steps.filter((step) => !isEmptyStep(step)),
-      };
+      });
     }
     const request = {
       name: nextForm.name,
@@ -340,16 +361,26 @@ function RecipeEditorPage() {
       const saved = isEdit && id
         ? await updateRecipe(id, request)
         : await createRecipe(request);
+      const savedSource = saved.sourceText;
+      if (savedSource && !sourceOptions.some((source) => source.name === savedSource)) {
+        setSourceOptions((current) => [...current, { id: savedSource, name: savedSource }]);
+      }
       sessionStorage.removeItem(draftKey);
       setForm(fromEdit(saved));
       setBaseline(fromEdit(saved));
+      setPendingTag('');
       setDateAdded(saved.dateAddedAtUtc);
       setEmptyStepReview(false);
+      if (saveAndContinue && isEdit) {
+        return;
+      }
+      allowNavigation.current = true;
       if (saveAndContinue) {
         navigate(`/recipes/${saved.id}/edit`, { replace: true });
       } else {
         navigate(`/recipes/${saved.id}`, { replace: true });
       }
+      allowNavigation.current = false;
     } catch (error: unknown) {
       if (error instanceof Error) {
         setSaveError(error.message);
@@ -387,12 +418,15 @@ function RecipeEditorPage() {
   function discardAndExit() {
     sessionStorage.removeItem(draftKey);
     setDiscardOpen(false);
+    allowNavigation.current = true;
     navigate(isEdit && id ? `/recipes/${id}` : addReturnTo);
+    allowNavigation.current = false;
   }
 
   function restoreDraft() {
     if (recoveryOffer) {
-      setForm(recoveryOffer);
+      setForm(recoveryOffer.form);
+      setPendingTag(recoveryOffer.pendingTag);
       setRecoveryOffer(null);
     }
   }
@@ -469,30 +503,65 @@ function RecipeEditorPage() {
                 </div>
               )}
 
-              <div className="recipe-authoring-field">
-                <label htmlFor="recipe-name">Recipe name</label>
-                <input
-                  id="recipe-name"
-                  value={form.name}
-                  maxLength={200}
-                  onChange={(event) => updateField('name', event.currentTarget.value)}
-                  onBlur={() => updateField('name', toTitleCase(form.name.trim()))}
-                  aria-invalid={Boolean(fieldErrors.Name)}
-                />
-              </div>
-
               <div className="recipe-authoring-grid">
-                <label className="recipe-authoring-field">
-                  <span>Source text</span>
-                  <input value={form.sourceText} onChange={(event) => updateField('sourceText', event.currentTarget.value)} />
-                </label>
-                <label className="recipe-authoring-field">
-                  <span>Source URL</span>
-                  <input type="url" value={form.sourceUrl} onChange={(event) => updateField('sourceUrl', event.currentTarget.value)} />
-                </label>
-                <label className="recipe-authoring-field">
+                <div className="recipe-authoring-field recipe-authoring-name">
+                  <label htmlFor="recipe-name">Recipe name</label>
+                  <input
+                    id="recipe-name"
+                    value={form.name}
+                    maxLength={200}
+                    onChange={(event) => updateField('name', event.currentTarget.value)}
+                    onBlur={() => updateField('name', toTitleCase(form.name.trim()))}
+                    aria-invalid={Boolean(fieldErrors.Name)}
+                  />
+                </div>
+                <label className="recipe-authoring-field recipe-authoring-servings">
                   <span>Servings</span>
                   <input value={form.servingsText} onChange={(event) => updateField('servingsText', event.currentTarget.value)} />
+                </label>
+                <div className="recipe-authoring-source">
+                  <LookupTypeahead
+                    accessibleLabel="Source"
+                    label="Source"
+                    options={sourceOptions}
+                    value={form.sourceText}
+                    maxLength={4000}
+                    formatValue={(value) => value}
+                    onChange={(_id, value) => updateField('sourceText', value)}
+                  />
+                </div>
+                <div className="recipe-authoring-tags">
+                  <LookupTypeahead
+                    accessibleLabel="Recipe tag"
+                    label="Tags"
+                    options={tagOptions}
+                    value={pendingTag}
+                    selectedId={null}
+                    formatValue={(value) => value}
+                    onChange={(optionId, value) => {
+                      if (optionId) {
+                        addTag(value);
+                      } else {
+                        setPendingTag(value);
+                      }
+                    }}
+                    onCommit={addTag}
+                  />
+                  <div className="recipe-authoring-tag-list" aria-label="Recipe tags">
+                    {form.tags.map((tag, position) => (
+                      <span className="recipe-authoring-tag" key={`${tag}-${position}`}>
+                        {tag}
+                        <button type="button" aria-label={`Remove tag ${tag}`} onClick={() => updateField(
+                          'tags',
+                          form.tags.filter((_, index) => index !== position),
+                        )}>×</button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <label className="recipe-authoring-field recipe-authoring-source-url">
+                  <span>Source URL</span>
+                  <input type="url" value={form.sourceUrl} onChange={(event) => updateField('sourceUrl', event.currentTarget.value)} />
                 </label>
                 <label className="recipe-authoring-field">
                   <span>Prep time</span>
@@ -510,42 +579,6 @@ function RecipeEditorPage() {
                 )}
               </div>
 
-              <fieldset className="recipe-authoring-tags">
-                <legend>Tags</legend>
-                <div className="recipe-authoring-tag-list" aria-label="Recipe tags">
-                  {form.tags.map((tag, position) => (
-                    <span className="recipe-authoring-tag" key={`${tag}-${position}`}>
-                      {tag}
-                      <button type="button" aria-label={`Remove tag ${tag}`} onClick={() => updateField(
-                        'tags',
-                        form.tags.filter((_, index) => index !== position),
-                      )}>×</button>
-                    </span>
-                  ))}
-                </div>
-                <div className="recipe-authoring-tag-entry">
-                  <LookupTypeahead
-                    accessibleLabel="Recipe tag"
-                    label="Add tag"
-                    options={tagOptions}
-                    value={pendingTag}
-                    formatValue={(value) => value}
-                    onChange={(_id, value) => setPendingTag(value)}
-                  />
-                  <button
-                    className="btn btn-secondary"
-                    type="button"
-                    disabled={!pendingTag.trim()}
-                    onClick={() => {
-                      updateField('tags', [...form.tags, pendingTag.trim()]);
-                      setPendingTag('');
-                    }}
-                  >
-                    Add tag
-                  </button>
-                </div>
-              </fieldset>
-
               <fieldset className="recipe-authoring-steps">
                 <legend>Steps</legend>
                 {form.steps.length === 0 && (
@@ -555,7 +588,7 @@ function RecipeEditorPage() {
                 )}
                 {form.steps.map((step, stepIndex) => (
                   <details className="recipe-authoring-step" key={step.id ?? `new-step-${stepIndex}`} open>
-                    <summary>Step {stepIndex + 1}</summary>
+                    <summary className="accordion-header">Step {stepIndex + 1}</summary>
                     <div className="recipe-authoring-step-body">
                       <label className="recipe-authoring-field">
                         <span>Instructions</span>

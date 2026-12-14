@@ -7,8 +7,7 @@
 .recipe-authoring-tags,
 .recipe-authoring-steps,
 .recipe-authoring-step,
-.recipe-authoring-item,
-.recipe-authoring-tag-entry {
+.recipe-authoring-item {
   display: grid;
   gap: 12px;
 }
@@ -27,8 +26,21 @@
 
 .recipe-authoring-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  column-gap: 16px;
   margin: 20px 0;
+}
+
+.recipe-authoring-name,
+.recipe-authoring-servings,
+.recipe-authoring-source,
+.recipe-authoring-tags {
+  grid-column: span 3;
+  min-width: 0;
+}
+
+.recipe-authoring-grid > .recipe-authoring-field:not(.recipe-authoring-name, .recipe-authoring-servings) {
+  grid-column: span 2;
 }
 
 .recipe-authoring-field input,
@@ -42,10 +54,9 @@
   resize: vertical;
 }
 
-.recipe-authoring-tags,
 .recipe-authoring-steps {
   margin: 20px 0;
-  padding: 16px;
+  padding: 16px 0;
   border: 1px solid var(--color-border);
   border-radius: 8px;
 }
@@ -66,21 +77,10 @@
   cursor: pointer;
 }
 
-.recipe-authoring-tag-entry {
-  grid-template-columns: minmax(220px, 1fr) auto;
-  align-items: end;
-}
-
 .recipe-authoring-step {
   border: 1px solid var(--color-border);
   border-radius: 8px;
   background: var(--color-surface);
-}
-
-.recipe-authoring-step summary {
-  cursor: pointer;
-  padding: 12px 16px;
-  font-weight: var(--font-weight-semibold);
 }
 
 .recipe-authoring-step-body {
@@ -126,9 +126,29 @@
 }
 
 @media (max-width: 700px) {
-  .recipe-authoring-tag-entry,
+  .recipe-authoring-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .recipe-authoring-name,
+  .recipe-authoring-servings,
+  .recipe-authoring-grid > .recipe-authoring-source-url {
+    grid-column: 1 / -1;
+  }
+
+  .recipe-authoring-source,
+  .recipe-authoring-tags,
+  .recipe-authoring-grid > .recipe-authoring-field:not(.recipe-authoring-name, .recipe-authoring-servings, .recipe-authoring-source-url) {
+    grid-column: span 1;
+  }
+
   .recipe-authoring-item-grid {
     grid-template-columns: 1fr;
+  }
+
+  .recipe-authoring-save-actions {
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .recipe-authoring-item-header,
