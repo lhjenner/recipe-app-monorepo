@@ -9,6 +9,7 @@ namespace RecipeApp.Api.Controllers;
 [Route("api/recipes")]
 public sealed class RecipesController(
     IRecipeReadService recipes,
+    IRecipeWriteService recipeWrites,
     IRecipeNutritionSettingsService nutritionSettings) : ControllerBase
 {
     [HttpGet]
@@ -43,6 +44,57 @@ public sealed class RecipesController(
     {
         var response = await recipes.GetByIdAsync(id, cancellationToken);
         return response is null ? NotFound() : Ok(response);
+    }
+
+    [HttpGet("{id:guid}/edit")]
+    [EndpointSummary("Get recipe authoring data")]
+    [EndpointDescription("Returns editable Recipe fields, stable child IDs, and the concurrency version.")]
+    [ProducesResponseType<RecipeEditResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<RecipeEditResponse>> GetEdit(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var response = await recipeWrites.GetEditAsync(id, cancellationToken);
+        return response is null ? NotFound() : Ok(response);
+    }
+
+    [HttpGet("authoring-options")]
+    [EndpointSummary("Get Recipe authoring options")]
+    [ProducesResponseType<RecipeAuthoringOptionsResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<RecipeAuthoringOptionsResponse>> GetAuthoringOptions(
+        CancellationToken cancellationToken)
+    {
+        var response = await recipeWrites.GetAuthoringOptionsAsync(cancellationToken);
+        return Ok(response);
+    }
+
+    [HttpPost]
+    [EndpointSummary("Create a recipe")]
+    [ProducesResponseType<RecipeEditResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<RecipeEditResponse>> Create(
+        RecipeCreateRequest request,
+        CancellationToken cancellationToken)
+    {
+        var outcome = await recipeWrites.CreateAsync(request, cancellationToken);
+        return ToWriteActionResult(outcome, null);
+    }
+
+    [HttpPut("{id:guid}")]
+    [EndpointSummary("Update a recipe")]
+    [ProducesResponseType<RecipeEditResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<RecipeEditResponse>> Update(
+        Guid id,
+        RecipeUpdateRequest request,
+        CancellationToken cancellationToken)
+    {
+        var outcome = await recipeWrites.UpdateAsync(id, request, cancellationToken);
+        return ToWriteActionResult(outcome, id);
     }
 
     [HttpGet("{id:guid}/nutrition-settings")]
@@ -95,5 +147,39 @@ public sealed class RecipesController(
         }
 
         return Ok(outcome.Response);
+    }
+
+    private ActionResult<RecipeEditResponse> ToWriteActionResult(
+        RecipeWriteOutcome outcome,
+        Guid? id)
+    {
+        if (outcome.Errors is not null)
+        {
+            return BadRequest(new ValidationProblemDetails(outcome.Errors));
+        }
+        if (outcome.StatusCode == StatusCodes.Status404NotFound)
+        {
+            return NotFound();
+        }
+        if (outcome.StatusCode == StatusCodes.Status409Conflict)
+        {
+            return new ObjectResult(new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = outcome.Title,
+                Detail = outcome.Detail
+            })
+            {
+                StatusCode = StatusCodes.Status409Conflict
+            };
+        }
+        if (outcome.StatusCode == StatusCodes.Status201Created)
+        {
+            return CreatedAtAction(
+                nameof(GetEdit),
+                new { id = outcome.Recipe!.Id },
+                outcome.Recipe);
+        }
+        return Ok(outcome.Recipe);
     }
 }

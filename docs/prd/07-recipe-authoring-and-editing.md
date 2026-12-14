@@ -3,7 +3,9 @@
 ## Status & Traceability
 
 - Status: Draft; confirmed planning decisions and implementation recommendations are distinguished below.
-- Epic and implementation issues: Not yet created. Link this PRD from the epic and every implementation issue before implementation begins.
+- Epic: [#111 - Recipe Authoring & Editing (PRD07)](https://github.com/lhjenner/recipe-app-monorepo/issues/111).
+- Implementation stories: [#112 (S1)](https://github.com/lhjenner/recipe-app-monorepo/issues/112), [#113 (S2)](https://github.com/lhjenner/recipe-app-monorepo/issues/113), [#114 (S3)](https://github.com/lhjenner/recipe-app-monorepo/issues/114), [#116 (S4)](https://github.com/lhjenner/recipe-app-monorepo/issues/116), [#115 (S5)](https://github.com/lhjenner/recipe-app-monorepo/issues/115), and [#117 (S6)](https://github.com/lhjenner/recipe-app-monorepo/issues/117). All are native sub-issues of #111 and are included in the Recipe App project.
+- Project: [Recipe App](https://github.com/users/lhjenner/projects/1); the epic and all six stories are included.
 - PRD pull request: To be linked when created.
 - Depends on: [PRD01 - Authentication & Login](./01-authentication-and-login.md), [PRD02 - App Shell & Navigation](./02-app-shell-and-navigation.md), [PRD03 - Ingredient Maintenance](./03-ingredient-maintenance.md), and [PRD04 - Recipe Foundation & Browsing](./04-recipe-foundation-and-browsing.md).
 - Related: [PRD05 - Grocery List & Purchase History](./05-grocery-list-and-purchase-history.md) and [PRD06 - Food Diary & Weight Tracking](./06-food-diary-and-weight-tracking.md), which consume Recipe and Ingredient identities.
@@ -297,14 +299,14 @@ Test types: Unit = focused xUnit/FluentAssertions or Vitest tests; BDD = Reqnrol
 
 ## 10. Suggested Implementation Slices & Verification
 
-| Slice | Deliverable | Principal ACs / prerequisites |
-|---|---|---|
-| S1: Aggregate write API | DTOs, validation, owner-scoped create/update service, transactions, parent version changes, stable child IDs, EF migration | AC-02-05, AC-15-17, AC-20-22, AC-27; existing Recipe persistence/read service |
-| S2: Import protection | Persist app-edit marker; update preview, target fingerprint, apply revalidation, and reports for protected Recipes | AC-23-25; S1 and current FirestoreMigration recipe import |
-| S3: Shared authoring form | Add/edit routes, metadata/lookups/tags/steps/items, accordions, save modes, empty-Step review, draft recovery, cancel/navigation, typed API client validation | AC-01-06, AC-16-20, AC-27-34; S1 |
-| S4: Ordering interactions | Step and Item drag/drop, cross-Step movement for all Item types, touch behavior, keyboard move controls, announcements | AC-07-11, AC-26, AC-29; S3 |
-| S5: Ingredient creation integration | Navigate to full Ingredient Maintenance and return with the draft/selection intact | AC-12-14; S3 |
-| S6: End-to-end verification | Full create/edit/reorder/ingredient-creation journeys, Recipe View layout, image/nutrition preservation, importer safety | All applicable ACs; S1-S5 |
+| Slice | Issue | Deliverable | Principal ACs / prerequisites |
+|---|---|---|---|
+| S1: Aggregate write API | [#112](https://github.com/lhjenner/recipe-app-monorepo/issues/112) | DTOs, validation, owner-scoped create/update service, transactions, parent version changes, stable child IDs, EF migration | AC-02-05, AC-12, AC-15-17, AC-20-22, AC-27, AC-31-32; existing Recipe persistence/read service |
+| S2: Import protection | [#113](https://github.com/lhjenner/recipe-app-monorepo/issues/113) | Persist app-edit marker; update preview, target fingerprint, apply revalidation, and reports for protected Recipes | AC-23-25; S1 and current FirestoreMigration recipe import |
+| S3: Shared authoring form | [#114](https://github.com/lhjenner/recipe-app-monorepo/issues/114) | Add/edit routes, metadata/lookups/tags/steps/items, accordions, save modes, empty-Step review, draft recovery, cancel/navigation, typed API client validation | AC-01-06, AC-12, AC-16-20, AC-27-34; S1 |
+| S4: Ordering interactions | [#116](https://github.com/lhjenner/recipe-app-monorepo/issues/116) | Step and Item drag/drop, cross-Step movement for all Item types, touch behavior, keyboard move controls, announcements | AC-07-11, AC-26, AC-29; S3 |
+| S5: Ingredient creation integration | [#115](https://github.com/lhjenner/recipe-app-monorepo/issues/115) | Navigate to full Ingredient Maintenance and return with the draft/selection intact | AC-12-14; S3 |
+| S6: End-to-end verification | [#117](https://github.com/lhjenner/recipe-app-monorepo/issues/117) | Full create/edit/reorder/ingredient-creation journeys, Recipe View layout, image/nutrition preservation, importer safety | All applicable ACs; S1-S5 |
 
 ### Test strategy
 

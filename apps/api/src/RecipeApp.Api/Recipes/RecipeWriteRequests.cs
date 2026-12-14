@@ -1,0 +1,86 @@
+namespace RecipeApp.Api.Recipes;
+
+public sealed record RecipeWriteTagRequest(
+    int Position,
+    string Text);
+
+public sealed record RecipeWriteStepItemRequest(
+    Guid? Id,
+    int Position,
+    RecipeReadItemKind Kind,
+    Guid? IngredientId,
+    string Text,
+    string? QuantityText,
+    string? UnitText,
+    string? NotesText);
+
+public sealed record RecipeWriteStepRequest(
+    Guid? Id,
+    int Position,
+    string Instructions,
+    IReadOnlyList<RecipeWriteStepItemRequest> Items);
+
+public sealed record RecipeCreateRequest(
+    string Name,
+    string? SourceText,
+    string? SourceUrl,
+    string? ServingsText,
+    string? PrepTimeText,
+    string? CookTimeText,
+    IReadOnlyList<RecipeWriteTagRequest> Tags,
+    IReadOnlyList<RecipeWriteStepRequest> Steps);
+
+public sealed record RecipeUpdateRequest(
+    string Name,
+    string? SourceText,
+    string? SourceUrl,
+    string? ServingsText,
+    string? PrepTimeText,
+    string? CookTimeText,
+    IReadOnlyList<RecipeWriteTagRequest> Tags,
+    IReadOnlyList<RecipeWriteStepRequest> Steps,
+    uint Version);
+
+public sealed record RecipeEditTagResponse(
+    int Position,
+    string Text);
+
+public sealed record RecipeEditStepItemResponse(
+    Guid Id,
+    int Position,
+    RecipeReadItemKind Kind,
+    Guid? IngredientId,
+    string Text,
+    string? QuantityText,
+    string? UnitText,
+    string? NotesText);
+
+public sealed record RecipeEditStepResponse(
+    Guid Id,
+    int Position,
+    string Instructions,
+    IReadOnlyList<RecipeEditStepItemResponse> Items);
+
+public sealed record RecipeEditResponse(
+    Guid Id,
+    string Name,
+    string? SourceText,
+    string? SourceUrl,
+    string? ServingsText,
+    string? PrepTimeText,
+    string? CookTimeText,
+    DateTime? DateAddedAtUtc,
+    uint Version,
+    IReadOnlyList<RecipeEditTagResponse> Tags,
+    IReadOnlyList<RecipeEditStepResponse> Steps);
+
+public sealed record RecipeAuthoringOptionsResponse(
+    IReadOnlyList<string> Tags,
+    IReadOnlyList<string> Units);
+
+public sealed record RecipeWriteOutcome(
+    RecipeEditResponse? Recipe,
+    int StatusCode,
+    string? Title = null,
+    string? Detail = null,
+    Dictionary<string, string[]>? Errors = null);
