@@ -1,9 +1,13 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import {
+  createRecipe,
   getRecipe,
+  getRecipeAuthoringOptions,
+  getRecipeEdit,
   getRecipeImage,
   getRecipeList,
   RecipeApiError,
+  updateRecipe,
 } from '../../../src/features/recipes/services/recipesApi';
 import {
   getRecipeNutritionSettings,
@@ -130,6 +134,74 @@ test('validates ordered detail data and rejects non-GUID lookup keys before fetc
 
   await expect(getRecipe('legacy-recipe-id')).rejects.toBeInstanceOf(RecipeApiError);
   expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+test('loads edit data and authoring options through typed endpoints', async () => {
+  const edit = {
+    id: recipeId,
+    name: 'Tofu bowl',
+    sourceText: null,
+    sourceUrl: null,
+    servingsText: '2',
+    prepTimeText: null,
+    cookTimeText: null,
+    dateAddedAtUtc: '2026-10-25T00:00:00Z',
+    version: 7,
+    tags: [{ position: 0, text: 'quick' }],
+    steps: [{
+      id: '019a0000-0000-7000-8000-000000000021',
+      position: 0,
+      instructions: 'Mix.',
+      items: [],
+    }],
+  };
+  vi.stubGlobal('fetch', vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify(edit), { status: 200 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ tags: ['quick'], units: ['g'] }), { status: 200 })));
+
+  await expect(getRecipeEdit(recipeId)).resolves.toMatchObject({ version: 7, name: 'Tofu bowl' });
+  await expect(getRecipeAuthoringOptions()).resolves.toMatchObject({ tags: ['quick'], units: ['g'] });
+});
+
+test('creates and updates recipes with the aggregate write payload', async () => {
+  const saved = {
+    id: recipeId,
+    name: 'Tofu Bowl',
+    sourceText: null,
+    sourceUrl: null,
+    servingsText: null,
+    prepTimeText: null,
+    cookTimeText: null,
+    dateAddedAtUtc: '2026-10-25T00:00:00Z',
+    version: 8,
+    tags: [],
+    steps: [],
+  };
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify(saved), { status: 201 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify(saved), { status: 200 }));
+  vi.stubGlobal('fetch', fetchMock);
+  const request = {
+    name: 'Tofu Bowl',
+    sourceText: null,
+    sourceUrl: null,
+    servingsText: null,
+    prepTimeText: null,
+    cookTimeText: null,
+    tags: [],
+    steps: [],
+  };
+
+  await createRecipe(request);
+  await updateRecipe(recipeId, { ...request, version: 7 });
+
+  expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/recipes', expect.objectContaining({
+    method: 'POST',
+  }));
+  expect(fetchMock).toHaveBeenNthCalledWith(2, `/api/recipes/${recipeId}`, expect.objectContaining({
+    method: 'PUT',
+  }));
+  expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toMatchObject({ version: 7 });
 });
 
 test.each(['ingredient', 'heading', 'note'])('accepts the API camelCase item kind %s', async (kind) => {

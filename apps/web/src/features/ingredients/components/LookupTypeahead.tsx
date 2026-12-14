@@ -12,6 +12,7 @@ interface LookupTypeaheadProps {
   maxLength?: number;
   disabled?: boolean;
   inputRef?: RefObject<HTMLInputElement | null>;
+  formatValue?: (value: string) => string;
   onChange: (id: string | null, name: string) => void;
   onCreate?: (name: string) => Promise<LookupValue>;
 }
@@ -29,6 +30,7 @@ function LookupTypeahead({
   maxLength,
   disabled = false,
   inputRef: providedInputRef,
+  formatValue = toTitleCase,
   onChange,
   onCreate,
 }: LookupTypeaheadProps) {
@@ -65,7 +67,7 @@ function LookupTypeahead({
   }
 
   function choose(option: LookupValue) {
-    onChange(option.id, toTitleCase(option.name));
+    onChange(option.id, formatValue(option.name));
     setIsOpen(false);
   }
 
@@ -142,7 +144,7 @@ function LookupTypeahead({
             }}
             onBlur={() => {
               setIsOpen(false);
-              const formatted = toTitleCase(value);
+              const formatted = formatValue(value);
               if (formatted !== value) {
                 onChange(selected?.id ?? null, formatted);
               }

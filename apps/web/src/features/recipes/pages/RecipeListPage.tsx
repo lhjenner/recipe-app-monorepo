@@ -30,6 +30,9 @@ function RecipeListPage() {
       <main className="app-main">
         <section className="app-page recipe-list-page" aria-labelledby="recipe-list-heading">
           <h1 id="recipe-list-heading">Recipe List</h1>
+          <Link className="btn btn-primary" to="/recipes/new" state={{ returnTo: `/recipes${location.search}` }}>
+            Add Recipe
+          </Link>
 
           <label className="recipe-search">
             <span>Search recipes</span>

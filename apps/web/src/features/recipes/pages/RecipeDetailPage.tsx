@@ -98,7 +98,16 @@ function RecipeDetailPage() {
             <>
               <div className="recipe-overview">
                 <div className="recipe-heading">
-                  <Link className="recipe-back-link" to={backToRecipes}>Back to recipes</Link>
+                  <div className="recipe-detail-top-actions">
+                    <Link className="recipe-back-link" to={backToRecipes}>Back to recipes</Link>
+                    <Link
+                      className="btn btn-secondary recipe-edit-link"
+                      to={`/recipes/${details.id}/edit`}
+                      state={{ from: location.state }}
+                    >
+                      Edit
+                    </Link>
+                  </div>
                   <h1 id="recipe-detail-heading">{toTitleCase(details.name)}</h1>
                   <RecipeSource value={details.sourceUrl} />
                   <RecipeGroceryActions

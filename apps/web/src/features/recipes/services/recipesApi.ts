@@ -62,6 +62,42 @@ const recipeDetailSchema = z.object({
   }
 });
 
+const recipeEditSchema = z.object({
+  id: recipeIdSchema,
+  name: z.string(),
+  sourceText: z.string().nullable(),
+  sourceUrl: z.string().nullable(),
+  servingsText: z.string().nullable(),
+  prepTimeText: z.string().nullable(),
+  cookTimeText: z.string().nullable(),
+  dateAddedAtUtc: z.iso.datetime({ offset: true }).nullable(),
+  version: z.number().int().nonnegative(),
+  tags: z.array(z.object({
+    position: z.number().int().nonnegative(),
+    text: z.string(),
+  })),
+  steps: z.array(z.object({
+    id: z.uuid(),
+    position: z.number().int().nonnegative(),
+    instructions: z.string(),
+    items: z.array(z.object({
+      id: z.uuid(),
+      position: z.number().int().nonnegative(),
+      kind: recipeStepItemKindSchema,
+      ingredientId: z.uuid().nullable(),
+      text: z.string(),
+      quantityText: z.string().nullable(),
+      unitText: z.string().nullable(),
+      notesText: z.string().nullable(),
+    })),
+  })),
+});
+
+const recipeAuthoringOptionsSchema = z.object({
+  tags: z.array(z.string()),
+  units: z.array(z.string()),
+});
+
 const problemDetailsSchema = z.object({
   title: z.string().optional(),
   detail: z.string().optional(),
@@ -73,6 +109,8 @@ export type RecipeList = z.infer<typeof recipeListSchema>;
 export type RecipeSummary = RecipeList['items'][number];
 export type RecipeStepItemKind = z.infer<typeof recipeStepItemKindSchema>;
 export type RecipeDetail = z.infer<typeof recipeDetailSchema>;
+export type RecipeEdit = z.infer<typeof recipeEditSchema>;
+export type RecipeAuthoringOptions = z.infer<typeof recipeAuthoringOptionsSchema>;
 export type RecipeImageMetadata = NonNullable<RecipeDetail['image']>;
 export class RecipeApiError extends Error {
   readonly status: number;
@@ -149,6 +187,120 @@ export function getRecipe(id: string, signal?: AbortSignal): Promise<RecipeDetai
     return Promise.reject(new RecipeApiError('Recipe ID must be a UUID.', 0));
   }
   return getJson(`/api/recipes/${encodeURIComponent(id)}`, recipeDetailSchema, signal);
+}
+
+export interface RecipeWriteTag {
+  position: number;
+  text: string;
+}
+
+export interface RecipeWriteItem {
+  id: string | null;
+  position: number;
+  kind: RecipeStepItemKind;
+  ingredientId: string | null;
+  text: string;
+  quantityText: string | null;
+  unitText: string | null;
+  notesText: string | null;
+}
+
+export interface RecipeWriteStep {
+  id: string | null;
+  position: number;
+  instructions: string;
+  items: RecipeWriteItem[];
+}
+
+export interface RecipeWriteRequest {
+  name: string;
+  sourceText: string | null;
+  sourceUrl: string | null;
+  servingsText: string | null;
+  prepTimeText: string | null;
+  cookTimeText: string | null;
+  tags: RecipeWriteTag[];
+  steps: RecipeWriteStep[];
+  version?: number;
+}
+
+export function getRecipeEdit(id: string, signal?: AbortSignal): Promise<RecipeEdit> {
+  if (!isRecipeId(id)) {
+    return Promise.reject(new RecipeApiError('Recipe ID must be a UUID.', 0));
+  }
+  return getJson(`/api/recipes/${encodeURIComponent(id)}/edit`, recipeEditSchema, signal);
+}
+
+export function getRecipeAuthoringOptions(signal?: AbortSignal): Promise<RecipeAuthoringOptions> {
+  return getJson('/api/recipes/authoring-options', recipeAuthoringOptionsSchema, signal);
+}
+
+async function writeRecipe<T>(
+  path: string,
+  method: 'POST' | 'PUT',
+  body: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
+  let response: Response;
+  try {
+    response = await apiFetch(path, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+      requiresSession: true,
+    });
+  } catch (error) {
+    if (signal?.aborted) {
+      throw error;
+    }
+    throw new RecipeApiError('Unable to reach the recipe service. Please try again.', 0);
+  }
+
+  if (!response.ok) {
+    const problem = await responseProblem(response);
+    throw new RecipeApiError(
+      problem?.detail ?? problem?.title ?? 'The recipe request failed. Please try again.',
+      response.status,
+      problem?.errors,
+    );
+  }
+  const payload: unknown = await response.json().catch(() => undefined);
+  const parsed = recipeEditSchema.safeParse(payload);
+  if (!parsed.success) {
+    throw invalidResponse(response.status);
+  }
+  return parsed.data as T;
+}
+
+export function createRecipe(request: RecipeWriteRequest, signal?: AbortSignal): Promise<RecipeEdit> {
+  const body = {
+    name: request.name,
+    sourceText: request.sourceText,
+    sourceUrl: request.sourceUrl,
+    servingsText: request.servingsText,
+    prepTimeText: request.prepTimeText,
+    cookTimeText: request.cookTimeText,
+    tags: request.tags,
+    steps: request.steps,
+  };
+  return writeRecipe<RecipeEdit>('/api/recipes', 'POST', body, signal);
+}
+
+export function updateRecipe(
+  id: string,
+  request: RecipeWriteRequest,
+  signal?: AbortSignal,
+): Promise<RecipeEdit> {
+  if (!isRecipeId(id)) {
+    return Promise.reject(new RecipeApiError('Recipe ID must be a UUID.', 0));
+  }
+  return writeRecipe<RecipeEdit>(
+    `/api/recipes/${encodeURIComponent(id)}`,
+    'PUT',
+    request,
+    signal,
+  );
 }
 
 const recipeImagePathSchema = z.string().regex(

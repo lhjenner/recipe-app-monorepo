@@ -5,6 +5,32 @@
   margin-bottom: 20px;
 }
 
+.recipe-detail-top-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.recipe-detail-top-actions .recipe-back-link {
+  margin-bottom: 0;
+}
+
+.recipe-edit-link {
+  margin-left: auto;
+}
+
+@media (min-width: 701px) {
+  .recipe-detail-top-actions {
+    position: absolute;
+  }
+
+  .recipe-edit-link {
+    position: absolute;
+    right: 220px;
+  }
+}
+
 .recipe-detail-page h1 {
   overflow-wrap: anywhere;
 }

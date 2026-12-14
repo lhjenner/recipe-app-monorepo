@@ -11,6 +11,7 @@
 @import './banners.css';
 @import './forms.css';
 @import '../features/food-diary/styles/food-diary.css';
+@import '../features/recipes/styles/recipe-authoring.css';
 @import './dropdowns.css';
 @import './dialogs.css';
 @import './pagination.css';

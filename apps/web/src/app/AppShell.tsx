@@ -165,6 +165,7 @@ function AppShell({ onLogout }: AppShellProps) {
                             <Link
                               className={`flyout-navigation-link${isActive ? ' flyout-navigation-link-active' : ''}`}
                               to={item.route}
+                              state={item.route === '/recipes/new' ? { returnTo: pathname } : undefined}
                               aria-current={isActive ? 'page' : undefined}
                               onClick={(event) => handleNavigationClick(event, item)}
                             >
@@ -199,6 +200,7 @@ function AppShell({ onLogout }: AppShellProps) {
                       <Link
                         className={`app-navigation-link${isActive ? ' app-navigation-link-active' : ''}`}
                         to={item.route}
+                        state={item.route === '/recipes/new' ? { returnTo: pathname } : undefined}
                         aria-current={isActive ? 'page' : undefined}
                         onClick={(event) => handleNavigationClick(event, item)}
                       >

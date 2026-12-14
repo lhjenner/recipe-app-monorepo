@@ -16,6 +16,7 @@ import IngredientMaintenancePage from '../features/ingredients/pages/IngredientM
 import IngredientEditorPage from '../features/ingredients/pages/IngredientEditorPage';
 import RecipeListPage from '../features/recipes/pages/RecipeListPage';
 import RecipeDetailPage from '../features/recipes/pages/RecipeDetailPage';
+import RecipeEditorPage from '../features/recipes/pages/RecipeEditorPage';
 import GroceryListPage from '../features/grocery-list/pages/GroceryListPage';
 import GroceryHistoryPage from '../features/grocery-list/pages/GroceryHistoryPage';
 import FoodDiaryPage from '../features/food-diary/pages/FoodDiaryPage';
@@ -127,6 +128,8 @@ function ApplicationRoutes() {
         <Route path="/ingredient-maintenance/new" element={<IngredientEditorPage />} />
         <Route path="/ingredient-maintenance/:id" element={<IngredientEditorPage />} />
         <Route path="/recipes" element={<RecipeListPage />} />
+        <Route path="/recipes/new" element={<RecipeEditorPage />} />
+        <Route path="/recipes/:id/edit" element={<RecipeEditorPage />} />
         <Route path="/recipes/:id" element={<RecipeDetailPage />} />
         <Route path="/grocery-list" element={<GroceryListPage />} />
         <Route path="/grocery-list/history" element={<GroceryHistoryPage />} />
