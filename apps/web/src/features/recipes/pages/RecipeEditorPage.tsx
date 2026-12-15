@@ -161,7 +161,16 @@ function RecipeEditorPage() {
           try {
             const parsed = JSON.parse(stored) as { form?: EditorForm; pendingTag?: string; addReturnTo?: string };
             if (parsed.form) {
-              setRecoveryOffer({ form: parsed.form, pendingTag: parsed.pendingTag ?? '' });
+              setRecoveryOffer({
+                form: {
+                  ...parsed.form,
+                  steps: parsed.form.steps.map((step) => ({
+                    ...step,
+                    items: step.items.length === 0 ? [blankIngredient()] : step.items,
+                  })),
+                },
+                pendingTag: parsed.pendingTag ?? '',
+              });
               if (parsed.addReturnTo) {
                 setDraftReturnTo(parsed.addReturnTo);
               }
@@ -240,14 +249,14 @@ function RecipeEditorPage() {
     }));
   }
 
-  function addItem(stepPosition: number, kind: RecipeStepItemKind = 'ingredient') {
+  function addItem(stepPosition: number, itemPosition: number, kind: Exclude<RecipeStepItemKind, 'note'>) {
     setForm((current) => ({
       ...current,
       steps: current.steps.map((step) => {
         if (step.position !== stepPosition) return step;
         const nextItem: RecipeWriteItem = {
           id: null,
-          position: step.items.length,
+          position: itemPosition + 1,
           kind,
           ingredientId: null,
           text: '',
@@ -255,7 +264,9 @@ function RecipeEditorPage() {
           unitText: null,
           notesText: null,
         };
-        return { ...step, items: [...step.items, nextItem] };
+        const items = [...step.items];
+        items.splice(itemPosition + 1, 0, nextItem);
+        return { ...step, items: items.map((item, position) => ({ ...item, position })) };
       }),
     }));
   }
@@ -281,7 +292,7 @@ function RecipeEditorPage() {
   function deleteItem(stepPosition: number, itemPosition: number) {
     setForm((current) => ({
       ...current,
-      steps: current.steps.map((step) => step.position !== stepPosition
+      steps: current.steps.map((step) => step.position !== stepPosition || step.items.length <= 1
         ? step
         : {
           ...step,
@@ -602,7 +613,7 @@ function RecipeEditorPage() {
                 )}
                 {form.steps.map((step, stepIndex) => {
                   const instructions = (
-                    <label className="recipe-authoring-field" key="instructions">
+                    <label className="recipe-authoring-field recipe-authoring-instructions" key="instructions">
                       {isMobile ? <span>Instructions</span> : <strong>Instructions</strong>}
                       <AutoExpandingInstructions
                         value={step.instructions}
@@ -616,14 +627,11 @@ function RecipeEditorPage() {
                       <div className="recipe-authoring-items" aria-label={`Items in step ${stepIndex + 1}`}>
                         {step.items.map((item, itemIndex) => (
                           <div className="recipe-authoring-item" key={item.id ?? `new-item-${itemIndex}`}>
-                            <div className="recipe-authoring-item-header">
-                              {(isMobile || item.kind !== 'ingredient') && (
+                            {(isMobile || item.kind !== 'ingredient') && (
+                              <div className="recipe-authoring-item-header">
                                 <strong>{item.kind === 'ingredient' ? 'Ingredients' : item.kind === 'heading' ? 'Heading' : 'Note'}</strong>
-                              )}
-                              <div className="recipe-authoring-item-actions">
-                                <button type="button" className="btn btn-danger-secondary" onClick={() => deleteItem(step.position, item.position)}>Delete item</button>
                               </div>
-                            </div>
+                            )}
                             {item.kind === 'ingredient' ? (
                               <div className="recipe-authoring-item-grid">
                                 <LookupTypeahead
@@ -654,18 +662,18 @@ function RecipeEditorPage() {
                                 </label>
                               </div>
                             ) : (
-                              <label className="recipe-authoring-field">
-                                <span>{item.kind === 'heading' ? 'Heading text' : 'Note text'}</span>
-                                <input value={item.text} onChange={(event) => updateItem(step.position, item.position, { text: event.currentTarget.value })} />
+                              <label className={`recipe-authoring-field${item.kind === 'heading' ? ' recipe-authoring-heading-field' : ''}`}>
+                                {item.kind === 'note' && <span>Note text</span>}
+                                <input aria-label={item.kind === 'heading' ? 'Heading text' : undefined} value={item.text} onChange={(event) => updateItem(step.position, item.position, { text: event.currentTarget.value })} />
                               </label>
                             )}
+                            <div className="recipe-authoring-item-actions">
+                              <button type="button" className="btn btn-secondary" onClick={() => addItem(step.position, item.position, 'ingredient')}>Add ingredient</button>
+                              <button type="button" className="btn btn-secondary" onClick={() => addItem(step.position, item.position, 'heading')}>Add heading</button>
+                              <button type="button" className="btn btn-danger-secondary" disabled={step.items.length === 1} onClick={() => deleteItem(step.position, item.position)}>Delete item</button>
+                            </div>
                           </div>
                         ))}
-                      </div>
-                      <div className="recipe-authoring-actions">
-                        <button type="button" className="btn btn-secondary" onClick={() => addItem(step.position, 'ingredient')}>Add ingredient</button>
-                        <button type="button" className="btn btn-secondary" onClick={() => addItem(step.position, 'heading')}>Add heading</button>
-                        <button type="button" className="btn btn-secondary" onClick={() => addItem(step.position, 'note')}>Add note</button>
                       </div>
                     </div>
                   );

@@ -61,6 +61,7 @@
   min-height: 96px;
   overflow-y: hidden;
   resize: none;
+  border: 1px solid var(--color-input-border);
   font: inherit;
   line-height: 1.5;
   transition: height 180ms ease;
@@ -127,6 +128,8 @@
 }
 
 .recipe-authoring-step-body {
+  --recipe-item-spacing: 12px;
+  --recipe-item-inset: 12px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
@@ -139,11 +142,12 @@
 .recipe-authoring-items {
   display: grid;
   min-width: 0;
-  gap: 12px;
+  gap: var(--recipe-item-spacing);
 }
 
 .recipe-authoring-item {
-  padding: 12px;
+  gap: var(--recipe-item-spacing);
+  padding: var(--recipe-item-inset);
   border: 1px solid var(--color-border);
   border-radius: 6px;
 }
@@ -153,10 +157,17 @@
   align-items: center;
 }
 
-@media (min-width: 701px) {
-  .recipe-authoring-item-actions {
-    margin-left: auto;
-  }
+.recipe-authoring-item-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+}
+
+.recipe-authoring-item-actions > .btn {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.4rem 0.25rem;
+  font-size: 0.875rem;
 }
 
 .recipe-authoring-item-grid {
@@ -189,6 +200,23 @@
 .recipe-authoring-save-actions {
   justify-content: flex-start;
   margin-top: 24px;
+}
+
+@media (min-width: 701px) {
+  .recipe-authoring-instructions {
+    /* Match the item spacing, inset and input label beside the textarea. */
+    row-gap: calc(6px + var(--recipe-item-spacing) + var(--recipe-item-inset) + 1lh);
+  }
+
+  .recipe-authoring-step-body:has(.recipe-authoring-item:first-child .recipe-authoring-item-header)
+    .recipe-authoring-instructions {
+    row-gap: calc(6px + 2 * var(--recipe-item-spacing) + var(--recipe-item-inset) + 2lh);
+  }
+
+  .recipe-authoring-step-body:has(.recipe-authoring-item:first-child .recipe-authoring-heading-field)
+    .recipe-authoring-instructions {
+    row-gap: calc(2 * var(--recipe-item-spacing) + var(--recipe-item-inset) + 1lh);
+  }
 }
 
 @media (max-width: 700px) {
@@ -225,13 +253,20 @@
     align-items: stretch;
   }
 
-  .recipe-authoring-item-header,
-  .recipe-authoring-item-actions {
+  .recipe-authoring-item-header {
     align-items: stretch;
   }
+}
 
+@media (max-width: 400px) {
   .recipe-authoring-item-actions {
-    width: 100%;
+    gap: 4px;
+  }
+
+  .recipe-authoring-item-actions > .btn {
+    padding-inline: 2px;
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
   }
 }
 

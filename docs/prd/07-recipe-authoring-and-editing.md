@@ -143,6 +143,9 @@ These are current implementation observations, not claims that Recipe authoring 
 - Tags are an ordered list of free-form text values with type-ahead suggestions from the signed-in user's existing Recipe tags. Use the shared `LookupTypeahead`; choosing a suggestion adds it immediately, and free text is added on Enter or blur. Values not in the suggestions are accepted and, after a successful save, included in future suggestions.
 - Show Source and Tags side by side on desktop and mobile. On desktop, Source URL, prep time, and cook time share a row.
 - A Step has an editable instructions field and an ordered list of Items. An Item is Ingredient, Heading, or Note.
+- The editor adds Ingredient and Heading Items, but not new Note Items; users can put general notes in instructions. Existing Note Items remain editable and are preserved when saving.
+- Each Item has Add ingredient, Add heading, and Delete item actions below its fields. Add actions insert directly after that Item; Delete item is disabled when it is the Step's only Item.
+- On desktop, align the Instructions field's top border with the first Item's input; use the shared input border color on desktop and mobile.
 - A Step may contain only Items, only instructions, or both. Empty Steps are handled by the Save behavior below, not by requiring an Item/instructions pairing.
 - Ingredient Items select an Ingredient and may include quantity text, unit text, and notes. Unit is a native `<select>` with a blank option and distinct unit values found on the signed-in user's existing Recipes. Heading/Note Items have editable text and may also retain optional quantity, unit, or notes as supported by the model.
 - Ingredient Item references are real same-owner Ingredient IDs. The UI excludes archived Ingredients from new selections; existing archived references remain visible and are preserved unless the user explicitly changes/removes them.
