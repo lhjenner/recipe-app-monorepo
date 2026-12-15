@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom';
 import PageTitle from '../../../shared/components/PageTitle';
 import ConfirmDialog from '../../../shared/components/ConfirmDialog';
+import IconButton from '../../../shared/components/IconButton';
+import { Plus, Trash2 } from '../../../shared/components/icons';
 import { useIsMobile } from '../../../shared/hooks/useIsMobile';
 import LookupTypeahead from '../../ingredients/components/LookupTypeahead';
 import { getIngredientList, type LookupValue } from '../../ingredients/services/ingredientsApi';
@@ -287,20 +289,6 @@ function RecipeEditorPage() {
             .filter((item) => item.position !== itemPosition)
             .map((item, position) => ({ ...item, position })),
         }),
-    }));
-  }
-
-  function moveItem(stepPosition: number, itemPosition: number, offset: number) {
-    setForm((current) => ({
-      ...current,
-      steps: current.steps.map((step) => {
-        if (step.position !== stepPosition) return step;
-        const items = [...step.items];
-        const target = itemPosition + offset;
-        if (target < 0 || target >= items.length) return step;
-        [items[itemPosition], items[target]] = [items[target], items[itemPosition]];
-        return { ...step, items: items.map((item, position) => ({ ...item, position })) };
-      }),
     }));
   }
 
@@ -615,7 +603,7 @@ function RecipeEditorPage() {
                 {form.steps.map((step, stepIndex) => {
                   const instructions = (
                     <label className="recipe-authoring-field" key="instructions">
-                      <span>Instructions</span>
+                      {isMobile ? <span>Instructions</span> : <strong>Instructions</strong>}
                       <AutoExpandingInstructions
                         value={step.instructions}
                         onChange={(value) => updateStep(step.position, { instructions: value })}
@@ -624,14 +612,15 @@ function RecipeEditorPage() {
                   );
                   const ingredients = (
                     <div className="recipe-authoring-step-ingredients" key="ingredients">
+                      {!isMobile && <strong>Ingredients</strong>}
                       <div className="recipe-authoring-items" aria-label={`Items in step ${stepIndex + 1}`}>
                         {step.items.map((item, itemIndex) => (
                           <div className="recipe-authoring-item" key={item.id ?? `new-item-${itemIndex}`}>
                             <div className="recipe-authoring-item-header">
-                              <strong>{item.kind === 'ingredient' ? 'Ingredient' : item.kind === 'heading' ? 'Heading' : 'Note'}</strong>
+                              {(isMobile || item.kind !== 'ingredient') && (
+                                <strong>{item.kind === 'ingredient' ? 'Ingredients' : item.kind === 'heading' ? 'Heading' : 'Note'}</strong>
+                              )}
                               <div className="recipe-authoring-item-actions">
-                                <button type="button" className="btn btn-secondary" disabled={itemIndex === 0} onClick={() => moveItem(step.position, item.position, -1)}>Move up</button>
-                                <button type="button" className="btn btn-secondary" disabled={itemIndex === step.items.length - 1} onClick={() => moveItem(step.position, item.position, 1)}>Move down</button>
                                 <button type="button" className="btn btn-danger-secondary" onClick={() => deleteItem(step.position, item.position)}>Delete item</button>
                               </div>
                             </div>
@@ -678,19 +667,35 @@ function RecipeEditorPage() {
                         <button type="button" className="btn btn-secondary" onClick={() => addItem(step.position, 'heading')}>Add heading</button>
                         <button type="button" className="btn btn-secondary" onClick={() => addItem(step.position, 'note')}>Add note</button>
                       </div>
-                      <div className="recipe-authoring-step-actions">
-                        <button type="button" className="btn btn-secondary" onClick={() => addStep(step.position)}>Add step below</button>
-                        <button type="button" className="btn btn-danger-secondary" onClick={() => deleteStep(step.position)}>Delete step</button>
-                      </div>
                     </div>
                   );
                   return (
-                    <details className="recipe-authoring-step" key={step.id ?? `new-step-${stepIndex}`} open>
-                      <summary className="accordion-header">Step {stepIndex + 1}</summary>
-                      <div className="recipe-authoring-step-body">
-                        {isMobile ? [instructions, ingredients] : [ingredients, instructions]}
+                    <div className="recipe-authoring-step-container" key={step.id ?? `new-step-${stepIndex}`}>
+                      <details className="recipe-authoring-step" open>
+                        <summary className="accordion-header"><span>Step {stepIndex + 1}</span></summary>
+                        <div className="recipe-authoring-step-body">
+                          {isMobile ? [instructions, ingredients] : [ingredients, instructions]}
+                        </div>
+                      </details>
+                      <div className="recipe-authoring-step-actions">
+                        <IconButton
+                          label="Add step"
+                          tooltip="Add step"
+                          icon={<Plus aria-hidden="true" />}
+                          variant="btn-secondary"
+                          disabled={false}
+                          onClick={() => addStep(step.position)}
+                        />
+                        <IconButton
+                          label="Delete step"
+                          tooltip="Delete step"
+                          icon={<Trash2 aria-hidden="true" />}
+                          variant="btn-danger-secondary"
+                          disabled={false}
+                          onClick={() => deleteStep(step.position)}
+                        />
                       </div>
-                    </details>
+                    </div>
                   );
                 })}
               </fieldset>

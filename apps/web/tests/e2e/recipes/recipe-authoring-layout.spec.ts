@@ -88,6 +88,7 @@ test('Unit dropdown uses the shared dropdown styling on desktop and mobile', asy
 test('lays out step ingredients and instructions for desktop and mobile', async ({ page }) => {
   await setupEditor(page);
   const step = page.locator('.recipe-authoring-step').first();
+  const stepContainer = step.locator('..');
   const ingredients = step.locator('.recipe-authoring-items');
   const instructions = step.getByLabel('Instructions');
   const ingredient = step.getByRole('combobox', { name: 'Ingredient for item 1 in step 1' });
@@ -118,8 +119,8 @@ test('lays out step ingredients and instructions for desktop and mobile', async 
     expect(notesBox.x).toBeCloseTo(ingredientBox.x, 1);
     expect(notesBox.width).toBeCloseTo(unitBox.x + unitBox.width - notesBox.x, 1);
     expect((await bounds(step.getByRole('button', { name: 'Add ingredient' }))).y).toBeGreaterThan(notesBox.y);
-    expect((await bounds(step.getByRole('button', { name: 'Add step below' }))).y)
-      .toBeGreaterThan((await bounds(step.getByRole('button', { name: 'Add ingredient' }))).y);
+    expect((await bounds(stepContainer.getByRole('button', { name: 'Add step', exact: true }))).y)
+      .toBeLessThan((await bounds(step.getByRole('button', { name: 'Add ingredient' }))).y);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 
@@ -127,8 +128,8 @@ test('lays out step ingredients and instructions for desktop and mobile', async 
   for (const control of [
     quantity, unit, notes, step.getByRole('button', { name: 'Add ingredient' }),
     step.getByRole('button', { name: 'Add heading' }), step.getByRole('button', { name: 'Add note' }),
-    step.getByRole('button', { name: 'Add step below' }), step.getByRole('button', { name: 'Delete step' }),
-    instructions,
+    instructions, stepContainer.getByRole('button', { name: 'Add step', exact: true }),
+    stepContainer.getByRole('button', { name: 'Delete step' }),
   ]) {
     await page.keyboard.press('Tab');
     await expect(control).toBeFocused();
@@ -154,6 +155,154 @@ test('lays out step ingredients and instructions for desktop and mobile', async 
   await page.keyboard.press('Tab');
   await expect(step.getByRole('button', { name: 'Delete item' })).toBeFocused();
 });
+
+test('aligns step headings on desktop while preserving mobile item headings', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await setupEditor(page);
+  const step = page.locator('.recipe-authoring-step').first();
+  const ingredientHeading = step.locator('.recipe-authoring-step-ingredients > strong');
+  const instructionsHeading = step.getByLabel('Instructions').locator('..').locator('strong');
+  const items = step.locator('.recipe-authoring-item');
+  await expect(ingredientHeading).toHaveText('Ingredients');
+  await expect(instructionsHeading).toHaveText('Instructions');
+  await expect(items.first().locator('.recipe-authoring-item-header strong')).toHaveCount(0);
+
+  for (const width of [701, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [ingredientBox, instructionsBox] = await Promise.all([
+      ingredientHeading.boundingBox(), instructionsHeading.boundingBox(),
+    ]);
+    expect(ingredientBox!.y).toBeCloseTo(instructionsBox!.y, 1);
+    expect(ingredientBox!.x).toBeLessThan(instructionsBox!.x);
+    for (const property of ['font-weight', 'font-size', 'font-family', 'color']) {
+      await expect(instructionsHeading).toHaveCSS(property, await ingredientHeading.evaluate(
+        (element, name) => getComputedStyle(element).getPropertyValue(name), property,
+      ));
+    }
+  }
+  await step.getByRole('button', { name: 'Add ingredient' }).click();
+  await step.getByRole('button', { name: 'Add heading' }).click();
+  await step.getByRole('button', { name: 'Add note' }).click();
+  await expect(items.nth(1).locator('.recipe-authoring-item-header strong')).toHaveCount(0);
+  await expect(items.nth(2).locator('.recipe-authoring-item-header strong')).toHaveText('Heading');
+  await expect(items.nth(3).locator('.recipe-authoring-item-header strong')).toHaveText('Note');
+  const header = await items.first().locator('.recipe-authoring-item-header').boundingBox();
+  const actions = await items.first().locator('.recipe-authoring-item-actions').boundingBox();
+  expect(actions!.x + actions!.width).toBeCloseTo(header!.x + header!.width, 1);
+  await step.locator('..').getByRole('button', { name: 'Add step', exact: true }).click();
+  const secondStep = page.locator('.recipe-authoring-step').nth(1);
+  await expect(secondStep.locator('.recipe-authoring-step-ingredients > strong')).toHaveText('Ingredients');
+  await expect(secondStep.getByLabel('Instructions').locator('..').locator('strong')).toHaveText('Instructions');
+
+  for (const width of [320, 700]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(ingredientHeading).toHaveCount(0);
+    await expect(items.first().locator('.recipe-authoring-item-header strong')).toHaveText('Ingredients');
+    await expect(items.nth(1).locator('.recipe-authoring-item-header strong')).toHaveText('Ingredients');
+    await expect(step.getByLabel('Instructions').locator('..').locator('span')).toHaveText('Instructions');
+  }
+});
+
+for (const width of [320, 375, 700, 1280]) {
+  test(`places step actions at the top and keeps them usable when collapsed at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await setupEditor(page);
+    const steps = page.locator('.recipe-authoring-step-container');
+    const first = steps.first();
+    const details = first.locator('.recipe-authoring-step');
+    const toggle = details.locator('summary');
+    const add = first.getByRole('button', { name: 'Add step', exact: true });
+    const remove = first.getByRole('button', { name: 'Delete step', exact: true });
+    await expect(details).toHaveAttribute('open', '');
+    for (const button of [add, remove]) {
+      await expect(button.locator('svg')).toHaveCount(1);
+      await expect(button.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+      await expect(button.locator('.icon-button-tooltip')).toBeHidden();
+    }
+    if (width <= 700) {
+      await expect(first.locator('.recipe-authoring-item-header strong')).toHaveText('Ingredients');
+    }
+    const [stepBox, toggleBox, addBox, removeBox] = await Promise.all([
+      first.boundingBox(), toggle.locator('span').boundingBox(), add.boundingBox(), remove.boundingBox(),
+    ]);
+    expect(toggleBox!.x + toggleBox!.width).toBeLessThanOrEqual(addBox!.x);
+    expect(addBox!.x + addBox!.width).toBeLessThanOrEqual(removeBox!.x);
+    expect(removeBox!.x + removeBox!.width).toBeLessThanOrEqual(stepBox!.x + stepBox!.width);
+    expect(Math.abs((toggleBox!.y + toggleBox!.height / 2) - (addBox!.y + addBox!.height / 2))).toBeLessThan(4);
+    expect(Math.abs(addBox!.y - removeBox!.y)).toBeLessThan(2);
+    expect(addBox!.height).toBeGreaterThanOrEqual(44);
+    expect(removeBox!.height).toBeGreaterThanOrEqual(44);
+    expect(addBox!.width).toBeGreaterThanOrEqual(44);
+    expect(removeBox!.width).toBeGreaterThanOrEqual(44);
+
+    if (width > 700) {
+      await add.focus();
+      await expect(add.locator('.icon-button-tooltip')).toBeVisible();
+    }
+
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(details).not.toHaveAttribute('open');
+    await expect(first.getByLabel('Instructions')).toBeHidden();
+    await expect(add).toBeVisible();
+    await expect(remove).toBeVisible();
+    await add.click();
+    await expect(steps).toHaveCount(2);
+    await expect(details).not.toHaveAttribute('open');
+    await expect(steps.nth(1).locator('.recipe-authoring-step')).toHaveAttribute('open', '');
+    await steps.nth(1).getByLabel('Instructions').fill('Existing second step');
+    await add.click();
+    await expect(steps).toHaveCount(3);
+    await expect(steps.nth(1).getByLabel('Instructions')).toHaveValue('');
+    await expect(steps.nth(2).getByLabel('Instructions')).toHaveValue('Existing second step');
+    await steps.nth(1).getByRole('button', { name: 'Delete step', exact: true }).click();
+    await expect(steps.nth(1).getByLabel('Instructions')).toHaveValue('Existing second step');
+    await steps.nth(1).getByRole('button', { name: 'Delete step', exact: true }).click();
+    await expect(steps).toHaveCount(1);
+    await toggle.locator('span').click();
+    await expect(details).toHaveAttribute('open', '');
+    await expect(first.getByLabel('Instructions')).toBeVisible();
+    if (width === 320) {
+      for (let index = 1; index < 10; index++) {
+        await steps.last().getByRole('button', { name: 'Add step', exact: true }).click();
+      }
+      const last = steps.last();
+      const titleBox = await last.locator('summary span').boundingBox();
+      const addStepBox = await last.getByRole('button', { name: 'Add step', exact: true }).boundingBox();
+      await expect(last.locator('summary span')).toHaveText('Step 10');
+      expect(titleBox!.height).toBeLessThan(30);
+      expect(titleBox!.x + titleBox!.width).toBeLessThanOrEqual(addStepBox!.x);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
+
+for (const width of [320, 1280]) {
+  test(`removes item move controls while preserving item order at ${width}px`, async ({ page }) => {
+    let posted: { steps: { items: { kind: string; position: number; text: string }[] }[] } | undefined;
+    await page.route('**/api/recipes', async (route) => {
+      posted = route.request().postDataJSON();
+      await route.fulfill({ status: 400, json: { title: 'Test validation error' } });
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await setupEditor(page);
+    await page.getByLabel('Recipe name').fill('Soup');
+    const step = page.locator('.recipe-authoring-step').first();
+    await step.getByRole('button', { name: 'Add heading' }).click();
+    await step.getByLabel('Heading text').fill('First');
+    await step.getByRole('button', { name: 'Add note' }).click();
+    await step.getByLabel('Note text').fill('Second');
+    await expect(step.getByRole('button', { name: 'Move up' })).toHaveCount(0);
+    await expect(step.getByRole('button', { name: 'Move down' })).toHaveCount(0);
+    await step.getByRole('button', { name: 'Delete item' }).first().click();
+    await page.getByRole('button', { name: 'Save and continue editing' }).click();
+    await expect.poll(() => posted).toBeDefined();
+    expect(posted?.steps[0].items).toMatchObject([
+      { kind: 'heading', position: 0, text: 'First' },
+      { kind: 'note', position: 1, text: 'Second' },
+    ]);
+  });
+}
 
 test('instructions expand in two-line increments and adapt to text and width', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -196,7 +345,7 @@ test('instructions expand in two-line increments and adapt to text and width', a
   );
   await instructions.fill('');
   await expect.poll(async () => (await metrics()).height).toBe(initial.height);
-  await page.getByRole('button', { name: 'Add step below' }).click();
+  await page.getByRole('button', { name: 'Add step', exact: true }).click();
   const second = page.getByLabel('Instructions').nth(1);
   await second.fill('One\nTwo\nThree\nFour');
   await expect.poll(async () => (await second.boundingBox())!.height).toBeCloseTo(
@@ -248,7 +397,7 @@ for (const width of [375, 1280]) {
   test(`step accordion headers use primary button colours at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await setupEditor(page);
-    await page.getByRole('button', { name: 'Add step below' }).click();
+    await page.getByRole('button', { name: 'Add step', exact: true }).click();
     await page.mouse.move(0, 0);
 
     const primary = page.getByRole('button', { name: 'Save', exact: true });
@@ -289,7 +438,7 @@ for (const width of [375, 1280]) {
 
     const first = page.locator('.recipe-authoring-step').first();
     await expect(first.getByRole('combobox', { name: 'Ingredient for item 1 in step 1' })).toBeVisible();
-    await first.getByRole('button', { name: 'Add step below' }).click();
+    await first.locator('..').getByRole('button', { name: 'Add step', exact: true }).click();
     const second = page.locator('.recipe-authoring-step').nth(1);
     await expect(second.getByRole('combobox', { name: 'Ingredient for item 1 in step 2' })).toBeVisible();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -523,7 +672,7 @@ test('removing an empty default step renumbers the remaining step', async ({ pag
   });
   await setupEditor(page);
   await page.getByLabel('Recipe name').fill('Soup');
-  await page.getByRole('button', { name: 'Add step below' }).click();
+  await page.getByRole('button', { name: 'Add step', exact: true }).click();
   await page.locator('.recipe-authoring-step').nth(1).getByLabel('Instructions').fill('Cook.');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: 'Save and remove empty Steps' }).click();
