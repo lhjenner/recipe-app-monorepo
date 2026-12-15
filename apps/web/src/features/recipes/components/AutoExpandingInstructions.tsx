@@ -45,9 +45,12 @@ function AutoExpandingInstructions({ value, onChange }: AutoExpandingInstruction
         frame = requestAnimationFrame(() => resizeInstructions(element));
       }
     });
+    const handleFontsLoaded = () => resizeInstructions(element);
     observer.observe(element);
+    document.fonts.addEventListener('loadingdone', handleFontsLoaded);
     return () => {
       observer.disconnect();
+      document.fonts.removeEventListener('loadingdone', handleFontsLoaded);
       cancelAnimationFrame(frame);
     };
   }, []);

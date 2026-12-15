@@ -614,7 +614,7 @@ function RecipeEditorPage() {
                 {form.steps.map((step, stepIndex) => {
                   const instructions = (
                     <label className="recipe-authoring-field recipe-authoring-instructions" key="instructions">
-                      {isMobile ? <span>Instructions</span> : <strong>Instructions</strong>}
+                      <strong>Instructions</strong>
                       <AutoExpandingInstructions
                         value={step.instructions}
                         onChange={(value) => updateStep(step.position, { instructions: value })}

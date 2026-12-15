@@ -105,14 +105,18 @@ test('lays out step ingredients and instructions for desktop and mobile', async 
     await page.setViewportSize({ width, height: 900 });
     const left = await bounds(ingredients);
     const right = await bounds(instructions);
+    const header = await bounds(step.locator('summary'));
     expect(left.x).toBeLessThan(right.x);
     expect(left.width).toBeCloseTo(right.width, 0);
+    expect(left.x).toBeCloseTo(header.x, 1);
+    expect(right.x + right.width).toBeCloseTo(header.x + header.width, 1);
     expect(Math.abs(left.y - right.y)).toBeLessThan(50);
     const [ingredientBox, quantityBox, unitBox, notesBox] = await Promise.all(
       [ingredient, quantity, unit, notes].map(bounds),
     );
     expect(ingredientBox.y).toBeCloseTo(quantityBox.y, 1);
     expect(quantityBox.y).toBeCloseTo(unitBox.y, 1);
+    expect(ingredientBox.x).toBeCloseTo(header.x, 1);
     expect(right.y).toBeCloseTo(ingredientBox.y, 1);
     await expect(instructions).toHaveCSS('border-top-color', await ingredient.evaluate(
       (element) => getComputedStyle(element).borderTopColor,
@@ -181,6 +185,46 @@ test('instructions use ingredient field border colors in both themes', async ({ 
   }
 });
 
+test('mobile fields and item containers align with the accordion header', async ({ page }) => {
+  await setupEditor(page);
+  const step = page.locator('.recipe-authoring-step').first();
+  const items = step.locator('.recipe-authoring-item');
+  await items.first().getByRole('button', { name: 'Add heading' }).click();
+  const instructions = step.getByLabel('Instructions');
+  const instructionsPanel = instructions.locator('..');
+  for (const width of [320, 375, 700]) {
+    await page.setViewportSize({ width, height: 900 });
+    const headerBox = await step.locator('summary').boundingBox();
+    const panelBox = await instructionsPanel.boundingBox();
+    const textBox = await instructions.boundingBox();
+    expect(headerBox).not.toBeNull();
+    expect(panelBox).not.toBeNull();
+    expect(textBox).not.toBeNull();
+    expect(textBox!.x).toBeCloseTo(headerBox!.x, 1);
+    expect(textBox!.width).toBeCloseTo(headerBox!.width, 1);
+    for (const [index, item] of (await items.all()).entries()) {
+      const itemBox = await item.boundingBox();
+      const field = index === 0
+        ? item.getByRole('combobox', { name: 'Ingredient for item 1 in step 1' })
+        : item.getByLabel('Heading text');
+      const fieldBox = await field.boundingBox();
+      expect(itemBox).not.toBeNull();
+      expect(fieldBox).not.toBeNull();
+      expect(itemBox!.x).toBeCloseTo(panelBox!.x, 1);
+      expect(itemBox!.width).toBeCloseTo(panelBox!.width, 1);
+      expect(fieldBox!.x).toBeCloseTo(textBox!.x, 1);
+      expect(fieldBox!.width).toBeCloseTo(textBox!.width, 1);
+    }
+  }
+  const instructionsHeading = instructions.locator('..').getByText('Instructions', { exact: true });
+  const ingredientHeading = items.first().locator('.recipe-authoring-item-header strong');
+  for (const property of ['font-weight', 'font-size', 'font-family', 'color']) {
+    await expect(instructionsHeading).toHaveCSS(property, await ingredientHeading.evaluate(
+      (element, name) => getComputedStyle(element).getPropertyValue(name), property,
+    ));
+  }
+});
+
 test('aligns desktop instructions with the first heading field', async ({ page }) => {
   await setupEditor(page);
   const step = page.locator('.recipe-authoring-step').first();
@@ -194,8 +238,15 @@ test('aligns desktop instructions with the first heading field', async ({ page }
     await page.setViewportSize({ width, height: 900 });
     const heading = await items.first().getByLabel('Heading text').boundingBox();
     const instructions = await step.getByLabel('Instructions').boundingBox();
+    const header = await step.locator('summary').boundingBox();
+    const ingredientColumn = await step.locator('.recipe-authoring-items').boundingBox();
     expect(heading).not.toBeNull();
     expect(instructions).not.toBeNull();
+    expect(header).not.toBeNull();
+    expect(ingredientColumn).not.toBeNull();
+    expect(heading!.x).toBeCloseTo(header!.x, 1);
+    expect(heading!.width).toBeCloseTo(ingredientColumn!.width, 1);
+    expect(instructions!.x + instructions!.width).toBeCloseTo(header!.x + header!.width, 1);
     expect(instructions!.y).toBeCloseTo(heading!.y, 1);
   }
 });
@@ -238,7 +289,7 @@ test('aligns step headings on desktop while preserving mobile item headings', as
     await expect(ingredientHeading).toHaveCount(0);
     await expect(items.first().locator('.recipe-authoring-item-header strong')).toHaveText('Ingredients');
     await expect(items.nth(1).locator('.recipe-authoring-item-header strong')).toHaveText('Ingredients');
-    await expect(step.getByLabel('Instructions').locator('..').locator('span')).toHaveText('Instructions');
+    await expect(step.getByLabel('Instructions').locator('..').locator('strong')).toHaveText('Instructions');
   }
 });
 
@@ -473,8 +524,8 @@ test('instructions expand in two-line increments and adapt to text and width', a
   await page.setViewportSize({ width: 320, height: 900 });
   await expect.poll(async () => {
     const current = await metrics();
-    return current.scrollHeight <= current.clientHeight;
-  }).toBe(true);
+    return current.scrollHeight - current.clientHeight;
+  }).toBeLessThanOrEqual(0);
   const mobile = await metrics();
   expect(mobile.height).toBeGreaterThan(desktop.height);
   expect((mobile.height - initial.height) / (2 * mobile.lineHeight)).toBeCloseTo(
@@ -489,6 +540,21 @@ test('instructions expand in two-line increments and adapt to text and width', a
     initial.height + 2 * initial.lineHeight, 0,
   );
   expect((await metrics()).height).toBe(initial.height);
+});
+
+test('instructions resize when font metrics change after rendering', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 320, height: 900 });
+  await setupEditor(page);
+  const instructions = page.getByLabel('Instructions');
+  await page.evaluate(() => document.fonts.ready);
+  await instructions.fill('A long instruction that wraps across multiple lines. '.repeat(5));
+  const overflow = () => instructions.evaluate((element) => element.scrollHeight - element.clientHeight);
+  await expect.poll(overflow).toBeLessThanOrEqual(0);
+  await instructions.evaluate((element) => { element.style.letterSpacing = '3px'; });
+  expect(await overflow()).toBeGreaterThan(0);
+  await page.evaluate(() => document.fonts.dispatchEvent(new Event('loadingdone')));
+  await expect.poll(overflow).toBeLessThanOrEqual(0);
 });
 
 test('Recipe authoring single-line fields and dropdowns have matching heights', async ({ page }) => {

@@ -145,7 +145,8 @@ These are current implementation observations, not claims that Recipe authoring 
 - A Step has an editable instructions field and an ordered list of Items. An Item is Ingredient, Heading, or Note.
 - The editor adds Ingredient and Heading Items, but not new Note Items; users can put general notes in instructions. Existing Note Items remain editable and are preserved when saving.
 - Each Item has Add ingredient, Add heading, and Delete item actions below its fields. Add actions insert directly after that Item; Delete item is disabled when it is the Step's only Item.
-- On desktop, align the Instructions field's top border with the first Item's input; use the shared input border color on desktop and mobile.
+- On desktop, align the Ingredients and Instructions columns with the accordion header's outer edges and the Instructions field's top border with the first Item's input; use the shared input border color on desktop and mobile.
+- On mobile, align the Instructions, Ingredient, and Heading input edges with the accordion header's outer edges and use matching Instructions and Ingredients heading styles.
 - A Step may contain only Items, only instructions, or both. Empty Steps are handled by the Save behavior below, not by requiring an Item/instructions pairing.
 - Ingredient Items select an Ingredient and may include quantity text, unit text, and notes. Unit is a native `<select>` with a blank option and distinct unit values found on the signed-in user's existing Recipes. Heading/Note Items have editable text and may also retain optional quantity, unit, or notes as supported by the model.
 - Ingredient Item references are real same-owner Ingredient IDs. The UI excludes archived Ingredients from new selections; existing archived references remain visible and are preserved unless the user explicitly changes/removes them.

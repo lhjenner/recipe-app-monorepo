@@ -134,7 +134,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 12px;
-  padding: 16px;
+  padding: 16px 0;
   border-top: 1px solid var(--color-border);
 }
 
@@ -147,7 +147,7 @@
 
 .recipe-authoring-item {
   gap: var(--recipe-item-spacing);
-  padding: var(--recipe-item-inset);
+  padding: var(--recipe-item-inset) 0;
   border: 1px solid var(--color-border);
   border-radius: 6px;
 }
