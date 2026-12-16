@@ -623,13 +623,13 @@ function RecipeEditorPage() {
                   );
                   const ingredients = (
                     <div className="recipe-authoring-step-ingredients" key="ingredients">
-                      {!isMobile && <strong>Ingredients</strong>}
+                      <strong>Ingredients</strong>
                       <div className="recipe-authoring-items" aria-label={`Items in step ${stepIndex + 1}`}>
                         {step.items.map((item, itemIndex) => (
                           <div className="recipe-authoring-item" key={item.id ?? `new-item-${itemIndex}`}>
-                            {(isMobile || item.kind !== 'ingredient') && (
+                            {item.kind !== 'ingredient' && (
                               <div className="recipe-authoring-item-header">
-                                <strong>{item.kind === 'ingredient' ? 'Ingredients' : item.kind === 'heading' ? 'Heading' : 'Note'}</strong>
+                                <strong>{item.kind === 'heading' ? 'Heading' : 'Note'}</strong>
                               </div>
                             )}
                             {item.kind === 'ingredient' ? (
@@ -682,7 +682,8 @@ function RecipeEditorPage() {
                       <details className="recipe-authoring-step" open>
                         <summary className="accordion-header"><span>Step {stepIndex + 1}</span></summary>
                         <div className="recipe-authoring-step-body">
-                          {isMobile ? [instructions, ingredients] : [ingredients, instructions]}
+                          {ingredients}
+                          {instructions}
                         </div>
                       </details>
                       <div className="recipe-authoring-step-actions">

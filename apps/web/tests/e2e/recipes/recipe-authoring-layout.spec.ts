@@ -146,7 +146,10 @@ test('lays out step ingredients and instructions for desktop and mobile', async 
 
   for (const width of [320, 375, 700]) {
     await page.setViewportSize({ width, height: 900 });
-    await expect.poll(async () => (await bounds(instructions)).y < (await bounds(ingredients)).y).toBe(true);
+    await expect.poll(async () => {
+      const itemBounds = await bounds(ingredients);
+      return (await bounds(instructions.locator('..'))).y >= itemBounds.y + itemBounds.height;
+    }).toBe(true);
     const [ingredientBox, quantityBox, unitBox, notesBox] = await Promise.all(
       [ingredient, quantity, unit, notes].map(bounds),
     );
@@ -165,9 +168,38 @@ test('lays out step ingredients and instructions for desktop and mobile', async 
     ));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
-  await instructions.focus();
-  await page.keyboard.press('Tab');
-  await expect(ingredient).toBeFocused();
+  await ingredient.focus();
+  for (const control of [
+    quantity, unit, notes, step.getByRole('button', { name: 'Add ingredient' }),
+    step.getByRole('button', { name: 'Add heading' }), instructions,
+  ]) {
+    await page.keyboard.press('Tab');
+    await expect(control).toBeFocused();
+  }
+});
+
+test('mobile steps show all ingredient and heading items before instructions', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 900 });
+  await setupEditor(page);
+  const steps = page.locator('.recipe-authoring-step-container');
+  await steps.first().getByRole('button', { name: 'Add heading' }).click();
+  await steps.first().getByRole('button', { name: 'Add step', exact: true }).click();
+  await steps.nth(1).getByRole('button', { name: 'Add heading' }).click();
+  for (const width of [320, 375, 700]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const step of await steps.all()) {
+      const items = step.locator('.recipe-authoring-item');
+      await expect(items).toHaveCount(2);
+      const itemBounds = await items.last().boundingBox();
+      const instructionsBounds = await step.getByLabel('Instructions').locator('..').boundingBox();
+      expect(itemBounds).not.toBeNull();
+      expect(instructionsBounds).not.toBeNull();
+      expect(instructionsBounds!.y).toBeGreaterThanOrEqual(itemBounds!.y + itemBounds!.height);
+      await items.last().getByRole('button', { name: 'Delete item' }).focus();
+      await page.keyboard.press('Tab');
+      await expect(step.getByLabel('Instructions')).toBeFocused();
+    }
+  }
 });
 
 test('instructions use ingredient field border colors in both themes', async ({ page }) => {
@@ -217,7 +249,7 @@ test('mobile fields and item containers align with the accordion header', async 
     }
   }
   const instructionsHeading = instructions.locator('..').getByText('Instructions', { exact: true });
-  const ingredientHeading = items.first().locator('.recipe-authoring-item-header strong');
+  const ingredientHeading = step.locator('.recipe-authoring-step-ingredients > strong');
   for (const property of ['font-weight', 'font-size', 'font-family', 'color']) {
     await expect(instructionsHeading).toHaveCSS(property, await ingredientHeading.evaluate(
       (element, name) => getComputedStyle(element).getPropertyValue(name), property,
@@ -251,7 +283,7 @@ test('aligns desktop instructions with the first heading field', async ({ page }
   }
 });
 
-test('aligns step headings on desktop while preserving mobile item headings', async ({ page }) => {
+test('shows one Ingredients heading per step on desktop and mobile', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await setupEditor(page);
   const step = page.locator('.recipe-authoring-step').first();
@@ -286,9 +318,14 @@ test('aligns step headings on desktop while preserving mobile item headings', as
 
   for (const width of [320, 700]) {
     await page.setViewportSize({ width, height: 900 });
-    await expect(ingredientHeading).toHaveCount(0);
-    await expect(items.first().locator('.recipe-authoring-item-header strong')).toHaveText('Ingredients');
-    await expect(items.nth(1).locator('.recipe-authoring-item-header strong')).toHaveText('Ingredients');
+    await expect(ingredientHeading).toHaveText('Ingredients');
+    await expect(items.first().locator('.recipe-authoring-item-header strong')).toHaveCount(0);
+    await expect(items.nth(1).locator('.recipe-authoring-item-header strong')).toHaveCount(0);
+    await expect(items.nth(2).locator('.recipe-authoring-item-header strong')).toHaveText('Heading');
+    await expect(secondStep.locator('.recipe-authoring-step-ingredients > strong')).toHaveText('Ingredients');
+    const headingBox = await ingredientHeading.boundingBox();
+    const itemBox = await items.first().boundingBox();
+    expect(headingBox!.y + headingBox!.height).toBeLessThanOrEqual(itemBox!.y);
     await expect(step.getByLabel('Instructions').locator('..').locator('strong')).toHaveText('Instructions');
   }
 });
@@ -310,7 +347,7 @@ for (const width of [320, 375, 700, 1280]) {
       await expect(button.locator('.icon-button-tooltip')).toBeHidden();
     }
     if (width <= 700) {
-      await expect(first.locator('.recipe-authoring-item-header strong')).toHaveText('Ingredients');
+      await expect(first.locator('.recipe-authoring-step-ingredients > strong')).toHaveText('Ingredients');
     }
     const [stepBox, toggleBox, addBox, removeBox] = await Promise.all([
       first.boundingBox(), toggle.locator('span').boundingBox(), add.boundingBox(), remove.boundingBox(),
