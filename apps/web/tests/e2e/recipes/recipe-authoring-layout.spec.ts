@@ -629,7 +629,7 @@ test('instructions expand in two-line increments and adapt to text and width', a
     scrollHeight: element.scrollHeight,
   }));
   const initial = await metrics();
-  await instructions.fill('One\nTwo\nThree\nFour');
+  await instructions.fill('One\nTwo\nThree\nFour\nFive\nSix');
   await expect.poll(async () => (await metrics()).height).toBeCloseTo(initial.height + 2 * initial.lineHeight, 0);
   const expanded = await metrics();
   expect(expanded.height - initial.height).toBeCloseTo(2 * expanded.lineHeight, 0);
@@ -648,19 +648,51 @@ test('instructions expand in two-line increments and adapt to text and width', a
     return current.scrollHeight - current.clientHeight;
   }).toBeLessThanOrEqual(0);
   const mobile = await metrics();
+  const mobileMinimum = await instructions.evaluate((element) => Number.parseFloat(getComputedStyle(element).minHeight));
   expect(mobile.height).toBeGreaterThan(desktop.height);
-  expect((mobile.height - initial.height) / (2 * mobile.lineHeight)).toBeCloseTo(
-    Math.round((mobile.height - initial.height) / (2 * mobile.lineHeight)), 1,
+  expect((mobile.height - mobileMinimum) / (2 * mobile.lineHeight)).toBeCloseTo(
+    Math.round((mobile.height - mobileMinimum) / (2 * mobile.lineHeight)), 1,
   );
   await instructions.fill('');
-  await expect.poll(async () => (await metrics()).height).toBe(initial.height);
+  await expect.poll(async () => (await metrics()).height).toBe(mobileMinimum);
   await page.getByRole('button', { name: 'Add step', exact: true }).click();
   const second = page.getByLabel('Instructions').nth(1);
-  await second.fill('One\nTwo\nThree\nFour');
+  await second.fill('One\nTwo\nThree\nFour\nFive\nSix');
   await expect.poll(async () => (await second.boundingBox())!.height).toBeCloseTo(
-    initial.height + 2 * initial.lineHeight, 0,
+    mobileMinimum + 4 * initial.lineHeight, 0,
   );
-  expect((await metrics()).height).toBe(initial.height);
+  expect((await metrics()).height).toBe(mobileMinimum);
+});
+
+test('desktop instructions align with the first Ingredient and expand beyond Notes when needed', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await setupEditor(page);
+  const step = page.locator('.recipe-authoring-step').first();
+  const instructions = step.getByLabel('Instructions');
+  const ingredient = step.getByRole('combobox', { name: 'Ingredient for item 1 in step 1' });
+  const notes = step.getByLabel('Notes');
+
+  await page.setViewportSize({ width: 320, height: 900 });
+  await expect(instructions).toHaveCSS('min-height', '96px');
+
+  for (const width of [701, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(async () => {
+      const [input, note, text] = await Promise.all([
+        ingredient.boundingBox(), notes.boundingBox(), instructions.boundingBox(),
+      ]);
+      if (!input || !note || !text) return false;
+      return Math.abs(text.y - input.y) < 1
+        && Math.abs(text.y + text.height - note.y - note.height) < 1;
+    }).toBe(true);
+
+    await instructions.fill('Instruction\n'.repeat(12));
+    await expect.poll(() => instructions.evaluate((element) => element.scrollHeight - element.clientHeight))
+      .toBeLessThanOrEqual(0);
+    const [expanded, note] = await Promise.all([instructions.boundingBox(), notes.boundingBox()]);
+    expect(expanded!.y + expanded!.height).toBeGreaterThan(note!.y + note!.height);
+    await instructions.fill('');
+  }
 });
 
 test('instructions resize when font metrics change after rendering', async ({ page }) => {

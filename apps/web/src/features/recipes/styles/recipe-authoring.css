@@ -271,6 +271,11 @@
 }
 
 @media (min-width: 701px) {
+  .recipe-authoring-instructions textarea {
+    /* Two input heights, the Notes label and the intervening gaps. */
+    min-height: calc(2 * max(40px, 1lh + 18px) + 1lh + 14px);
+  }
+
   .recipe-authoring-item:has(> .recipe-authoring-item-grid) {
     grid-template-columns: var(--recipe-item-handle-width) minmax(0, 1fr);
     column-gap: var(--recipe-item-column-gap);
