@@ -21,7 +21,7 @@ for (const width of [320, 375, 1280]) {
     await expect(tags).toBeVisible();
     const buttonBounds = await addButton.boundingBox();
     const tagBounds = await tags.boundingBox();
-    expect(tagBounds!.y - (buttonBounds!.y + buttonBounds!.height)).toBeGreaterThanOrEqual(8);
+    expect(buttonBounds!.y - (tagBounds!.y + tagBounds!.height)).toBeGreaterThanOrEqual(8);
 
     await addButton.click();
     await expect(page.getByRole('heading', { name: 'Review Recipe grocery items' })).toBeVisible();

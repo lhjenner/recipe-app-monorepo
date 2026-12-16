@@ -44,16 +44,11 @@ export function RecipeSource({ value }: { value: string | null }) {
 }
 
 export function RecipeMetadata({ recipe }: { recipe: RecipeDetail }) {
-  const addedDate = recipe.dateAddedAtUtc
-    ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' })
-      .format(new Date(recipe.dateAddedAtUtc))
-    : null;
   const entries: Array<[string, string, string | null]> = [
     ['source', 'Source', recipe.sourceText],
     ['servings', 'Servings', recipe.servingsText],
     ['prep', 'Prep time', recipe.prepTimeText],
     ['cook', 'Cook time', recipe.cookTimeText],
-    ['date', 'Date added', addedDate],
   ];
 
   return (

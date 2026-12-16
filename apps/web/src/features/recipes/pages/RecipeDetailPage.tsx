@@ -98,24 +98,31 @@ function RecipeDetailPage() {
             <>
               <div className="recipe-overview">
                 <div className="recipe-heading">
-                  <div className="recipe-detail-top-actions">
-                    <Link className="recipe-back-link" to={backToRecipes}>Back to recipes</Link>
+                  <Link className="recipe-back-link" to={backToRecipes}>Back to recipes</Link>
+                  <h1 id="recipe-detail-heading">{toTitleCase(details.name)}</h1>
+                  <RecipeSource value={details.sourceUrl} />
+                  {details.tags.length > 0 && (
+                    <ul className="recipe-tags" aria-label="Recipe tags">
+                      {[...details.tags]
+                        .sort((first, second) => first.position - second.position)
+                        .map((tag) => <li key={tag.position}>{tag.text}</li>)}
+                    </ul>
+                  )}
+                  <div className="recipe-detail-actions">
                     <Link
-                      className="btn btn-secondary recipe-edit-link"
+                      className="btn btn-secondary"
                       to={`/recipes/${details.id}/edit`}
                       state={{ from: location.state }}
                     >
                       Edit
                     </Link>
+                    <RecipeGroceryActions
+                      key={details.id}
+                      recipeId={details.id}
+                      hasOutstandingAddition={grocery.hasOutstandingAddition}
+                      onChanged={grocery.reload}
+                    />
                   </div>
-                  <h1 id="recipe-detail-heading">{toTitleCase(details.name)}</h1>
-                  <RecipeSource value={details.sourceUrl} />
-                  <RecipeGroceryActions
-                    key={details.id}
-                    recipeId={details.id}
-                    hasOutstandingAddition={grocery.hasOutstandingAddition}
-                    onChanged={grocery.reload}
-                  />
                   {grocery.error && (
                     <div role="alert">
                       <p>Unable to check which ingredients are on the Grocery List. {grocery.error}</p>
@@ -123,14 +130,6 @@ function RecipeDetailPage() {
                         Retry Grocery List check
                       </button>
                     </div>
-                  )}
-
-                  {details.tags.length > 0 && (
-                    <ul className="recipe-tags" aria-label="Recipe tags">
-                      {[...details.tags]
-                        .sort((first, second) => first.position - second.position)
-                        .map((tag) => <li key={tag.position}>{tag.text}</li>)}
-                    </ul>
                   )}
                 </div>
 

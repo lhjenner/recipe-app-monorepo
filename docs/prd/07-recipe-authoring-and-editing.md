@@ -79,12 +79,12 @@ These are current implementation observations, not claims that Recipe authoring 
 | D2 | The first release includes core Recipe authoring and full Ingredient creation from the Recipe form. Image management, archive/delete, and duplication are out of scope. |
 | D3 | The editor follows the existing structured model: each Step has its own instructions and an ordered list of Ingredient, Heading, and Note Items. |
 | D4 | A Recipe name is the only required content. Recipes may be saved with no Steps or Ingredient Items. |
-| D5 | `DateAddedAtUtc` is set automatically for a newly created Recipe and is read-only in the authoring form. Editing an existing Recipe preserves its current value. |
+| D5 | `DateAddedAtUtc` is set automatically for a newly created Recipe and is not displayed in the authoring form. Editing an existing Recipe preserves its current value. |
 | D6 | Users may create and edit Recipes with duplicate names. Recipe identity is its GUID, not its name. |
 | D7 | Reordering a Step moves the whole Step, including its instructions and all Items. Ingredient, Heading, and Note Items can be reordered within and moved between Steps. |
 | D8 | A moved Ingredient Item retains its Ingredient reference, quantity, unit, notes, and stable Item ID. The same Ingredient may appear on multiple lines, including within one Recipe. |
 | D9 | Provide Save and Save and continue editing. Save writes the Recipe and navigates to Recipe View. Save and continue editing writes the Recipe and leaves the authoring page open; after the first create it continues editing the created Recipe rather than creating another. |
-| D10 | On mobile, Edit appears at the top-right in the same row as Back to recipes. On desktop, Edit appears to the right of the Recipe name. |
+| D10 | On mobile and desktop, Recipe tags appear above the actions, with Edit to the left of Add to Grocery List. |
 | D11 | Creating an Ingredient opens the full Ingredient Maintenance editor on its dedicated route. Returning to the Recipe form preserves its draft and selects the newly created Ingredient in the initiating Item. |
 | D12 | Future legacy imports remain supported. After an app-side Recipe content edit, the entire imported Recipe is protected from later source updates; imports must report it as skipped/conflicted, not merge or overwrite it. Untouched imported Recipes remain eligible for reviewed updates. |
 | D13 | Step containers are accordions, expanded by default. Each Step has its own Add step and Delete step actions at the top-right. Adding from a Step inserts the new Step immediately below it. |
@@ -126,7 +126,7 @@ These are current implementation observations, not claims that Recipe authoring 
 
 - `/recipes/new` renders the create form with one empty Step and an empty Ingredient placeholder. It does not create a database record until Save succeeds.
 - `/recipes/:id/edit` renders the edit form for an active Recipe. It loads current Recipe data and the Recipe concurrency version. Invalid IDs and inaccessible, archived, or missing Recipes show an explicit not-found state.
-- Recipe View provides an Edit link/button. On mobile it is at the top-right of the Back to recipes row; on desktop it follows the Recipe name and stays at the top-right when the name wraps.
+- Recipe View provides an Edit link/button to the left of Add to Grocery List, below any tags, on mobile and desktop.
 - Add and edit use the same form controls and validation, with distinct page titles and submit labels.
 - Cancel from Add returns to the captured internal page from which Add Recipe was opened. If `/recipes/new` is opened directly without a return location, fall back to `/recipes`.
 - Cancel from Edit returns to `/recipes/{id}` for the Recipe being edited, regardless of how the edit route was opened.
@@ -139,7 +139,7 @@ These are current implementation observations, not claims that Recipe authoring 
 - Recipe name is required. Duplicate names are allowed.
 - Source text, source URL, servings, prep time, and cook time are optional text fields. Do not parse servings or time strings into numeric values in this PRD.
 - Source uses the shared typeahead, suggests distinct nonblank sources from the signed-in user's Recipes (including archived Recipes), and accepts new free-form values. Saved sources become suggestions.
-- Date Added is set on creation and shown read-only when editing. It is not the database creation or update timestamp.
+- Date Added is set on creation and retained as backend information, not displayed in Recipe View or editing. It is not the database creation or update timestamp.
 - Tags are an ordered list of free-form text values with type-ahead suggestions from the signed-in user's existing Recipe tags. Use the shared `LookupTypeahead`; choosing a suggestion adds it immediately, and free text is added on Enter or blur. Values not in the suggestions are accepted and, after a successful save, included in future suggestions.
 - Show Source and Tags side by side on desktop and mobile. On desktop, Source URL, prep time, and cook time share a row.
 - A Step has an editable instructions field and an ordered list of Items. An Item is Ingredient, Heading, or Note.
@@ -160,9 +160,11 @@ These are current implementation observations, not claims that Recipe authoring 
 
 - Dragging a Step changes its position as a whole; its instructions, Items, and IDs move with it.
 - Within or between Steps, Ingredient, Heading, and Note Items can be dragged to a new position. Each Item carries its complete value and stable ID.
+- Highlight valid Step targets and show an insertion marker above or below an Item while dragging with mouse or touch. The Step container and gaps are not Item targets; a Step with no Items presents a dedicated Item drop area during a drag. After a successful drop, briefly highlight the moved content; respect reduced-motion preferences and clear feedback on cancellation.
 - A moved Item is placed between the destination Step's Items. The source Step remains; the destination Step's instructions remain unchanged.
 - Reordering and cross-Step movement are draft changes until the user saves. A save persists normalized contiguous positions in one atomic aggregate update.
 - Drag handles support keyboard interaction and must not interfere with normal touch scrolling. Separate Move up/Move down buttons are not provided.
+- Mobile drag handles use pointer gestures for both touch and mouse emulation, show a floating content label, and scroll near viewport edges while held. Cancelled gestures clear the preview without moving content; ordinary scrolling outside handles remains available.
 - Until the drag handles are implemented in [#116](https://github.com/lhjenner/recipe-app-monorepo/issues/116), the authoring form does not provide reordering controls.
 
 ### Empty Step review on Save
@@ -258,7 +260,7 @@ Test types: Unit = focused xUnit/FluentAssertions or Vitest tests; BDD = Reqnrol
 | AC-03 | A user submits a blank or whitespace-only name | Save is attempted | A field-level validation error appears; no Recipe or child rows are persisted | Unit + BDD + E2E |
 | AC-04 | Two Recipes under one owner have the same name | Both are created or renamed | Both remain addressable by distinct IDs; no uniqueness conflict is introduced | BDD |
 | AC-05 | A Recipe has source metadata, tags, Steps, typed Items, and instructions | It is edited and saved | All supported fields and list ordering persist and display correctly; source text is not flattened into instructions | BDD + E2E |
-| AC-06 | A user opens an active Recipe's Edit action | The page is displayed on mobile or desktop | The form loads current values, stable Step/Item IDs, and version; Edit is top-right beside Back to recipes on mobile and right of the Recipe name on desktop | BDD + E2E |
+| AC-06 | A user opens an active Recipe's Edit action | The page is displayed on mobile or desktop | The form loads current values, stable Step/Item IDs, and version; Edit is left of Add to Grocery List, below any tags | BDD + E2E |
 | AC-07 | A Recipe has multiple Steps, each with instructions and Items | The user drags a Step to a new position and saves | The whole Step, its Item order, instructions, and stable IDs move together; Recipe View shows the new order after reload | Unit + BDD + E2E |
 | AC-08 | A Step contains Ingredient, Heading, and Note Items | The user reorders Items within the Step and saves | Every Item kind can be reordered; Item contents, references, and IDs remain attached to their Items | Unit + BDD + E2E |
 | AC-09 | An Ingredient Item has quantity, unit, notes, and an Ingredient reference | It is dragged to another Step and saved | The complete Item moves to the chosen position; the source Step remains and destination instructions/other Items are unchanged | Unit + BDD + E2E |

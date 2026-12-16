@@ -1,14 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom';
 import PageTitle from '../../../shared/components/PageTitle';
 import ConfirmDialog from '../../../shared/components/ConfirmDialog';
 import IconButton from '../../../shared/components/IconButton';
-import { Plus, Trash2 } from '../../../shared/components/icons';
+import { GripVertical, Plus, Trash2 } from '../../../shared/components/icons';
 import { useIsMobile } from '../../../shared/hooks/useIsMobile';
 import LookupTypeahead from '../../ingredients/components/LookupTypeahead';
 import { getIngredientList, type LookupValue } from '../../ingredients/services/ingredientsApi';
 import { toTitleCase } from '../../../shared/utils/titleCase';
 import AutoExpandingInstructions from '../components/AutoExpandingInstructions';
+import RecipeItemActions from '../components/RecipeItemActions';
+import RecipeDragPreview from '../components/RecipeDragPreview';
+import { useRecipePointerDrag } from '../hooks/useRecipePointerDrag';
+import { getRecipeDropTarget, useRecipeDropFeedback, type RecipeDrag, type RecipeDropTarget } from '../hooks/useRecipeDropFeedback';
+import { moveItem, moveItemToStep, reorderSteps } from '../recipeAuthoringOrdering';
 import {
   createRecipe,
   getRecipeAuthoringOptions,
@@ -101,7 +106,6 @@ function RecipeEditorPage() {
   const navigate = useNavigate();
   const [form, setForm] = useState<EditorForm>(blankForm);
   const [baseline, setBaseline] = useState(blankForm);
-  const [dateAdded, setDateAdded] = useState<string | null>(null);
   const [tagOptions, setTagOptions] = useState<LookupValue[]>([]);
   const [sourceOptions, setSourceOptions] = useState<LookupValue[]>([]);
   const [unitOptions, setUnitOptions] = useState<string[]>([]);
@@ -116,6 +120,9 @@ function RecipeEditorPage() {
   const [recoveryOffer, setRecoveryOffer] = useState<{ form: EditorForm; pendingTag: string } | null>(null);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [draftReturnTo, setDraftReturnTo] = useState('/recipes');
+  const [dragging, setDragging] = useState<RecipeDrag | null>(null);
+  const { target: dropTarget, completed: dropComplete, updateTarget, setCompleted } = useRecipeDropFeedback();
+  const [announcement, setAnnouncement] = useState('');
   const allowNavigation = useRef(false);
   const draftKey = `recipe-authoring:${id ?? 'new'}`;
   const originState = (location.state as { returnTo?: string } | null)?.returnTo;
@@ -148,7 +155,6 @@ function RecipeEditorPage() {
         })));
         if (edit) {
           const next = fromEdit(edit);
-          setDateAdded(edit.dateAddedAtUtc);
           setForm(next);
           setBaseline(next);
         } else {
@@ -303,6 +309,156 @@ function RecipeEditorPage() {
     }));
   }
 
+  function moveStep(stepPosition: number, destinationPosition: number) {
+    setForm((current) => {
+      const nextSteps = reorderSteps(current.steps, stepPosition, destinationPosition);
+      return { ...current, steps: nextSteps };
+    });
+    setAnnouncement(`Step ${stepPosition + 1} moved to position ${destinationPosition + 1}.`);
+  }
+
+  function moveItemWithinStep(stepPosition: number, itemPosition: number, destinationPosition: number) {
+    setForm((current) => ({
+      ...current,
+      steps: moveItem(current.steps, stepPosition, itemPosition, stepPosition, destinationPosition),
+    }));
+    setAnnouncement(`Item ${itemPosition + 1} moved in Step ${stepPosition + 1}.`);
+  }
+
+  function moveItemToAdjacentStep(stepPosition: number, itemPosition: number, destinationStepPosition: number) {
+    setForm((current) => ({
+      ...current,
+      steps: moveItemToStep(current.steps, stepPosition, itemPosition, destinationStepPosition),
+    }));
+    setAnnouncement(`Item ${itemPosition + 1} moved to Step ${destinationStepPosition + 1}.`);
+  }
+
+  function startStepDrag(event: DragEvent<HTMLButtonElement>, stepPosition: number) {
+    const payload = { kind: 'step' as const, stepPosition };
+    setCompleted(null);
+    updateTarget(null);
+    setDragging(payload);
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('application/x-recipe-authoring', JSON.stringify(payload));
+  }
+
+  function startItemDrag(event: DragEvent<HTMLButtonElement>, stepPosition: number, itemPosition: number) {
+    event.stopPropagation();
+    const payload = { kind: 'item' as const, stepPosition, itemPosition };
+    setCompleted(null);
+    updateTarget(null);
+    setDragging(payload);
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('application/x-recipe-authoring', JSON.stringify(payload));
+  }
+
+  function finishDrag() {
+    setDragging(null);
+    updateTarget(null);
+  }
+
+  function applyDrop(payload: RecipeDrag, target: RecipeDropTarget) {
+    if (payload.kind === 'step' && target.kind === 'step') {
+      moveStep(payload.stepPosition, target.stepPosition);
+      setCompleted({ kind: 'step', stepPosition: target.stepPosition });
+    } else if (payload.kind === 'item' && target.kind !== 'step') {
+      const destinationStep = form.steps.find((step) => step.position === target.stepPosition)!;
+      const insertionPosition = target.kind === 'append'
+        ? destinationStep.items.length
+        : target.itemPosition + (target.edge === 'after' ? 1 : 0);
+      const finalPosition = insertionPosition
+        - (payload.stepPosition === target.stepPosition && payload.itemPosition < insertionPosition ? 1 : 0);
+      setForm((current) => ({
+        ...current,
+        steps: moveItem(current.steps, payload.stepPosition, payload.itemPosition, target.stepPosition, insertionPosition),
+      }));
+      setAnnouncement(`Item moved to position ${finalPosition + 1} in Step ${target.stepPosition + 1}.`);
+      setCompleted({ kind: 'item', stepPosition: target.stepPosition, itemPosition: finalPosition });
+    }
+  }
+
+  function handleDragOver(event: DragEvent<HTMLElement>) {
+    const target = dragging && getRecipeDropTarget(
+      event.target instanceof Element ? event.target : null, event.clientY, dragging, form.steps,
+    );
+    updateTarget(target);
+    if (target) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+    }
+  }
+
+  function handleDrop(event: DragEvent<HTMLElement>) {
+    event.preventDefault();
+    if (dragging) {
+      const target = getRecipeDropTarget(
+        event.target instanceof Element ? event.target : null, event.clientY, dragging, form.steps,
+      );
+      if (target) applyDrop(dragging, target);
+    }
+    finishDrag();
+  }
+
+  const pointerDrag = useRecipePointerDrag({
+    isMobile,
+    steps: form.steps,
+    onStart: (payload) => {
+      setCompleted(null);
+      updateTarget(null);
+      setDragging(payload);
+    },
+    onTarget: updateTarget,
+    onDrop: applyDrop,
+    onFinish: finishDrag,
+  });
+
+  function itemDragHandle(
+    stepPosition: number,
+    itemPosition: number,
+    stepIndex: number,
+    itemIndex: number,
+  ) {
+    return (
+      <button
+        type="button"
+        className="recipe-authoring-drag-handle"
+        draggable={!isMobile}
+        aria-label={`Drag item ${itemIndex + 1} in Step ${stepIndex + 1}`}
+        title={`Drag item ${itemIndex + 1} in Step ${stepIndex + 1}`}
+        onDragStart={(event) => startItemDrag(event, stepPosition, itemPosition)}
+        onDragEnd={finishDrag}
+        onPointerDown={(event) => pointerDrag.start(
+          event,
+          { kind: 'item', stepPosition, itemPosition },
+          toTitleCase(form.steps[stepPosition].items[itemPosition].text) || `Item ${itemIndex + 1}`,
+        )}
+        onPointerMove={pointerDrag.move}
+        onPointerUp={pointerDrag.end}
+        onPointerCancel={pointerDrag.cancel}
+        onLostPointerCapture={pointerDrag.cancel}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            if (itemPosition > 0) moveItemWithinStep(stepPosition, itemPosition, itemPosition - 1);
+          } else if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            if (itemPosition < form.steps.find((step) => step.position === stepPosition)!.items.length - 1) {
+              moveItemWithinStep(stepPosition, itemPosition, itemPosition + 2);
+            }
+          } else if (event.key === 'ArrowLeft' && stepPosition > 0) {
+            event.preventDefault();
+            moveItemToAdjacentStep(stepPosition, itemPosition, stepPosition - 1);
+          } else if (event.key === 'ArrowRight' && stepPosition < form.steps.length - 1) {
+            event.preventDefault();
+            moveItemToAdjacentStep(stepPosition, itemPosition, stepPosition + 1);
+          }
+        }}
+      >
+        <GripVertical aria-hidden="true" />
+      </button>
+    );
+  }
+
   function isEmptyStep(step: RecipeWriteStep): boolean {
     if (step.instructions.trim()) return false;
     return step.items.every((item) => !(
@@ -371,7 +527,6 @@ function RecipeEditorPage() {
       setForm(fromEdit(saved));
       setBaseline(fromEdit(saved));
       setPendingTag('');
-      setDateAdded(saved.dateAddedAtUtc);
       setEmptyStepReview(false);
       if (saveAndContinue && isEdit) {
         return;
@@ -529,6 +684,7 @@ function RecipeEditorPage() {
 
   return (
     <>
+      {pointerDrag.preview && <RecipeDragPreview {...pointerDrag.preview} />}
       <PageTitle title={isEdit ? 'Edit Recipe' : 'Add Recipe'} />
       <main className="app-main">
         <section className="app-page recipe-authoring" aria-labelledby="recipe-authoring-heading">
@@ -548,6 +704,9 @@ function RecipeEditorPage() {
 
           {!loading && !loadError && (
             <form onSubmit={(event) => { event.preventDefault(); save(true); }}>
+              <div className="recipe-authoring-announcement" role="status" aria-live="polite">
+                {announcement}
+              </div>
               {(saveError || Object.keys(fieldErrors).length > 0) && (
                 <div className="recipe-authoring-error" role="alert">
                   {saveError && <p>{saveError}</p>}
@@ -562,7 +721,6 @@ function RecipeEditorPage() {
                           const next = fromEdit(recipe);
                           setForm(next);
                           setBaseline(next);
-                          setDateAdded(recipe.dateAddedAtUtc);
                           setSaveError('');
                           setFieldErrors({});
                           setLoading(false);
@@ -596,12 +754,6 @@ function RecipeEditorPage() {
 
               <div className="recipe-authoring-grid">
                 {metadataOrder.map((field) => metadataFields[field])}
-                {isEdit && (
-                  <label className="recipe-authoring-field">
-                    <span>Date added</span>
-                    <input readOnly value={dateAdded ? new Date(dateAdded).toLocaleDateString() : ''} />
-                  </label>
-                )}
               </div>
 
               <fieldset className="recipe-authoring-steps">
@@ -625,60 +777,141 @@ function RecipeEditorPage() {
                     <div className="recipe-authoring-step-ingredients" key="ingredients">
                       <strong>Ingredients</strong>
                       <div className="recipe-authoring-items" aria-label={`Items in step ${stepIndex + 1}`}>
-                        {step.items.map((item, itemIndex) => (
-                          <div className="recipe-authoring-item" key={item.id ?? `new-item-${itemIndex}`}>
+                        {dragging?.kind === 'item' && step.items.length === 0 && (
+                          <div
+                            className="recipe-authoring-empty-dropzone"
+                            data-recipe-drop-step={step.position}
+                            data-recipe-drop-empty
+                            data-drop-indicator={dropTarget?.kind === 'append'
+                              && dropTarget.stepPosition === step.position ? 'empty' : undefined}
+                          >
+                            Drop an Item here
+                          </div>
+                        )}
+                        {step.items.map((item, itemIndex) => {
+                          const actions = (
+                            <RecipeItemActions
+                              onAddIngredient={() => addItem(step.position, item.position, 'ingredient')}
+                              onAddHeading={() => addItem(step.position, item.position, 'heading')}
+                              onDelete={() => deleteItem(step.position, item.position)}
+                              deleteDisabled={step.items.length === 1}
+                            />
+                          );
+                          return (
+                          <div
+                            className="recipe-authoring-item"
+                            key={item.id ?? `new-item-${itemIndex}`}
+                            data-recipe-drop-step={step.position}
+                            data-recipe-drop-item={item.position}
+                            data-dragging={dragging?.kind === 'item' && dragging.stepPosition === step.position
+                              && dragging.itemPosition === item.position ? 'true' : undefined}
+                            data-drop-indicator={dropTarget?.kind === 'item'
+                              && dropTarget.stepPosition === step.position
+                              && dropTarget.itemPosition === item.position ? dropTarget.edge : undefined}
+                            data-drop-complete={dropComplete?.kind === 'item'
+                              && dropComplete.stepPosition === step.position
+                              && dropComplete.itemPosition === item.position ? 'true' : undefined}
+                          >
                             {item.kind !== 'ingredient' && (
                               <div className="recipe-authoring-item-header">
                                 <strong>{item.kind === 'heading' ? 'Heading' : 'Note'}</strong>
+                                {itemDragHandle(step.position, item.position, stepIndex, itemIndex)}
                               </div>
                             )}
                             {item.kind === 'ingredient' ? (
                               <div className="recipe-authoring-item-grid">
+                                {itemDragHandle(step.position, item.position, stepIndex, itemIndex)}
                                 <LookupTypeahead
                                   accessibleLabel={`Ingredient for item ${itemIndex + 1} in step ${stepIndex + 1}`}
                                   label="Ingredient"
                                   options={ingredientOptions}
-                                  value={ingredientOptions.find((option) => option.id === item.ingredientId)?.name ?? item.text}
+                                  value={item.ingredientId
+                                    ? toTitleCase(ingredientOptions.find((option) => option.id === item.ingredientId)?.name ?? item.text)
+                                    : item.text}
                                   selectedId={item.ingredientId}
                                   onChange={(ingredientId, name) => updateItem(step.position, item.position, {
                                     ingredientId,
                                     text: name,
                                   })}
                                 />
-                                <label className="recipe-authoring-field">
+                                <label className="recipe-authoring-field recipe-authoring-item-quantity">
                                   <span>Quantity</span>
                                   <input value={item.quantityText ?? ''} onChange={(event) => updateItem(step.position, item.position, { quantityText: event.currentTarget.value })} />
                                 </label>
-                                <label className="recipe-authoring-field">
+                                <label className="recipe-authoring-field recipe-authoring-item-unit">
                                   <span>Unit</span>
                                   <select value={item.unitText ?? ''} onChange={(event) => updateItem(step.position, item.position, { unitText: event.currentTarget.value || null })}>
                                     <option value="">(none)</option>
                                     {unitOptions.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
                                   </select>
                                 </label>
-                                <label className="recipe-authoring-field recipe-authoring-item-notes">
-                                  <span>Notes</span>
-                                  <input value={item.notesText ?? ''} onChange={(event) => updateItem(step.position, item.position, { notesText: event.currentTarget.value })} />
-                                </label>
+                                <div className="recipe-authoring-item-notes-row">
+                                  <label className="recipe-authoring-field recipe-authoring-item-notes">
+                                    <span>Notes</span>
+                                    <input value={item.notesText ?? ''} onChange={(event) => updateItem(step.position, item.position, { notesText: event.currentTarget.value })} />
+                                  </label>
+                                  {actions}
+                                </div>
                               </div>
                             ) : (
-                              <label className={`recipe-authoring-field${item.kind === 'heading' ? ' recipe-authoring-heading-field' : ''}`}>
-                                {item.kind === 'note' && <span>Note text</span>}
-                                <input aria-label={item.kind === 'heading' ? 'Heading text' : undefined} value={item.text} onChange={(event) => updateItem(step.position, item.position, { text: event.currentTarget.value })} />
-                              </label>
+                              <>
+                                <label className={`recipe-authoring-field${item.kind === 'heading' ? ' recipe-authoring-heading-field' : ''}`}>
+                                  {item.kind === 'note' && <span>Note text</span>}
+                                  <input aria-label={item.kind === 'heading' ? 'Heading text' : undefined} value={item.text} onChange={(event) => updateItem(step.position, item.position, { text: event.currentTarget.value })} />
+                                </label>
+                                {actions}
+                              </>
                             )}
-                            <div className="recipe-authoring-item-actions">
-                              <button type="button" className="btn btn-secondary" onClick={() => addItem(step.position, item.position, 'ingredient')}>Add ingredient</button>
-                              <button type="button" className="btn btn-secondary" onClick={() => addItem(step.position, item.position, 'heading')}>Add heading</button>
-                              <button type="button" className="btn btn-danger-secondary" disabled={step.items.length === 1} onClick={() => deleteItem(step.position, item.position)}>Delete item</button>
-                            </div>
                           </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
                   );
                   return (
-                    <div className="recipe-authoring-step-container" key={step.id ?? `new-step-${stepIndex}`}>
+                    <div
+                      className="recipe-authoring-step-container"
+                      key={step.id ?? `new-step-${stepIndex}`}
+                      data-recipe-drop-step={step.position}
+                      data-dragging={dragging?.kind === 'step' && dragging.stepPosition === step.position ? 'true' : undefined}
+                      data-drop-indicator={dropTarget?.kind === 'step'
+                        && dropTarget.stepPosition === step.position ? 'step' : undefined}
+                      data-drop-complete={dropComplete?.kind === 'step'
+                        && dropComplete.stepPosition === step.position ? 'true' : undefined}
+                      onDragOver={handleDragOver}
+                      onDragLeave={(event) => {
+                        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+                          updateTarget(null);
+                        }
+                      }}
+                      onDrop={handleDrop}
+                    >
+                      <button
+                        type="button"
+                        className="recipe-authoring-drag-handle recipe-authoring-step-handle"
+                        draggable={!isMobile}
+                        aria-label={`Drag Step ${stepIndex + 1}`}
+                        onDragStart={(event) => startStepDrag(event, step.position)}
+                        onDragEnd={finishDrag}
+                        onPointerDown={(event) => pointerDrag.start(
+                          event,
+                          { kind: 'step', stepPosition: step.position },
+                          `Step ${stepIndex + 1}`,
+                        )}
+                        onPointerMove={pointerDrag.move}
+                        onPointerUp={pointerDrag.end}
+                        onPointerCancel={pointerDrag.cancel}
+                        onLostPointerCapture={pointerDrag.cancel}
+                        onKeyDown={(event) => {
+                          if (event.key === 'ArrowUp' && step.position > 0) {
+                            event.preventDefault();
+                            moveStep(step.position, step.position - 1);
+                          } else if (event.key === 'ArrowDown' && step.position < form.steps.length - 1) {
+                            event.preventDefault();
+                            moveStep(step.position, step.position + 1);
+                          }
+                        }}
+                      >⋮⋮</button>
                       <details className="recipe-authoring-step" open>
                         <summary className="accordion-header"><span>Step {stepIndex + 1}</span></summary>
                         <div className="recipe-authoring-step-body">
