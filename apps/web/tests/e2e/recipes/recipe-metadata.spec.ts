@@ -62,7 +62,8 @@ test('shows metadata without Date added and spaces it below mobile actions', asy
   expect(cook!.y).toBeGreaterThan(servings!.y);
 
   details[recipeId] = {
-    ...recipeDetail,
+    ...details[recipeId],
+    sourceText: 'Family recipe',
     servingsText: 'A very long serving description that needs to wrap',
   };
   await page.setViewportSize({ width: 320, height: 900 });

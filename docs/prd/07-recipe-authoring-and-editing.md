@@ -160,6 +160,7 @@ These are current implementation observations, not claims that Recipe authoring 
 
 - Dragging a Step changes its position as a whole; its instructions, Items, and IDs move with it.
 - Within or between Steps, Ingredient, Heading, and Note Items can be dragged to a new position. Each Item carries its complete value and stable ID.
+- Highlight valid Step targets and show an insertion marker above or below an Item while dragging with mouse or touch. The Step container and gaps are not Item targets; a Step with no Items presents a dedicated Item drop area during a drag. After a successful drop, briefly highlight the moved content; respect reduced-motion preferences and clear feedback on cancellation.
 - A moved Item is placed between the destination Step's Items. The source Step remains; the destination Step's instructions remain unchanged.
 - Reordering and cross-Step movement are draft changes until the user saves. A save persists normalized contiguous positions in one atomic aggregate update.
 - Drag handles support keyboard interaction and must not interfere with normal touch scrolling. Separate Move up/Move down buttons are not provided.
