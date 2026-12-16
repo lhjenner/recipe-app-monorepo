@@ -25,6 +25,46 @@ public sealed class RecipeUpdateApprovalSteps(MigrationFixture fixture)
             true, fixture.NewRecipeReportPath(), updateApproval: response == "EOF" ? null : response);
     }
 
+    [Given("the app edit marker is set on the imported Recipe")]
+    [When("the app edit marker is set on the imported Recipe")]
+    public async Task SetAppEditMarkerAsync()
+    {
+        await using var db = fixture.Database();
+        var recipe = await db.Recipes.SingleAsync();
+        recipe.Name = "App-edited synthetic recipe";
+        recipe.UserEditedAtUtc = DateTime.UtcNow;
+        recipe.UpdatedAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+    }
+
+    [When("I preview and write a changed source Recipe")]
+    public async Task PreviewAndWriteChangedSourceAsync()
+    {
+        fixture.RecipeResult = await fixture.RunRecipeAsync(
+            RecipeTestData.RecipeJson(fixture.IngredientId, title: "Source update",
+                tag: "Lunch", instruction: "Bake gently."),
+            true, fixture.NewRecipeReportPath(), updateApproval: "yes");
+    }
+
+    [Then("the Recipe report is protected and the app edit is preserved")]
+    public async Task ProtectedRecipeIsPreservedAsync()
+    {
+        var report = await RecipeTestData.ReadReportAsync(fixture.RecipeResult!.ReportPath);
+        report.Recipes.Should().ContainSingle()
+            .Which.Outcome.Should().Be("protected");
+        report.CommittedUpdates.Should().Be(0);
+
+        await using var db = fixture.Database();
+        var recipe = await db.Recipes.Include(row => row.Tags)
+            .Include(row => row.Steps).ThenInclude(step => step.Items)
+            .Include(row => row.ImportProvenance)
+            .SingleAsync();
+        recipe.Name.Should().Be("App-edited synthetic recipe");
+        recipe.Steps.Single().Instructions.Should().Be("Mix.");
+        recipe.Tags.Single().Text.Should().Be("Dinner");
+        recipe.UserEditedAtUtc.Should().NotBeNull();
+    }
+
     [When("the (.*) changes during Recipe update approval")]
     public async Task ChangeDuringRecipeApprovalAsync(string resource)
     {
@@ -49,6 +89,12 @@ public sealed class RecipeUpdateApprovalSteps(MigrationFixture fixture)
                         var recipe = await db.Recipes.SingleAsync();
                         recipe.Name = "Concurrent target edit";
                         recipe.UpdatedAtUtc = DateTime.UtcNow;
+                        break;
+                    case "app edit":
+                        var appEditedRecipe = await db.Recipes.SingleAsync();
+                        appEditedRecipe.Name = "Concurrent app edit";
+                        appEditedRecipe.UserEditedAtUtc = DateTime.UtcNow;
+                        appEditedRecipe.UpdatedAtUtc = DateTime.UtcNow;
                         break;
                     case "Recipe child":
                         var step = await db.RecipeSteps.SingleAsync();
@@ -113,6 +159,8 @@ public sealed class RecipeUpdateApprovalSteps(MigrationFixture fixture)
             .Include(row => row.Steps).SingleAsync();
         var expectedName = fixture.StaleResource == "Recipe row"
             ? "Concurrent target edit"
+            : fixture.StaleResource == "app edit"
+            ? "Concurrent app edit"
             : "Synthetic recipe";
         recipe.Name.Should().Be(expectedName);
         recipe.Tags.Single().Text.Should().Be("Dinner");

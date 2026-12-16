@@ -419,6 +419,30 @@ public sealed class RecipeSourceParserTests
     }
 
     [Fact]
+    public void Preview_marks_app_edited_imported_recipe_as_protected()
+    {
+        const string recipeJson = """
+            [{"id":"legacy-recipe","title":"Source title","tags":[],"steps":[]}]
+            """;
+        var source = RecipeSourceParser.Parse(recipeJson, "{}");
+        var owner = Guid.Parse("417c8374-5db4-4021-b106-5b466e2446ed");
+        var validation = RecipeSourceValidator.Validate(source, owner, []);
+        var target = Target(source.Recipes.Single(), Guid.NewGuid(), owner) with
+        {
+            Name = "App-edited title",
+            UserEditedAtUtc = DateTime.Parse("2026-12-16T01:00:00Z")
+        };
+
+        var plan = RecipePreviewPlanner.Create(validation, owner, [target]);
+
+        var protectedItem = plan.Recipes.Should().ContainSingle().Which;
+        protectedItem.Outcome.Should().Be("protected");
+        protectedItem.Differences.Should().Contain("Name");
+        protectedItem.Diagnostics.Should().ContainSingle(
+            diagnostic => diagnostic.Contains("protected", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Preview_does_not_match_case_distinct_legacy_ids()
     {
         var source = RecipeSourceParser.Parse(

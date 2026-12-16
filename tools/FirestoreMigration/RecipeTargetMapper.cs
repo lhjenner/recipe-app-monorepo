@@ -30,5 +30,6 @@ internal static class RecipeTargetMapper
                 item.NotesText)).ToArray())).ToArray(),
         recipe.ImportProvenance?.SourceDocumentJson,
         recipe.Image is null ? null : new(recipe.Image.ObjectKey, recipe.Image.ContentType,
-            recipe.Image.ByteSize, recipe.Image.Sha256, recipe.Image.Width, recipe.Image.Height));
+            recipe.Image.ByteSize, recipe.Image.Sha256, recipe.Image.Width, recipe.Image.Height),
+        recipe.UserEditedAtUtc);
 }
