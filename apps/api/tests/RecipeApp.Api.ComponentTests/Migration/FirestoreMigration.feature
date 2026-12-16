@@ -130,6 +130,13 @@ Feature: Standalone Firestore migration (PRD03, issue 42)
       | Recipe row |
       | Recipe child |
       | Ingredient |
+      | app edit |
+
+  Scenario: PRD07 AC-24 app-edited imported Recipe is protected from source imports
+    Given a synthetic Recipe was imported
+    When the app edit marker is set on the imported Recipe
+    And I preview and write a changed source Recipe
+    Then the Recipe report is protected and the app edit is preserved
 
   Scenario: Recipe preview requires explicit destination owner confirmation
     When I confirm a Recipe preview with a different destination owner

@@ -11,7 +11,8 @@ public sealed record RecipeTargetImage(string ObjectKey, string ContentType, lon
 public sealed record RecipeTargetRecord(Guid Id, string LegacyId, Guid OwnerUserId, string Name,
     string? SourceText, string? SourceUrl, string? ServingsText, string? PrepTimeText, string? CookTimeText,
     DateTime? DateAddedAtUtc, bool IsArchived, IReadOnlyList<string> Tags,
-    IReadOnlyList<RecipeTargetStep> Steps, string? SourceDocumentJson, RecipeTargetImage? Image = null);
+    IReadOnlyList<RecipeTargetStep> Steps, string? SourceDocumentJson,
+    RecipeTargetImage? Image = null, DateTime? UserEditedAtUtc = null);
 
 public sealed record RecipePreviewItem(string LegacyId, Guid? ExistingRecipeId, string Outcome,
     IReadOnlyList<string> Differences, string? PlannedOutcome = null,
@@ -55,6 +56,13 @@ public static class RecipePreviewPlanner
             }
 
             var differences = Compare(incoming, existing);
+            if (differences.Count > 0 && existing.UserEditedAtUtc.HasValue)
+            {
+                plans.Add(new(incoming.LegacyId, existing.Id, "protected", differences,
+                    Diagnostics: ["Recipe is protected from source imports because it was edited in the app.",
+                        $"UserEditedAtUtc={existing.UserEditedAtUtc.Value:O}"]));
+                continue;
+            }
             plans.Add(new(incoming.LegacyId, existing.Id,
                 differences.Count == 0 ? "unchanged" : "proposed-update", differences));
         }

@@ -85,12 +85,18 @@ public sealed class RecipeImportWriter(AppDbContext db)
         }
 
         var targetsByLegacyId = updateTargets.ToDictionary(recipe => recipe.LegacyId!, StringComparer.Ordinal);
+        var protectedRecipes = new HashSet<string>(StringComparer.Ordinal);
         foreach (var legacyId in updateIds)
         {
             if (!sourceByLegacyId.TryGetValue(legacyId, out var source))
                 throw new InvalidOperationException(
                     $"Validated source Recipe '{legacyId}' was not available for update.");
             var target = targetsByLegacyId[legacyId];
+            if (target.UserEditedAtUtc.HasValue)
+            {
+                protectedRecipes.Add(legacyId);
+                continue;
+            }
             RecipeEntityMapper.Update(db, target, source, options.Owner, sourceFileSha256,
                 decisionFingerprint, runId, now);
             RecipeImageStaging.Apply(target, AcceptedImage(source, stagedImages));
@@ -103,6 +109,17 @@ public sealed class RecipeImportWriter(AppDbContext db)
                 return item with { ExistingRecipeId = insertedId, Outcome = "committed-insert" };
             if (updatedRecipes.TryGetValue(item.LegacyId, out var updatedId))
                 return item with { ExistingRecipeId = updatedId, Outcome = "committed-update" };
+            if (protectedRecipes.Contains(item.LegacyId))
+                return item with
+                {
+                    ExistingRecipeId = targetsByLegacyId[item.LegacyId].Id,
+                    Outcome = "protected",
+                    Diagnostics =
+                    [
+                        "Recipe was protected during apply because app edit occurred after preview.",
+                        $"UserEditedAtUtc={targetsByLegacyId[item.LegacyId].UserEditedAtUtc:O}"
+                    ]
+                };
             if (item.Outcome == "proposed-update" && !approvedUpdates.Contains(item.LegacyId))
                 return item with { Outcome = "declined" };
             return item;

@@ -12,8 +12,20 @@ public static class RecipeImagePlanning
         return plan with { Recipes = plan.Recipes.Select(item =>
         {
             if (!existing.TryGetValue(item.LegacyId, out var target)) return item;
+            if (item.Outcome == "protected") return item;
             incoming.TryGetValue(item.LegacyId, out var image);
             if (image is null ? target.Image is null : Matches(target.Image, image)) return item;
+            if (target.UserEditedAtUtc.HasValue)
+                return item with
+                {
+                    Outcome = "protected",
+                    Differences = [.. item.Differences, "Image"],
+                    Diagnostics =
+                    [
+                        "Recipe is protected from source imports because it was edited in the app.",
+                        $"UserEditedAtUtc={target.UserEditedAtUtc.Value:O}"
+                    ]
+                };
             return item with { Outcome = "proposed-update", Differences = [.. item.Differences, "Image"] };
         }).ToArray() };
     }
