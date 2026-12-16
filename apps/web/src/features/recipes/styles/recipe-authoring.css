@@ -438,7 +438,7 @@
 
   .recipe-authoring-step-body:has(.recipe-authoring-item:first-child .recipe-authoring-heading-field)
     .recipe-authoring-instructions {
-    row-gap: calc(2 * var(--recipe-item-spacing) + var(--recipe-item-inset) + 1lh);
+    row-gap: calc(2 * var(--recipe-item-spacing) + var(--recipe-item-inset) + 44px);
   }
 }
 

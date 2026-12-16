@@ -360,6 +360,7 @@ test('mobile fields and item containers align with the accordion header', async 
 
 test('aligns desktop instructions with the first heading field', async ({ page }) => {
   await setupEditor(page);
+  await page.evaluate(() => document.fonts.ready);
   const step = page.locator('.recipe-authoring-step').first();
   const items = step.locator('.recipe-authoring-item');
   await items.first().getByRole('button', { name: 'Add heading' }).click();
