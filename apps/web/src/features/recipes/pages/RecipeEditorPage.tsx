@@ -103,7 +103,6 @@ function RecipeEditorPage() {
   const navigate = useNavigate();
   const [form, setForm] = useState<EditorForm>(blankForm);
   const [baseline, setBaseline] = useState(blankForm);
-  const [dateAdded, setDateAdded] = useState<string | null>(null);
   const [tagOptions, setTagOptions] = useState<LookupValue[]>([]);
   const [sourceOptions, setSourceOptions] = useState<LookupValue[]>([]);
   const [unitOptions, setUnitOptions] = useState<string[]>([]);
@@ -152,7 +151,6 @@ function RecipeEditorPage() {
         })));
         if (edit) {
           const next = fromEdit(edit);
-          setDateAdded(edit.dateAddedAtUtc);
           setForm(next);
           setBaseline(next);
         } else {
@@ -563,7 +561,6 @@ function RecipeEditorPage() {
       setForm(fromEdit(saved));
       setBaseline(fromEdit(saved));
       setPendingTag('');
-      setDateAdded(saved.dateAddedAtUtc);
       setEmptyStepReview(false);
       if (saveAndContinue && isEdit) {
         return;
@@ -757,7 +754,6 @@ function RecipeEditorPage() {
                           const next = fromEdit(recipe);
                           setForm(next);
                           setBaseline(next);
-                          setDateAdded(recipe.dateAddedAtUtc);
                           setSaveError('');
                           setFieldErrors({});
                           setLoading(false);
@@ -791,12 +787,6 @@ function RecipeEditorPage() {
 
               <div className="recipe-authoring-grid">
                 {metadataOrder.map((field) => metadataFields[field])}
-                {isEdit && (
-                  <label className="recipe-authoring-field">
-                    <span>Date added</span>
-                    <input readOnly value={dateAdded ? new Date(dateAdded).toLocaleDateString() : ''} />
-                  </label>
-                )}
               </div>
 
               <fieldset className="recipe-authoring-steps">

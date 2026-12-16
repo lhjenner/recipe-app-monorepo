@@ -770,7 +770,6 @@ test('Recipe authoring single-line fields and dropdowns have matching heights', 
       page.getByRole('textbox', { name: 'Quantity' }),
       page.getByRole('combobox', { name: 'Unit', exact: true }),
       page.getByRole('textbox', { name: 'Notes' }),
-      ...(edit ? [page.getByRole('textbox', { name: 'Date added' })] : []),
     ];
     for (const width of [320, 375, 1280, 1920]) {
       await page.setViewportSize({ width, height: 900 });
@@ -1127,9 +1126,10 @@ test('editing an existing item-free step shows an empty ingredient without alter
   expect(secondRow.every((bounds) => bounds?.y === secondRow[0]?.y)).toBe(true);
   const tagsOnDesktop = await page.locator('.recipe-authoring-tag-list').boundingBox();
   expect(tagsOnDesktop!.y).toBeGreaterThan(secondRow[0]!.y);
-  expect((await page.getByLabel('Date added').boundingBox())!.y).toBeGreaterThan(secondRow[0]!.y);
+  await expect(page.getByLabel('Date added')).toHaveCount(0);
   await page.getByLabel('Recipe name').fill('Edited soup');
   await page.setViewportSize({ width: 375, height: 900 });
+  await expect(page.getByLabel('Date added')).toHaveCount(0);
   await expectMobileMetadataRows(page);
   const tagsOnMobile = await page.locator('.recipe-authoring-tag-list').boundingBox();
   expect(tagsOnMobile!.y).toBeGreaterThan((await page.getByLabel('Recipe name').boundingBox())!.y);

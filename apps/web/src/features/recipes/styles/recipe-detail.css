@@ -5,48 +5,8 @@
   margin-bottom: 20px;
 }
 
-.recipe-detail-top-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.recipe-heading > .recipe-back-link {
   margin-bottom: 12px;
-}
-
-.recipe-detail-top-actions .recipe-back-link {
-  margin-bottom: 0;
-}
-
-.recipe-edit-link {
-  margin-left: auto;
-}
-
-@media (min-width: 701px) {
-  .recipe-heading {
-    display: grid;
-    grid-template-columns: minmax(0, max-content) max-content;
-    column-gap: 12px;
-  }
-
-  .recipe-heading > :not(.recipe-detail-top-actions, h1) {
-    grid-column: 1 / -1;
-  }
-
-  .recipe-heading > h1 {
-    grid-column: 1;
-    grid-row: 1;
-    min-width: 0;
-  }
-
-  .recipe-detail-top-actions {
-    display: contents;
-  }
-
-  .recipe-edit-link {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: start;
-    margin-left: 0;
-  }
 }
 
 .recipe-detail-page h1 {
@@ -67,8 +27,14 @@
   list-style: none;
 }
 
-.recipe-grocery-actions ~ .recipe-tags {
-  margin-top: 12px;
+.recipe-detail-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.recipe-detail-actions > .recipe-grocery-actions {
+  min-width: 0;
 }
 
 .recipe-grocery-actions {
@@ -110,6 +76,14 @@
 }
 
 @media (max-width: 700px) {
+  .recipe-heading {
+    margin-bottom: 16px;
+  }
+
+  .recipe-detail-actions > .recipe-grocery-actions {
+    flex: 1;
+  }
+
   .recipe-grocery-actions {
     flex-direction: column;
     align-items: stretch;
@@ -120,11 +94,10 @@
   }
 
   .recipe-metadata {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) fit-content(40%);
     grid-template-areas:
-      "source source"
-      "servings date"
-      "prep cook";
+      "source servings"
+      "times times";
   }
 
   .recipe-metadata-source {
@@ -135,16 +108,15 @@
     grid-area: servings;
   }
 
-  .recipe-metadata-date {
-    grid-area: date;
-  }
-
   .recipe-metadata-prep {
-    grid-area: prep;
+    grid-area: times;
+    width: calc((100% - 24px) / 2);
   }
 
   .recipe-metadata-cook {
-    grid-area: cook;
+    grid-area: times;
+    justify-self: end;
+    width: calc((100% - 24px) / 2);
   }
 }
 

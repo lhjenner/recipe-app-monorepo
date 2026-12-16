@@ -61,64 +61,46 @@ test('shows the back link only on mobile and gives tags a primary-colour border'
   await expect(badge).toHaveCSS('background-color', 'rgb(238, 241, 237)');
 });
 
-test('places Edit beside short desktop titles and at the top of wrapped titles', async ({ page }) => {
+test('places tags above Edit and grocery actions on desktop and mobile', async ({ page }) => {
   const details = { [recipeId]: { ...recipeDetail, name: 'Soup' } };
   await mockRecipeApi(page, { details });
-  for (const width of [701, 1280, 1920]) {
+  for (const width of [320, 375, 700, 701, 1280, 1920]) {
     await page.setViewportSize({ width, height: 900 });
-    for (const name of [
-      'Soup',
-      'Extraordinary '.repeat(12).trim(),
-      'Superlong'.repeat(20),
-    ]) {
+    for (const name of ['Soup', 'Superlong'.repeat(20)]) {
       details[recipeId] = { ...recipeDetail, name };
       await page.goto(`/recipes/${recipeId}`);
       const title = page.getByRole('heading', { level: 1 });
       const edit = page.getByRole('link', { name: 'Edit', exact: true });
-      const image = page.locator('.recipe-image-frame');
+      const add = page.getByRole('button', { name: 'Add to Grocery List', exact: true });
+      const tags = page.getByRole('list', { name: 'Recipe tags' });
       await expect(edit).toBeInViewport();
       await expect(edit).toHaveAttribute('href', `/recipes/${recipeId}/edit`);
-      const [titleBox, editBox, imageBox] = await Promise.all([
-        title.boundingBox(), edit.boundingBox(), image.boundingBox(),
+      const [titleBox, editBox, addBox, tagsBox] = await Promise.all([
+        title.boundingBox(), edit.boundingBox(), add.boundingBox(), tags.boundingBox(),
       ]);
       expect(titleBox).not.toBeNull();
       expect(editBox).not.toBeNull();
-      expect(imageBox).not.toBeNull();
-      expect(editBox!.x).toBeGreaterThanOrEqual(titleBox!.x + titleBox!.width);
-      expect(editBox!.x - (titleBox!.x + titleBox!.width)).toBeLessThanOrEqual(16);
-      expect(editBox!.x + editBox!.width).toBeLessThanOrEqual(imageBox!.x);
-      expect(Math.abs(editBox!.y - titleBox!.y)).toBeLessThan(5);
-      if (name !== 'Soup') {
-        const lineHeight = await title.evaluate((element) => Number.parseFloat(getComputedStyle(element).lineHeight));
-        expect(titleBox!.height).toBeGreaterThan(lineHeight * 1.5);
-        const headingBox = await page.locator('.recipe-heading').boundingBox();
-        expect(editBox!.x + editBox!.width).toBeCloseTo(headingBox!.x + headingBox!.width, 1);
-      }
+      expect(addBox).not.toBeNull();
+      expect(tagsBox).not.toBeNull();
+      expect(tagsBox!.y).toBeGreaterThanOrEqual(titleBox!.y + titleBox!.height);
+      expect(editBox!.y).toBeGreaterThanOrEqual(tagsBox!.y + tagsBox!.height);
+      expect(editBox!.x + editBox!.width).toBeLessThanOrEqual(addBox!.x);
+      expect(Math.abs(editBox!.y - addBox!.y)).toBeLessThan(2);
+      expect(await tags.evaluate((element) => {
+        const editLink = document.querySelector('.recipe-detail-actions a');
+        const addButton = document.querySelector('.recipe-grocery-actions button');
+        return Boolean(editLink && addButton
+          && (element.compareDocumentPosition(editLink) & Node.DOCUMENT_POSITION_FOLLOWING)
+          && (editLink.compareDocumentPosition(addButton) & Node.DOCUMENT_POSITION_FOLLOWING));
+      })).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     }
   }
+  details[recipeId] = { ...recipeDetail, tags: [] };
+  await page.goto(`/recipes/${recipeId}`);
+  await expect(page.getByRole('list', { name: 'Recipe tags' })).toHaveCount(0);
   await page.getByRole('link', { name: 'Edit', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/recipes/${recipeId}/edit$`));
-});
-
-test('keeps Edit beside Back to recipes on mobile', async ({ page }) => {
-  await mockRecipeApi(page);
-  for (const width of [320, 700]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto(`/recipes/${recipeId}`);
-    const back = page.getByRole('link', { name: 'Back to recipes' });
-    const edit = page.getByRole('link', { name: 'Edit', exact: true });
-    await expect(edit).toBeInViewport();
-    const [backBox, editBox, titleBox] = await Promise.all([
-      back.boundingBox(), edit.boundingBox(), page.getByRole('heading', { level: 1 }).boundingBox(),
-    ]);
-    expect(backBox).not.toBeNull();
-    expect(editBox).not.toBeNull();
-    expect(titleBox).not.toBeNull();
-    expect(editBox!.x).toBeGreaterThan(backBox!.x + backBox!.width);
-    expect(Math.abs(editBox!.y + editBox!.height / 2 - backBox!.y - backBox!.height / 2)).toBeLessThan(1);
-    expect(titleBox!.y).toBeGreaterThanOrEqual(editBox!.y + editBox!.height);
-  }
 });
 
 for (const width of [375, 1280]) {
