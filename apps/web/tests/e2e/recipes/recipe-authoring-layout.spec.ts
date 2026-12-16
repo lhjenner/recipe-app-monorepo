@@ -174,12 +174,22 @@ test('lays out step ingredients and instructions for desktop and mobile', async 
     expect(quantityBox.x).toBeLessThan(unitBox.x);
     expect(notesBox.y).toBeGreaterThan(ingredientBox.y);
     expect(notesBox.x).toBeCloseTo(ingredientBox.x, 1);
-    expect(notesBox.width).toBeCloseTo(unitBox.x + unitBox.width - notesBox.x, 1);
     const addIngredientBox = await bounds(step.getByRole('button', { name: 'Add ingredient' }));
+    const addHeadingBox = await bounds(step.getByRole('button', { name: 'Add heading' }));
     const deleteItemBox = await bounds(step.getByRole('button', { name: 'Delete item' }));
-    expect(addIngredientBox.x).toBeCloseTo(ingredientBox.x, 1);
+    expect(addIngredientBox.x).toBeGreaterThanOrEqual(notesBox.x + notesBox.width);
+    expect(addHeadingBox.x).toBeGreaterThanOrEqual(addIngredientBox.x + addIngredientBox.width);
+    expect(deleteItemBox.x).toBeGreaterThanOrEqual(addHeadingBox.x + addHeadingBox.width);
+    expect(Math.abs(addIngredientBox.y + addIngredientBox.height - notesBox.y - notesBox.height)).toBeLessThan(1);
+    expect(addIngredientBox.width).toBe(44);
+    expect(addHeadingBox.width).toBe(44);
+    expect(deleteItemBox.width).toBe(44);
     expect(deleteItemBox.x + deleteItemBox.width).toBeCloseTo(unitBox.x + unitBox.width, 1);
-    expect(addIngredientBox.y).toBeGreaterThanOrEqual(notesBox.y + notesBox.height);
+    for (const name of ['Add ingredient', 'Add heading', 'Delete item']) {
+      const button = step.getByRole('button', { name });
+      await expect(button.locator('svg').first()).toBeVisible();
+      await expect(button.locator('.recipe-authoring-item-action-label')).toBeHidden();
+    }
     expect((await bounds(stepContainer.getByRole('button', { name: 'Add step', exact: true }))).y)
       .toBeLessThan((await bounds(step.getByRole('button', { name: 'Add ingredient' }))).y);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -219,6 +229,9 @@ test('lays out step ingredients and instructions for desktop and mobile', async 
     expect(unitBox.x + unitBox.width).toBeCloseTo(handleBox.x + handleBox.width, 1);
     expect((await bounds(step.getByRole('button', { name: 'Add ingredient' }))).y)
       .toBeGreaterThanOrEqual(notesBox.y + notesBox.height);
+    for (const name of ['Add ingredient', 'Add heading', 'Delete item']) {
+      await expect(step.getByRole('button', { name }).locator('.recipe-authoring-item-action-label')).toBeVisible();
+    }
     await expect(instructions).toHaveCSS('border-top-color', await ingredient.evaluate(
       (element) => getComputedStyle(element).borderTopColor,
     ));
@@ -232,6 +245,24 @@ test('lays out step ingredients and instructions for desktop and mobile', async 
     await page.keyboard.press('Tab');
     await expect(control).toBeFocused();
   }
+});
+
+test('desktop Item icons identify their actions and show tooltips', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await setupEditor(page);
+  const addIngredient = page.getByRole('button', { name: 'Add ingredient' });
+  const addHeading = page.getByRole('button', { name: 'Add heading' });
+  const deleteItem = page.getByRole('button', { name: 'Delete item' });
+  await expect(addIngredient.locator('.lucide-carrot')).toBeVisible();
+  await expect(addIngredient.locator('.lucide-plus')).toBeVisible();
+  await expect(addHeading.locator('.lucide-heading')).toBeVisible();
+  await expect(addHeading.locator('.lucide-plus')).toBeVisible();
+  await expect(deleteItem.locator('.lucide-trash-2')).toBeVisible();
+  await expect(deleteItem).toBeDisabled();
+  await addIngredient.hover();
+  await expect(addIngredient.locator('.icon-button-tooltip')).toBeVisible();
+  await addHeading.focus();
+  await expect(addHeading.locator('.icon-button-tooltip')).toBeVisible();
 });
 
 test('mobile steps show all ingredient and heading items before instructions', async ({ page }) => {
@@ -516,7 +547,11 @@ for (const width of [320, 375, 701, 1280]) {
       const field = itemIndex === 0 ? item.getByLabel('Notes') : item.getByLabel('Heading text');
       const fieldBox = await field.boundingBox();
       expect(fieldBox).not.toBeNull();
-      expect(boxes[0]!.y).toBeGreaterThanOrEqual(fieldBox!.y + fieldBox!.height);
+      if (width > 700 && itemIndex === 0) {
+        expect(boxes[0]!.y + boxes[0]!.height).toBeCloseTo(fieldBox!.y + fieldBox!.height, 1);
+      } else {
+        expect(boxes[0]!.y).toBeGreaterThanOrEqual(fieldBox!.y + fieldBox!.height);
+      }
       for (const [index, name] of ['Add ingredient', 'Add heading', 'Delete item'].entries()) {
         expect(boxes[index]!.height).toBeGreaterThanOrEqual(44);
         expect(await item.getByRole('button', { name }).evaluate(

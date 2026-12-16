@@ -9,6 +9,7 @@ import LookupTypeahead from '../../ingredients/components/LookupTypeahead';
 import { getIngredientList, type LookupValue } from '../../ingredients/services/ingredientsApi';
 import { toTitleCase } from '../../../shared/utils/titleCase';
 import AutoExpandingInstructions from '../components/AutoExpandingInstructions';
+import RecipeItemActions from '../components/RecipeItemActions';
 import { moveItem, moveItemToStep, reorderSteps } from '../recipeAuthoringOrdering';
 import {
   createRecipe,
@@ -819,7 +820,16 @@ function RecipeEditorPage() {
                     <div className="recipe-authoring-step-ingredients" key="ingredients">
                       <strong>Ingredients</strong>
                       <div className="recipe-authoring-items" aria-label={`Items in step ${stepIndex + 1}`}>
-                        {step.items.map((item, itemIndex) => (
+                        {step.items.map((item, itemIndex) => {
+                          const actions = (
+                            <RecipeItemActions
+                              onAddIngredient={() => addItem(step.position, item.position, 'ingredient')}
+                              onAddHeading={() => addItem(step.position, item.position, 'heading')}
+                              onDelete={() => deleteItem(step.position, item.position)}
+                              deleteDisabled={step.items.length === 1}
+                            />
+                          );
+                          return (
                           <div
                             className="recipe-authoring-item"
                             key={item.id ?? `new-item-${itemIndex}`}
@@ -861,24 +871,26 @@ function RecipeEditorPage() {
                                     {unitOptions.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
                                   </select>
                                 </label>
-                                <label className="recipe-authoring-field recipe-authoring-item-notes">
-                                  <span>Notes</span>
-                                  <input value={item.notesText ?? ''} onChange={(event) => updateItem(step.position, item.position, { notesText: event.currentTarget.value })} />
-                                </label>
+                                <div className="recipe-authoring-item-notes-row">
+                                  <label className="recipe-authoring-field recipe-authoring-item-notes">
+                                    <span>Notes</span>
+                                    <input value={item.notesText ?? ''} onChange={(event) => updateItem(step.position, item.position, { notesText: event.currentTarget.value })} />
+                                  </label>
+                                  {actions}
+                                </div>
                               </div>
                             ) : (
-                              <label className={`recipe-authoring-field${item.kind === 'heading' ? ' recipe-authoring-heading-field' : ''}`}>
-                                {item.kind === 'note' && <span>Note text</span>}
-                                <input aria-label={item.kind === 'heading' ? 'Heading text' : undefined} value={item.text} onChange={(event) => updateItem(step.position, item.position, { text: event.currentTarget.value })} />
-                              </label>
+                              <>
+                                <label className={`recipe-authoring-field${item.kind === 'heading' ? ' recipe-authoring-heading-field' : ''}`}>
+                                  {item.kind === 'note' && <span>Note text</span>}
+                                  <input aria-label={item.kind === 'heading' ? 'Heading text' : undefined} value={item.text} onChange={(event) => updateItem(step.position, item.position, { text: event.currentTarget.value })} />
+                                </label>
+                                {actions}
+                              </>
                             )}
-                            <div className="recipe-authoring-item-actions">
-                              <button type="button" className="btn btn-secondary" onClick={() => addItem(step.position, item.position, 'ingredient')}>Add ingredient</button>
-                              <button type="button" className="btn btn-secondary" onClick={() => addItem(step.position, item.position, 'heading')}>Add heading</button>
-                              <button type="button" className="btn btn-danger-secondary" disabled={step.items.length === 1} onClick={() => deleteItem(step.position, item.position)}>Delete item</button>
-                            </div>
                           </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
                   );
