@@ -341,6 +341,25 @@ test('shows one Ingredients heading per step on desktop and mobile', async ({ pa
   }
 });
 
+test('drag handles show an outline for keyboard focus but not mouse hover', async ({ page }) => {
+  await setupEditor(page);
+  const handles = [
+    page.getByRole('button', { name: 'Drag Step 1' }),
+    page.getByRole('button', { name: 'Drag item 1 in Step 1' }),
+  ];
+
+  for (const handle of handles) {
+    await handle.hover();
+    await expect(handle).toHaveCSS('outline-style', 'none');
+  }
+
+  await page.keyboard.press('Tab');
+  for (const handle of handles) {
+    await handle.focus();
+    await expect(handle).toHaveCSS('outline-style', 'solid');
+  }
+});
+
 for (const width of [320, 375, 700, 1280]) {
   test(`places step actions at the top and keeps them usable when collapsed at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

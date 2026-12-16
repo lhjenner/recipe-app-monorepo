@@ -188,6 +188,9 @@
 .recipe-authoring-drag-handle:focus-visible {
   border-color: var(--color-primary-hover);
   background: var(--color-primary-hover);
+}
+
+.recipe-authoring-drag-handle:focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
