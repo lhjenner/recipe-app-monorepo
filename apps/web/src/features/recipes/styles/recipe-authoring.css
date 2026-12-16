@@ -1,0 +1,277 @@
+.recipe-authoring form,
+.recipe-authoring-field,
+.recipe-authoring-tags,
+.recipe-authoring-steps,
+.recipe-authoring-step,
+.recipe-authoring-item {
+  display: grid;
+  gap: 12px;
+}
+
+.recipe-authoring-field {
+  gap: 6px;
+}
+
+.recipe-authoring-grid,
+.recipe-authoring-item-grid,
+.recipe-authoring-actions,
+.recipe-authoring-step-actions,
+.recipe-authoring-item-header,
+.recipe-authoring-item-actions,
+.recipe-authoring-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.recipe-authoring-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: start;
+  column-gap: 16px;
+  margin: 20px 0;
+}
+
+.recipe-authoring-name {
+  grid-column: span 6;
+  min-width: 0;
+}
+
+.recipe-authoring-servings,
+.recipe-authoring-prep-time,
+.recipe-authoring-cook-time {
+  grid-column: span 2;
+  min-width: 0;
+}
+
+.recipe-authoring-source,
+.recipe-authoring-tags,
+.recipe-authoring-grid > .recipe-authoring-field:not(.recipe-authoring-name, .recipe-authoring-servings, .recipe-authoring-prep-time, .recipe-authoring-cook-time) {
+  grid-column: span 4;
+  min-width: 0;
+}
+
+.recipe-authoring-field input,
+.recipe-authoring-field textarea,
+.recipe-authoring-field select {
+  width: 100%;
+}
+
+.recipe-authoring-field textarea {
+  min-height: 96px;
+  overflow-y: hidden;
+  resize: none;
+  border: 1px solid var(--color-input-border);
+  font: inherit;
+  line-height: 1.5;
+  transition: height 180ms ease;
+}
+
+.recipe-authoring-steps {
+  margin: 20px 0;
+  padding: 16px 0;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.recipe-authoring-tag-list {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.recipe-authoring-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--color-primary);
+  border-radius: 999px;
+  overflow-wrap: anywhere;
+}
+
+.recipe-authoring-tag button {
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.recipe-authoring-step-container {
+  position: relative;
+  min-width: 0;
+}
+
+.recipe-authoring-step {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+.recipe-authoring-step > summary {
+  min-height: 60px;
+  padding: 18px 120px 18px 12px;
+}
+
+.recipe-authoring-step-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  flex-wrap: nowrap;
+}
+
+.recipe-authoring-step-actions > .btn-icon {
+  width: 44px;
+  height: 44px;
+  flex-basis: 44px;
+}
+
+.recipe-authoring-step-body {
+  --recipe-item-spacing: 12px;
+  --recipe-item-inset: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+  padding: 16px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.recipe-authoring-step-ingredients,
+.recipe-authoring-items {
+  display: grid;
+  min-width: 0;
+  gap: var(--recipe-item-spacing);
+}
+
+.recipe-authoring-item {
+  gap: var(--recipe-item-spacing);
+  padding: var(--recipe-item-inset) 0;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+}
+
+.recipe-authoring-item-header {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.recipe-authoring-item-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+}
+
+.recipe-authoring-item-actions > .btn {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.4rem 0.25rem;
+  font-size: 0.875rem;
+}
+
+.recipe-authoring-item-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(65px, 1fr) minmax(75px, 1fr);
+  align-items: start;
+}
+
+.recipe-authoring-item-grid > * {
+  min-width: 0;
+}
+
+.recipe-authoring-item-notes {
+  grid-column: 1 / -1;
+}
+
+.recipe-authoring-error,
+.recipe-draft-recovery,
+.recipe-empty-step-review {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid var(--color-danger);
+  border-radius: 8px;
+}
+
+.recipe-empty-step-review {
+  border-color: var(--color-primary);
+}
+
+.recipe-authoring-save-actions {
+  justify-content: flex-start;
+  margin-top: 24px;
+}
+
+@media (min-width: 701px) {
+  .recipe-authoring-instructions {
+    /* Match the item spacing, inset and input label beside the textarea. */
+    row-gap: calc(6px + var(--recipe-item-spacing) + var(--recipe-item-inset) + 1lh);
+  }
+
+  .recipe-authoring-step-body:has(.recipe-authoring-item:first-child .recipe-authoring-item-header)
+    .recipe-authoring-instructions {
+    row-gap: calc(6px + 2 * var(--recipe-item-spacing) + var(--recipe-item-inset) + 2lh);
+  }
+
+  .recipe-authoring-step-body:has(.recipe-authoring-item:first-child .recipe-authoring-heading-field)
+    .recipe-authoring-instructions {
+    row-gap: calc(2 * var(--recipe-item-spacing) + var(--recipe-item-inset) + 1lh);
+  }
+}
+
+@media (max-width: 700px) {
+  .recipe-authoring-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .recipe-authoring-name,
+  .recipe-authoring-source,
+  .recipe-authoring-grid > .recipe-authoring-field.recipe-authoring-source-url {
+    grid-column: 1 / -1;
+  }
+
+  .recipe-authoring-servings,
+  .recipe-authoring-tags,
+  .recipe-authoring-grid > .recipe-authoring-field:not(.recipe-authoring-name, .recipe-authoring-servings, .recipe-authoring-source-url) {
+    grid-column: span 1;
+  }
+
+  .recipe-authoring-item-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .recipe-authoring-item-grid > .ingredient-lookup-field {
+    grid-column: 1 / -1;
+  }
+
+  .recipe-authoring-step-body {
+    grid-template-columns: 1fr;
+  }
+
+  .recipe-authoring-save-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .recipe-authoring-item-header {
+    align-items: stretch;
+  }
+}
+
+@media (max-width: 400px) {
+  .recipe-authoring-item-actions {
+    gap: 4px;
+  }
+
+  .recipe-authoring-item-actions > .btn {
+    padding-inline: 2px;
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recipe-authoring-field textarea {
+    transition: none;
+  }
+}

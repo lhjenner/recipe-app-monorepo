@@ -5,6 +5,50 @@
   margin-bottom: 20px;
 }
 
+.recipe-detail-top-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.recipe-detail-top-actions .recipe-back-link {
+  margin-bottom: 0;
+}
+
+.recipe-edit-link {
+  margin-left: auto;
+}
+
+@media (min-width: 701px) {
+  .recipe-heading {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) max-content;
+    column-gap: 12px;
+  }
+
+  .recipe-heading > :not(.recipe-detail-top-actions, h1) {
+    grid-column: 1 / -1;
+  }
+
+  .recipe-heading > h1 {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .recipe-detail-top-actions {
+    display: contents;
+  }
+
+  .recipe-edit-link {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    margin-left: 0;
+  }
+}
+
 .recipe-detail-page h1 {
   overflow-wrap: anywhere;
 }

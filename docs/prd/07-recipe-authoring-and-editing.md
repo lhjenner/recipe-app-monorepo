@@ -34,7 +34,7 @@ Recipe editing also introduces a data-authority concern: future legacy imports m
 - Save changes atomically with owner checks and optimistic concurrency.
 - Protect an imported Recipe from legacy re-import updates after a user makes an app-side Recipe content change.
 - Navigate to the Recipe view after a successful create or edit.
-- Responsive Edit button placement and accessible drag-and-drop alternatives.
+- Responsive Edit button placement and accessible drag-handle ordering.
 
 ### Non-goals
 
@@ -87,7 +87,7 @@ These are current implementation observations, not claims that Recipe authoring 
 | D10 | On mobile, Edit appears at the top-right in the same row as Back to recipes. On desktop, Edit appears to the right of the Recipe name. |
 | D11 | Creating an Ingredient opens the full Ingredient Maintenance editor on its dedicated route. Returning to the Recipe form preserves its draft and selects the newly created Ingredient in the initiating Item. |
 | D12 | Future legacy imports remain supported. After an app-side Recipe content edit, the entire imported Recipe is protected from later source updates; imports must report it as skipped/conflicted, not merge or overwrite it. Untouched imported Recipes remain eligible for reviewed updates. |
-| D13 | Step containers are accordions, expanded by default. Each Step has its own Add step below and Delete step actions. Adding from a Step inserts the new Step immediately below it. |
+| D13 | Step containers are accordions, expanded by default. Each Step has its own Add step and Delete step actions at the top-right. Adding from a Step inserts the new Step immediately below it. |
 | D14 | Cancel Add returns to the page from which the user opened Add Recipe. Cancel Edit returns to the Recipe View from which that Recipe was edited. |
 | D15 | A Step may contain Ingredient/Heading/Note Items without instructions, instructions without Items, or both. Neither content type requires the other. |
 | D16 | Tags use suggestions from existing Recipe tags, but a user may enter a value that is not suggested. Once saved, that value is available as a suggestion on a later authoring session. |
@@ -103,7 +103,7 @@ These are current implementation observations, not claims that Recipe authoring 
 | P2 | Store entered tags as ordered free-form values. Trim values and omit blanks while preserving order; do not title-case or deduplicate them. A newly entered tag becomes a suggestion after a successful save. |
 | P3 | Do not persist blank placeholder Item rows. A Step is considered empty when its instructions and all of its Items are blank. A Step left empty by moving its last Item remains in the draft until explicitly deleted or handled by the normal Save warning. |
 | P4 | Disable duplicate submission while a request is pending, preserve user input on failure, and prompt before discarding a dirty form. Use the shared `ConfirmDialog` for destructive Step deletion and discard confirmation. |
-| P5 | Provide drag handles that work with mouse and touch plus keyboard-operable Move up/Move down controls, clear drop targets, and screen-reader status announcements. Dragging must not be the only way to change order. |
+| P5 | Provide drag handles that work with mouse, touch, and keyboard, with clear drop targets and screen-reader status announcements. Do not provide separate Move up/Move down buttons. |
 | P6 | On any actual Recipe-content change, set a persistent `UserEditedAtUtc` marker once. An unchanged/no-op save and nutrition-settings-only changes do not mark the Recipe. The marker is not cleared by later Recipe edits. |
 | P7 | Use the existing source-link safety behavior: if a source URL is provided, allow only absolute HTTP(S) URLs without embedded credentials. Invalid URLs receive field-level validation rather than being rendered as links. |
 | P8 | Recipe View shows the current image during edit, if present, but the edit payload omits image fields and cannot change the image association. |
@@ -124,9 +124,9 @@ These are current implementation observations, not claims that Recipe authoring 
 
 ### Add and edit routes
 
-- `/recipes/new` renders the create form. It starts with blank Recipe values and does not create a database record until Save succeeds.
+- `/recipes/new` renders the create form with one empty Step and an empty Ingredient placeholder. It does not create a database record until Save succeeds.
 - `/recipes/:id/edit` renders the edit form for an active Recipe. It loads current Recipe data and the Recipe concurrency version. Invalid IDs and inaccessible, archived, or missing Recipes show an explicit not-found state.
-- Recipe View provides an Edit link/button. On mobile it is at the top-right of the Back to recipes row; on desktop it is to the right of the Recipe name.
+- Recipe View provides an Edit link/button. On mobile it is at the top-right of the Back to recipes row; on desktop it follows the Recipe name and stays at the top-right when the name wraps.
 - Add and edit use the same form controls and validation, with distinct page titles and submit labels.
 - Cancel from Add returns to the captured internal page from which Add Recipe was opened. If `/recipes/new` is opened directly without a return location, fall back to `/recipes`.
 - Cancel from Edit returns to `/recipes/{id}` for the Recipe being edited, regardless of how the edit route was opened.
@@ -138,15 +138,22 @@ These are current implementation observations, not claims that Recipe authoring 
 
 - Recipe name is required. Duplicate names are allowed.
 - Source text, source URL, servings, prep time, and cook time are optional text fields. Do not parse servings or time strings into numeric values in this PRD.
+- Source uses the shared typeahead, suggests distinct nonblank sources from the signed-in user's Recipes (including archived Recipes), and accepts new free-form values. Saved sources become suggestions.
 - Date Added is set on creation and shown read-only when editing. It is not the database creation or update timestamp.
-- Tags are an ordered list of free-form text values with type-ahead suggestions from the signed-in user's existing Recipe tags. Use the shared `LookupTypeahead`; values not in the suggestions are accepted and, after a successful save, included in future suggestions.
+- Tags are an ordered list of free-form text values with type-ahead suggestions from the signed-in user's existing Recipe tags. Use the shared `LookupTypeahead`; choosing a suggestion adds it immediately, and free text is added on Enter or blur. Values not in the suggestions are accepted and, after a successful save, included in future suggestions.
+- Show Source and Tags side by side on desktop and mobile. On desktop, Source URL, prep time, and cook time share a row.
 - A Step has an editable instructions field and an ordered list of Items. An Item is Ingredient, Heading, or Note.
+- The editor adds Ingredient and Heading Items, but not new Note Items; users can put general notes in instructions. Existing Note Items remain editable and are preserved when saving.
+- Each Item has Add ingredient, Add heading, and Delete item actions below its fields. Add actions insert directly after that Item; Delete item is disabled when it is the Step's only Item.
+- On desktop, align the Ingredients and Instructions columns with the accordion header's outer edges and the Instructions field's top border with the first Item's input; use the shared input border color on desktop and mobile.
+- Show one Ingredients heading per Step, not within each Ingredient Item. On mobile, show Ingredient and Heading Items before Instructions, align their input edges with the accordion header's outer edges, and use matching Instructions and Ingredients heading styles.
 - A Step may contain only Items, only instructions, or both. Empty Steps are handled by the Save behavior below, not by requiring an Item/instructions pairing.
 - Ingredient Items select an Ingredient and may include quantity text, unit text, and notes. Unit is a native `<select>` with a blank option and distinct unit values found on the signed-in user's existing Recipes. Heading/Note Items have editable text and may also retain optional quantity, unit, or notes as supported by the model.
 - Ingredient Item references are real same-owner Ingredient IDs. The UI excludes archived Ingredients from new selections; existing archived references remain visible and are preserved unless the user explicitly changes/removes them.
-- Each Step is an accordion, expanded by default. Its header/actions provide Add step below and Delete step controls; controls remain operable when the accordion is collapsed. Adding the first Step when none exist uses a standalone Add Step action.
+- Each Step is an accordion, expanded by default, with a reusable primary-colour header. Its top-right icon buttons have accessible Add step and Delete step labels and remain operable when the accordion is collapsed. Adding the first Step when none exist uses a standalone Add Step action.
+- New Steps and loaded Steps with no Items display one blank Ingredient placeholder. Blank placeholder Items are omitted from writes and do not make a Step nonempty.
 - Accordion toggles and Step actions are separate accessible controls; action buttons are not nested inside the accordion toggle.
-- Users may add, remove, and edit Steps and Items. Add step below inserts immediately after the Step whose action was used and expands the new Step. Removal of populated content is explicit, never a side effect of reordering.
+- Users may add, remove, and edit Steps and Items. Add step inserts immediately after the Step whose action was used and expands the new Step. Removal of populated content is explicit, never a side effect of reordering.
 - Existing Recipe images are preserved without an upload, replace, or remove control.
 
 ### Ordering and movement
@@ -155,7 +162,8 @@ These are current implementation observations, not claims that Recipe authoring 
 - Within or between Steps, Ingredient, Heading, and Note Items can be dragged to a new position. Each Item carries its complete value and stable ID.
 - A moved Item is placed between the destination Step's Items. The source Step remains; the destination Step's instructions remain unchanged.
 - Reordering and cross-Step movement are draft changes until the user saves. A save persists normalized contiguous positions in one atomic aggregate update.
-- Accessible Move up/Move down actions provide equivalent operations for keyboard users. Touch users can use the drag interaction or controls without losing the page's normal scrolling behavior.
+- Drag handles support keyboard interaction and must not interfere with normal touch scrolling. Separate Move up/Move down buttons are not provided.
+- Until the drag handles are implemented in [#116](https://github.com/lhjenner/recipe-app-monorepo/issues/116), the authoring form does not provide reordering controls.
 
 ### Empty Step review on Save
 
@@ -217,11 +225,11 @@ All routes require authentication, use the authenticated owner's scope, and use 
 | `POST /api/recipes` | Create a Recipe; return `201 Created` with the created Recipe and Location for Recipe View. |
 | `GET /api/recipes/{id}` | Continue returning Recipe View data. |
 | `GET /api/recipes/{id}/edit` | Return the active Recipe's editable fields, stable Step/Item IDs, and opaque concurrency version. |
-| `GET /api/recipes/authoring-options` | Return distinct persisted Tag suggestions and unit values for the authenticated owner's Recipes, including archived Recipes. |
+| `GET /api/recipes/authoring-options` | Return distinct persisted Tag and Source suggestions and unit values for the authenticated owner's Recipes, including archived Recipes. |
 | `PUT /api/recipes/{id}` | Update editable Recipe fields and the complete ordered Tag/Step/Item collections atomically, requiring the current Recipe version. |
 
 - The write request contains only client-editable fields: Recipe metadata, ordered Tags, ordered Steps, and ordered Items. Existing child IDs identify records to preserve; omitted existing child IDs represent explicit removal.
-- The authoring-options response is owner-scoped. Newly saved free-form Tags become suggestions on subsequent requests; unit values are the distinct nonblank `UnitText` values already present in that owner's Recipe Items.
+- The authoring-options response is owner-scoped. Newly saved free-form Tags and Sources become suggestions on subsequent requests; unit values are the distinct nonblank `UnitText` values already present in that owner's Recipe Items.
 - `IngredientId` is required for Ingredient Items and null for Heading/Note Items. Enforce the Item-kind/Ingredient relationship in request validation and retain database constraints.
 - A create request cannot supply a Recipe ID, OwnerUserId, LegacyId, date-added value, archive state, image, import provenance, nutrition settings, audit timestamp, or version.
 - An update request cannot change Recipe identity, owner, LegacyId, DateAddedAtUtc, archive state, image, provenance, or nutrition settings.
@@ -270,10 +278,10 @@ Test types: Unit = focused xUnit/FluentAssertions or Vitest tests; BDD = Reqnrol
 | AC-23 | An imported Recipe has not been edited in the app | A future source import proposes a change | The Recipe continues through the reviewed full-diff approval flow | BDD |
 | AC-24 | An imported Recipe has been changed in the app and source data later differs | Import preview/apply runs | The Recipe is reported protected/skipped; Recipe content, child IDs, image, and provenance are not changed | BDD |
 | AC-25 | An app edit occurs after import preview but before import apply | The stale import plan is applied | The write rechecks protection and does not overwrite the app edit; it fails/re-previews or reports a protected skip | BDD |
-| AC-26 | A mouse, touch, keyboard-only, or screen-reader user reorders content | They use drag or the accessible move controls | The same Step and Item ordering/movement operations are available, changes are announced, and dragging does not prevent normal page scrolling | Unit + E2E |
+| AC-26 | A mouse, touch, keyboard-only, or screen-reader user reorders content | They use the drag handles | The same Step and Item ordering/movement operations are available, changes are announced, and dragging does not prevent normal page scrolling | Unit + E2E |
 | AC-27 | A request has invalid Item kinds/references, positions, field values, or inaccessible IDs | Save is attempted | Field-level errors are surfaced and no partial aggregate update is persisted | Unit + BDD + E2E |
 | AC-28 | A user edits a Recipe, then reloads Recipe View | The page loads | Saved metadata and ordering persist; list navigation returns to the originating list context | BDD + E2E |
-| AC-29 | A Recipe form has one or more Steps | It opens, then the user adds a Step from a particular Step or deletes a Step | All accordions start expanded; Add step below inserts immediately after the source Step; each Step has its own accessible add/delete actions; the no-Step state offers Add Step | E2E |
+| AC-29 | A Recipe form has one or more Steps | It opens, then the user adds a Step from a particular Step or deletes a Step | All accordions start expanded; Add step inserts immediately after the source Step; each Step has its own accessible top-right add/delete actions; the no-Step state offers Add Step | E2E |
 | AC-30 | A Step has only Ingredient Items, only instructions, or both | It is saved and reloaded | Each form is valid and persists as entered; neither Items nor instructions are required when the other is present | Unit + BDD + E2E |
 | AC-31 | A user types a Tag not in the suggestions | The Recipe is saved and authoring options are loaded again | The new Tag is accepted and appears as a suggestion for the same owner on a later authoring session | BDD + E2E |
 | AC-32 | The signed-in owner has Recipe Item unit values | An Ingredient Item's unit control opens | It is a native dropdown containing distinct nonblank unit values from that owner's Recipes, with no values from another owner | BDD + E2E |
@@ -293,7 +301,7 @@ Test types: Unit = focused xUnit/FluentAssertions or Vitest tests; BDD = Reqnrol
 - **Import/app-edit race:** a plan reviewed before the app edit must not be allowed to overwrite the newly protected Recipe.
 - **Image preservation:** omission or malformed image data in a write request must never clear the current image.
 - **Network/API failure:** display an alert, retain form state, and allow retry. A successful response is required before navigating to Recipe View.
-- **Touch drag versus scrolling:** drag handles and targets must avoid capturing ordinary page scroll gestures; accessible move buttons remain available.
+- **Touch drag versus scrolling:** drag handles and targets must avoid capturing ordinary page scroll gestures.
 - **Nutrition settings:** edits to an Ingredient reference, quantity, unit, text, or notes must follow existing source fingerprint behavior. Deleting a Recipe Item removes its dependent resolution; unrelated Recipe settings are not reset.
 - **No production data or secrets in tests:** use synthetic Recipes and Ingredients, isolated PostgreSQL for component tests, and existing frontend test fixtures.
 
@@ -304,7 +312,7 @@ Test types: Unit = focused xUnit/FluentAssertions or Vitest tests; BDD = Reqnrol
 | S1: Aggregate write API | [#112](https://github.com/lhjenner/recipe-app-monorepo/issues/112) | DTOs, validation, owner-scoped create/update service, transactions, parent version changes, stable child IDs, EF migration | AC-02-05, AC-12, AC-15-17, AC-20-22, AC-27, AC-31-32; existing Recipe persistence/read service |
 | S2: Import protection | [#113](https://github.com/lhjenner/recipe-app-monorepo/issues/113) | Persist app-edit marker; update preview, target fingerprint, apply revalidation, and reports for protected Recipes | AC-23-25; S1 and current FirestoreMigration recipe import |
 | S3: Shared authoring form | [#114](https://github.com/lhjenner/recipe-app-monorepo/issues/114) | Add/edit routes, metadata/lookups/tags/steps/items, accordions, save modes, empty-Step review, draft recovery, cancel/navigation, typed API client validation | AC-01-06, AC-12, AC-16-20, AC-27-34; S1 |
-| S4: Ordering interactions | [#116](https://github.com/lhjenner/recipe-app-monorepo/issues/116) | Step and Item drag/drop, cross-Step movement for all Item types, touch behavior, keyboard move controls, announcements | AC-07-11, AC-26, AC-29; S3 |
+| S4: Ordering interactions | [#116](https://github.com/lhjenner/recipe-app-monorepo/issues/116) | Step and Item drag/drop, cross-Step movement for all Item types, touch and keyboard handle interaction, announcements | AC-07-11, AC-26, AC-29; S3 |
 | S5: Ingredient creation integration | [#115](https://github.com/lhjenner/recipe-app-monorepo/issues/115) | Navigate to full Ingredient Maintenance and return with the draft/selection intact | AC-12-14; S3 |
 | S6: End-to-end verification | [#117](https://github.com/lhjenner/recipe-app-monorepo/issues/117) | Full create/edit/reorder/ingredient-creation journeys, Recipe View layout, image/nutrition preservation, importer safety | All applicable ACs; S1-S5 |
 

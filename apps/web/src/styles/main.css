@@ -2,6 +2,7 @@
 @import './typography.css';
 @import './motion.css';
 @import './buttons.css';
+@import './accordions.css';
 @import './toggles.css';
 @import './icons.css';
 @import './snackbar.css';
@@ -11,6 +12,7 @@
 @import './banners.css';
 @import './forms.css';
 @import '../features/food-diary/styles/food-diary.css';
+@import '../features/recipes/styles/recipe-authoring.css';
 @import './dropdowns.css';
 @import './dialogs.css';
 @import './pagination.css';

@@ -46,7 +46,8 @@
 /* :where() keeps these at class-level specificity so dropdowns.css can add the chevron. */
 .ingredient-form-field :where(input, select),
 .ingredient-serving-amount > input,
-.ingredient-lookup-field :where(input) {
+.ingredient-lookup-field :where(input),
+.recipe-authoring-field :where(input, select) {
   width: 100%;
   min-height: 40px;
   padding: 8px 10px;

@@ -1,0 +1,964 @@
+import { expect, test, type Page } from '@playwright/test';
+import { mockAuthApi } from '../support/mockAuthApi.ts';
+
+async function setupEditor(page: Page) {
+  await mockAuthApi(page, { hasSession: true });
+  await page.route('**/api/ingredients?**', (route) => route.fulfill({
+    json: { items: [], totalCount: 0, page: 1, pageSize: 100 },
+  }));
+  await page.route('**/api/recipes/authoring-options', (route) => route.fulfill({
+    json: { tags: ['quick'], units: ['g'], sources: ['Family Cookbook', 'Online recipes'] },
+  }));
+  await page.goto('/recipes/new');
+  await expect(page.getByRole('heading', { name: 'Add Recipe' })).toBeVisible();
+}
+
+async function expectMobileMetadataRows(page: Page) {
+  const box = async (label: string) => {
+    const bounds = await page.getByLabel(label, { exact: true }).boundingBox();
+    expect(bounds).not.toBeNull();
+    return bounds!;
+  };
+  await expect.poll(async () => (await box('Servings')).y === (await box('Recipe tag')).y).toBe(true);
+
+  const rows = await Promise.all([
+    ['Recipe name'], ['Servings', 'Recipe tag'], ['Prep time', 'Cook time'], ['Source'], ['Source URL'],
+  ].map((labels) => Promise.all(labels.map(box))));
+  for (let index = 1; index < rows.length; index++) {
+    expect(rows[index][0].y).toBeGreaterThan(rows[index - 1][0].y);
+  }
+  for (const row of [rows[1], rows[2]]) {
+    expect(row[0].y).toBeCloseTo(row[1].y, 1);
+    expect(row[0].x).toBeCloseTo(rows[0][0].x, 1);
+    expect(row[0].x + row[0].width).toBeLessThan(row[1].x);
+    expect(row[1].x + row[1].width).toBeCloseTo(rows[0][0].x + rows[0][0].width, 1);
+  }
+  for (const row of [rows[3], rows[4]]) {
+    expect(row[0].x).toBeCloseTo(rows[0][0].x, 1);
+    expect(row[0].width).toBeCloseTo(rows[0][0].width, 1);
+  }
+}
+
+test('Steps container fills the form width on desktop and mobile', async ({ page }) => {
+  await setupEditor(page);
+  for (const width of [320, 375, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const form = await page.locator('.recipe-authoring form').boundingBox();
+    const steps = await page.getByRole('group', { name: 'Steps', exact: true }).boundingBox();
+    const step = await page.locator('.recipe-authoring-step').first().boundingBox();
+    const fields = await page.locator('.recipe-authoring-grid').boundingBox();
+    expect(form).not.toBeNull();
+    expect(steps).not.toBeNull();
+    expect(step).not.toBeNull();
+    expect(fields).not.toBeNull();
+    expect(steps!.x).toBeCloseTo(form!.x, 1);
+    expect(steps!.width).toBeCloseTo(form!.width, 1);
+    expect(steps!.x + steps!.width).toBeCloseTo(fields!.x + fields!.width, 1);
+    expect(step!.x - steps!.x).toBeLessThanOrEqual(1);
+    expect((steps!.x + steps!.width) - (step!.x + step!.width)).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
+
+test('Unit dropdown uses the shared dropdown styling on desktop and mobile', async ({ page }) => {
+  await setupEditor(page);
+  const unit = page.getByRole('combobox', { name: 'Unit', exact: true });
+  const ingredient = page.getByRole('combobox', { name: 'Ingredient for item 1 in step 1' });
+  const style = (element: Element) => {
+    const css = getComputedStyle(element);
+    return {
+      minHeight: css.minHeight,
+      border: css.border,
+      borderRadius: css.borderRadius,
+      backgroundColor: css.backgroundColor,
+      backgroundImage: css.backgroundImage,
+      paddingRight: css.paddingRight,
+      font: css.font,
+      color: css.color,
+    };
+  };
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await unit.evaluate(style)).toEqual(await ingredient.evaluate(style));
+    await unit.selectOption('g');
+    await expect(unit).toHaveValue('g');
+  }
+});
+
+test('lays out step ingredients and instructions for desktop and mobile', async ({ page }) => {
+  await setupEditor(page);
+  const step = page.locator('.recipe-authoring-step').first();
+  const stepContainer = step.locator('..');
+  const ingredients = step.locator('.recipe-authoring-items');
+  const instructions = step.getByLabel('Instructions');
+  const ingredient = step.getByRole('combobox', { name: 'Ingredient for item 1 in step 1' });
+  const quantity = step.getByLabel('Quantity');
+  const unit = step.getByRole('combobox', { name: 'Unit', exact: true });
+  const notes = step.getByLabel('Notes');
+  const bounds = async (locator: typeof instructions) => {
+    const box = await locator.boundingBox();
+    expect(box).not.toBeNull();
+    return box!;
+  };
+
+  for (const width of [701, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const left = await bounds(ingredients);
+    const right = await bounds(instructions);
+    const header = await bounds(step.locator('summary'));
+    expect(left.x).toBeLessThan(right.x);
+    expect(left.width).toBeCloseTo(right.width, 0);
+    expect(left.x).toBeCloseTo(header.x, 1);
+    expect(right.x + right.width).toBeCloseTo(header.x + header.width, 1);
+    expect(Math.abs(left.y - right.y)).toBeLessThan(50);
+    const [ingredientBox, quantityBox, unitBox, notesBox] = await Promise.all(
+      [ingredient, quantity, unit, notes].map(bounds),
+    );
+    expect(ingredientBox.y).toBeCloseTo(quantityBox.y, 1);
+    expect(quantityBox.y).toBeCloseTo(unitBox.y, 1);
+    expect(ingredientBox.x).toBeCloseTo(header.x, 1);
+    expect(right.y).toBeCloseTo(ingredientBox.y, 1);
+    await expect(instructions).toHaveCSS('border-top-color', await ingredient.evaluate(
+      (element) => getComputedStyle(element).borderTopColor,
+    ));
+    expect(ingredientBox.x).toBeLessThan(quantityBox.x);
+    expect(quantityBox.x).toBeLessThan(unitBox.x);
+    expect(notesBox.y).toBeGreaterThan(ingredientBox.y);
+    expect(notesBox.x).toBeCloseTo(ingredientBox.x, 1);
+    expect(notesBox.width).toBeCloseTo(unitBox.x + unitBox.width - notesBox.x, 1);
+    expect((await bounds(step.getByRole('button', { name: 'Add ingredient' }))).y)
+      .toBeGreaterThanOrEqual(notesBox.y + notesBox.height);
+    expect((await bounds(stepContainer.getByRole('button', { name: 'Add step', exact: true }))).y)
+      .toBeLessThan((await bounds(step.getByRole('button', { name: 'Add ingredient' }))).y);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+
+  await ingredient.focus();
+  for (const control of [
+    quantity, unit, notes, step.getByRole('button', { name: 'Add ingredient' }),
+    step.getByRole('button', { name: 'Add heading' }),
+    instructions, stepContainer.getByRole('button', { name: 'Add step', exact: true }),
+    stepContainer.getByRole('button', { name: 'Delete step' }),
+  ]) {
+    await page.keyboard.press('Tab');
+    await expect(control).toBeFocused();
+  }
+
+  for (const width of [320, 375, 700]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(async () => {
+      const itemBounds = await bounds(ingredients);
+      return (await bounds(instructions.locator('..'))).y >= itemBounds.y + itemBounds.height;
+    }).toBe(true);
+    const [ingredientBox, quantityBox, unitBox, notesBox] = await Promise.all(
+      [ingredient, quantity, unit, notes].map(bounds),
+    );
+    expect(ingredientBox.y).toBeLessThan(quantityBox.y);
+    expect(quantityBox.y).toBeCloseTo(unitBox.y, 1);
+    expect(quantityBox.x + quantityBox.width).toBeLessThan(unitBox.x);
+    expect(unitBox.y).toBeLessThan(notesBox.y);
+    expect(quantityBox.x).toBeCloseTo(ingredientBox.x, 1);
+    expect(notesBox.x).toBeCloseTo(ingredientBox.x, 1);
+    expect(notesBox.width).toBeCloseTo(ingredientBox.width, 1);
+    expect(unitBox.x + unitBox.width).toBeCloseTo(ingredientBox.x + ingredientBox.width, 1);
+    expect((await bounds(step.getByRole('button', { name: 'Add ingredient' }))).y)
+      .toBeGreaterThanOrEqual(notesBox.y + notesBox.height);
+    await expect(instructions).toHaveCSS('border-top-color', await ingredient.evaluate(
+      (element) => getComputedStyle(element).borderTopColor,
+    ));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await ingredient.focus();
+  for (const control of [
+    quantity, unit, notes, step.getByRole('button', { name: 'Add ingredient' }),
+    step.getByRole('button', { name: 'Add heading' }), instructions,
+  ]) {
+    await page.keyboard.press('Tab');
+    await expect(control).toBeFocused();
+  }
+});
+
+test('mobile steps show all ingredient and heading items before instructions', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 900 });
+  await setupEditor(page);
+  const steps = page.locator('.recipe-authoring-step-container');
+  await steps.first().getByRole('button', { name: 'Add heading' }).click();
+  await steps.first().getByRole('button', { name: 'Add step', exact: true }).click();
+  await steps.nth(1).getByRole('button', { name: 'Add heading' }).click();
+  for (const width of [320, 375, 700]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const step of await steps.all()) {
+      const items = step.locator('.recipe-authoring-item');
+      await expect(items).toHaveCount(2);
+      const itemBounds = await items.last().boundingBox();
+      const instructionsBounds = await step.getByLabel('Instructions').locator('..').boundingBox();
+      expect(itemBounds).not.toBeNull();
+      expect(instructionsBounds).not.toBeNull();
+      expect(instructionsBounds!.y).toBeGreaterThanOrEqual(itemBounds!.y + itemBounds!.height);
+      await items.last().getByRole('button', { name: 'Delete item' }).focus();
+      await page.keyboard.press('Tab');
+      await expect(step.getByLabel('Instructions')).toBeFocused();
+    }
+  }
+});
+
+test('instructions use ingredient field border colors in both themes', async ({ page }) => {
+  await setupEditor(page);
+  const instructions = page.getByLabel('Instructions');
+  const ingredient = page.getByRole('combobox', { name: 'Ingredient for item 1 in step 1' });
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+      await expect(instructions).toHaveCSS('border-top-color', await ingredient.evaluate(
+        (element) => getComputedStyle(element).borderTopColor,
+      ));
+    }
+  }
+});
+
+test('mobile fields and item containers align with the accordion header', async ({ page }) => {
+  await setupEditor(page);
+  const step = page.locator('.recipe-authoring-step').first();
+  const items = step.locator('.recipe-authoring-item');
+  await items.first().getByRole('button', { name: 'Add heading' }).click();
+  const instructions = step.getByLabel('Instructions');
+  const instructionsPanel = instructions.locator('..');
+  for (const width of [320, 375, 700]) {
+    await page.setViewportSize({ width, height: 900 });
+    const headerBox = await step.locator('summary').boundingBox();
+    const panelBox = await instructionsPanel.boundingBox();
+    const textBox = await instructions.boundingBox();
+    expect(headerBox).not.toBeNull();
+    expect(panelBox).not.toBeNull();
+    expect(textBox).not.toBeNull();
+    expect(textBox!.x).toBeCloseTo(headerBox!.x, 1);
+    expect(textBox!.width).toBeCloseTo(headerBox!.width, 1);
+    for (const [index, item] of (await items.all()).entries()) {
+      const itemBox = await item.boundingBox();
+      const field = index === 0
+        ? item.getByRole('combobox', { name: 'Ingredient for item 1 in step 1' })
+        : item.getByLabel('Heading text');
+      const fieldBox = await field.boundingBox();
+      expect(itemBox).not.toBeNull();
+      expect(fieldBox).not.toBeNull();
+      expect(itemBox!.x).toBeCloseTo(panelBox!.x, 1);
+      expect(itemBox!.width).toBeCloseTo(panelBox!.width, 1);
+      expect(fieldBox!.x).toBeCloseTo(textBox!.x, 1);
+      expect(fieldBox!.width).toBeCloseTo(textBox!.width, 1);
+    }
+  }
+  const instructionsHeading = instructions.locator('..').getByText('Instructions', { exact: true });
+  const ingredientHeading = step.locator('.recipe-authoring-step-ingredients > strong');
+  for (const property of ['font-weight', 'font-size', 'font-family', 'color']) {
+    await expect(instructionsHeading).toHaveCSS(property, await ingredientHeading.evaluate(
+      (element, name) => getComputedStyle(element).getPropertyValue(name), property,
+    ));
+  }
+});
+
+test('aligns desktop instructions with the first heading field', async ({ page }) => {
+  await setupEditor(page);
+  const step = page.locator('.recipe-authoring-step').first();
+  const items = step.locator('.recipe-authoring-item');
+  await items.first().getByRole('button', { name: 'Add heading' }).click();
+  await items.first().getByRole('button', { name: 'Delete item' }).click();
+  await expect(items.first().getByText('Heading text', { exact: true })).toHaveCount(0);
+  await items.first().getByLabel('Heading text').fill('Toppings');
+  await items.first().getByRole('button', { name: 'Add ingredient' }).click();
+  for (const width of [701, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const heading = await items.first().getByLabel('Heading text').boundingBox();
+    const instructions = await step.getByLabel('Instructions').boundingBox();
+    const header = await step.locator('summary').boundingBox();
+    const ingredientColumn = await step.locator('.recipe-authoring-items').boundingBox();
+    expect(heading).not.toBeNull();
+    expect(instructions).not.toBeNull();
+    expect(header).not.toBeNull();
+    expect(ingredientColumn).not.toBeNull();
+    expect(heading!.x).toBeCloseTo(header!.x, 1);
+    expect(heading!.width).toBeCloseTo(ingredientColumn!.width, 1);
+    expect(instructions!.x + instructions!.width).toBeCloseTo(header!.x + header!.width, 1);
+    expect(instructions!.y).toBeCloseTo(heading!.y, 1);
+  }
+});
+
+test('shows one Ingredients heading per step on desktop and mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await setupEditor(page);
+  const step = page.locator('.recipe-authoring-step').first();
+  const ingredientHeading = step.locator('.recipe-authoring-step-ingredients > strong');
+  const instructionsHeading = step.getByLabel('Instructions').locator('..').locator('strong');
+  const items = step.locator('.recipe-authoring-item');
+  await expect(ingredientHeading).toHaveText('Ingredients');
+  await expect(instructionsHeading).toHaveText('Instructions');
+  await expect(items.first().locator('.recipe-authoring-item-header strong')).toHaveCount(0);
+
+  for (const width of [701, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [ingredientBox, instructionsBox] = await Promise.all([
+      ingredientHeading.boundingBox(), instructionsHeading.boundingBox(),
+    ]);
+    expect(ingredientBox!.y).toBeCloseTo(instructionsBox!.y, 1);
+    expect(ingredientBox!.x).toBeLessThan(instructionsBox!.x);
+    for (const property of ['font-weight', 'font-size', 'font-family', 'color']) {
+      await expect(instructionsHeading).toHaveCSS(property, await ingredientHeading.evaluate(
+        (element, name) => getComputedStyle(element).getPropertyValue(name), property,
+      ));
+    }
+  }
+  await step.getByRole('button', { name: 'Add ingredient' }).click();
+  await items.nth(1).getByRole('button', { name: 'Add heading' }).click();
+  await expect(items.nth(1).locator('.recipe-authoring-item-header strong')).toHaveCount(0);
+  await expect(items.nth(2).locator('.recipe-authoring-item-header strong')).toHaveText('Heading');
+  await step.locator('..').getByRole('button', { name: 'Add step', exact: true }).click();
+  const secondStep = page.locator('.recipe-authoring-step').nth(1);
+  await expect(secondStep.locator('.recipe-authoring-step-ingredients > strong')).toHaveText('Ingredients');
+  await expect(secondStep.getByLabel('Instructions').locator('..').locator('strong')).toHaveText('Instructions');
+
+  for (const width of [320, 700]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(ingredientHeading).toHaveText('Ingredients');
+    await expect(items.first().locator('.recipe-authoring-item-header strong')).toHaveCount(0);
+    await expect(items.nth(1).locator('.recipe-authoring-item-header strong')).toHaveCount(0);
+    await expect(items.nth(2).locator('.recipe-authoring-item-header strong')).toHaveText('Heading');
+    await expect(secondStep.locator('.recipe-authoring-step-ingredients > strong')).toHaveText('Ingredients');
+    const headingBox = await ingredientHeading.boundingBox();
+    const itemBox = await items.first().boundingBox();
+    expect(headingBox!.y + headingBox!.height).toBeLessThanOrEqual(itemBox!.y);
+    await expect(step.getByLabel('Instructions').locator('..').locator('strong')).toHaveText('Instructions');
+  }
+});
+
+for (const width of [320, 375, 700, 1280]) {
+  test(`places step actions at the top and keeps them usable when collapsed at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await setupEditor(page);
+    const steps = page.locator('.recipe-authoring-step-container');
+    const first = steps.first();
+    const details = first.locator('.recipe-authoring-step');
+    const toggle = details.locator('summary');
+    const add = first.getByRole('button', { name: 'Add step', exact: true });
+    const remove = first.getByRole('button', { name: 'Delete step', exact: true });
+    await expect(details).toHaveAttribute('open', '');
+    for (const button of [add, remove]) {
+      await expect(button.locator('svg')).toHaveCount(1);
+      await expect(button.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+      await expect(button.locator('.icon-button-tooltip')).toBeHidden();
+    }
+    if (width <= 700) {
+      await expect(first.locator('.recipe-authoring-step-ingredients > strong')).toHaveText('Ingredients');
+    }
+    const [stepBox, toggleBox, addBox, removeBox] = await Promise.all([
+      first.boundingBox(), toggle.locator('span').boundingBox(), add.boundingBox(), remove.boundingBox(),
+    ]);
+    expect(toggleBox!.x + toggleBox!.width).toBeLessThanOrEqual(addBox!.x);
+    expect(addBox!.x + addBox!.width).toBeLessThanOrEqual(removeBox!.x);
+    expect(removeBox!.x + removeBox!.width).toBeLessThanOrEqual(stepBox!.x + stepBox!.width);
+    expect(Math.abs((toggleBox!.y + toggleBox!.height / 2) - (addBox!.y + addBox!.height / 2))).toBeLessThan(4);
+    expect(Math.abs(addBox!.y - removeBox!.y)).toBeLessThan(2);
+    expect(addBox!.height).toBeGreaterThanOrEqual(44);
+    expect(removeBox!.height).toBeGreaterThanOrEqual(44);
+    expect(addBox!.width).toBeGreaterThanOrEqual(44);
+    expect(removeBox!.width).toBeGreaterThanOrEqual(44);
+
+    if (width > 700) {
+      await add.focus();
+      await expect(add.locator('.icon-button-tooltip')).toBeVisible();
+    }
+
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(details).not.toHaveAttribute('open');
+    await expect(first.getByLabel('Instructions')).toBeHidden();
+    await expect(add).toBeVisible();
+    await expect(remove).toBeVisible();
+    await add.click();
+    await expect(steps).toHaveCount(2);
+    await expect(details).not.toHaveAttribute('open');
+    await expect(steps.nth(1).locator('.recipe-authoring-step')).toHaveAttribute('open', '');
+    await steps.nth(1).getByLabel('Instructions').fill('Existing second step');
+    await add.click();
+    await expect(steps).toHaveCount(3);
+    await expect(steps.nth(1).getByLabel('Instructions')).toHaveValue('');
+    await expect(steps.nth(2).getByLabel('Instructions')).toHaveValue('Existing second step');
+    await steps.nth(1).getByRole('button', { name: 'Delete step', exact: true }).click();
+    await expect(steps.nth(1).getByLabel('Instructions')).toHaveValue('Existing second step');
+    await steps.nth(1).getByRole('button', { name: 'Delete step', exact: true }).click();
+    await expect(steps).toHaveCount(1);
+    await toggle.locator('span').click();
+    await expect(details).toHaveAttribute('open', '');
+    await expect(first.getByLabel('Instructions')).toBeVisible();
+    if (width === 320) {
+      for (let index = 1; index < 10; index++) {
+        await steps.last().getByRole('button', { name: 'Add step', exact: true }).click();
+      }
+      const last = steps.last();
+      const titleBox = await last.locator('summary span').boundingBox();
+      const addStepBox = await last.getByRole('button', { name: 'Add step', exact: true }).boundingBox();
+      await expect(last.locator('summary span')).toHaveText('Step 10');
+      expect(titleBox!.height).toBeLessThan(30);
+      expect(titleBox!.x + titleBox!.width).toBeLessThanOrEqual(addStepBox!.x);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
+
+for (const width of [320, 375, 701, 1280]) {
+  test(`inserts and deletes items at their container at ${width}px`, async ({ page }) => {
+    let posted: { steps: { items: { kind: string; position: number; text: string }[] }[] } | undefined;
+    await page.route('**/api/recipes', async (route) => {
+      posted = route.request().postDataJSON();
+      await route.fulfill({ status: 400, json: { title: 'Test validation error' } });
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await setupEditor(page);
+    await page.getByLabel('Recipe name').fill('Soup');
+    const step = page.locator('.recipe-authoring-step').first();
+    const items = step.locator('.recipe-authoring-item');
+    await expect(step.getByRole('button', { name: 'Add note' })).toHaveCount(0);
+    await expect(items.first().getByRole('button', { name: 'Delete item' })).toBeDisabled();
+    const assertActionsOnOneRow = async (itemIndex: number) => {
+      const item = items.nth(itemIndex);
+      const boxes = await Promise.all(['Add ingredient', 'Add heading', 'Delete item'].map(
+        (name) => item.getByRole('button', { name }).boundingBox(),
+      ));
+      expect(boxes.every(Boolean)).toBe(true);
+      expect(boxes[0]!.y).toBeCloseTo(boxes[1]!.y, 1);
+      expect(boxes[1]!.y).toBeCloseTo(boxes[2]!.y, 1);
+      expect(boxes[0]!.x + boxes[0]!.width).toBeLessThanOrEqual(boxes[1]!.x);
+      expect(boxes[1]!.x + boxes[1]!.width).toBeLessThanOrEqual(boxes[2]!.x);
+      const field = itemIndex === 0 ? item.getByLabel('Notes') : item.getByLabel('Heading text');
+      const fieldBox = await field.boundingBox();
+      expect(fieldBox).not.toBeNull();
+      expect(boxes[0]!.y).toBeGreaterThanOrEqual(fieldBox!.y + fieldBox!.height);
+      for (const [index, name] of ['Add ingredient', 'Add heading', 'Delete item'].entries()) {
+        expect(boxes[index]!.height).toBeGreaterThanOrEqual(44);
+        expect(await item.getByRole('button', { name }).evaluate(
+          (button) => button.scrollWidth <= button.clientWidth,
+        )).toBe(true);
+      }
+    };
+    await assertActionsOnOneRow(0);
+    await items.first().getByRole('button', { name: 'Add heading' }).click();
+    await expect(items.nth(1).getByText('Heading text', { exact: true })).toHaveCount(0);
+    await items.nth(1).getByLabel('Heading text').fill('First');
+    await assertActionsOnOneRow(1);
+    await items.nth(1).getByRole('button', { name: 'Add heading' }).click();
+    await items.nth(2).getByLabel('Heading text').fill('Second');
+    await items.first().getByRole('button', { name: 'Add heading' }).click();
+    await items.nth(1).getByLabel('Heading text').fill('Inserted');
+    await expect(items.nth(2).getByLabel('Heading text')).toHaveValue('First');
+    await expect(items.nth(3).getByLabel('Heading text')).toHaveValue('Second');
+    await items.nth(2).getByRole('button', { name: 'Add ingredient' }).click();
+    await expect(items.nth(3).getByRole('combobox', { name: 'Ingredient for item 4 in step 1' })).toBeVisible();
+    await items.nth(3).getByRole('button', { name: 'Add heading' }).click();
+    await items.nth(4).getByLabel('Heading text').fill('After ingredient');
+    await expect(items.nth(5).getByLabel('Heading text')).toHaveValue('Second');
+    await expect(step.getByRole('button', { name: 'Move up' })).toHaveCount(0);
+    await expect(step.getByRole('button', { name: 'Move down' })).toHaveCount(0);
+    await items.nth(3).getByRole('button', { name: 'Delete item' }).click();
+    await items.first().getByRole('button', { name: 'Delete item' }).click();
+    await page.getByRole('button', { name: 'Save and continue editing' }).click();
+    await expect.poll(() => posted).toBeDefined();
+    expect(posted?.steps[0].items).toMatchObject([
+      { kind: 'heading', position: 0, text: 'Inserted' },
+      { kind: 'heading', position: 1, text: 'First' },
+      { kind: 'heading', position: 2, text: 'After ingredient' },
+      { kind: 'heading', position: 3, text: 'Second' },
+    ]);
+    while (await items.count() > 1) {
+      await items.last().getByRole('button', { name: 'Delete item' }).click();
+    }
+    await expect(items.first().getByRole('button', { name: 'Delete item' })).toBeDisabled();
+    await items.first().getByRole('button', { name: 'Add ingredient' }).click();
+    await expect(items).toHaveCount(2);
+    await expect(items.first().getByRole('button', { name: 'Delete item' })).toBeEnabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
+
+test('preserves existing note items when editing a recipe', async ({ page }) => {
+  const recipeId = '019a0000-0000-7000-8000-000000000001';
+  const noteId = '019a0000-0000-7000-8000-000000000003';
+  let saved: { steps: { items: { id: string; kind: string; text: string }[] }[] } | undefined;
+  await page.route(`**/api/recipes/${recipeId}/edit`, (route) => route.fulfill({ json: {
+    id: recipeId, name: 'Soup', sourceText: null, sourceUrl: null,
+    servingsText: null, prepTimeText: null, cookTimeText: null,
+    dateAddedAtUtc: '2026-10-25T00:00:00Z', version: 1, tags: [], steps: [{
+      id: '019a0000-0000-7000-8000-000000000002', position: 0, instructions: '', items: [{
+        id: noteId, position: 0, kind: 'note', ingredientId: null, text: 'Keep chilled',
+        quantityText: null, unitText: null, notesText: null,
+      }],
+    }],
+  } }));
+  await page.route(`**/api/recipes/${recipeId}`, async (route) => {
+    saved = route.request().postDataJSON();
+    await route.fulfill({ status: 400, json: { title: 'Test validation error' } });
+  });
+  await setupEditor(page);
+  await page.goto(`/recipes/${recipeId}/edit`);
+  await expect(page.getByLabel('Note text')).toHaveValue('Keep chilled');
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.getByRole('button', { name: 'Add note' })).toHaveCount(0);
+  }
+  await page.getByLabel('Note text').fill('Keep refrigerated');
+  await page.getByRole('button', { name: 'Save and continue editing' }).click();
+  await expect.poll(() => saved).toBeDefined();
+  expect(saved?.steps[0].items).toMatchObject([{ id: noteId, kind: 'note', text: 'Keep refrigerated' }]);
+});
+
+test('restoring an older draft with an empty step provides item controls', async ({ page }) => {
+  await setupEditor(page);
+  await page.getByLabel('Recipe name').fill('Soup');
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('recipe-authoring:new'))).not.toBeNull();
+  await page.evaluate(() => {
+    const stored = sessionStorage.getItem('recipe-authoring:new');
+    if (!stored) throw new Error('Expected a saved draft');
+    const draft = JSON.parse(stored);
+    draft.form.steps[0].items = [];
+    sessionStorage.setItem('recipe-authoring:new', JSON.stringify(draft));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Restore draft' }).click();
+  const item = page.locator('.recipe-authoring-item');
+  await expect(item).toHaveCount(1);
+  await expect(item.getByRole('button', { name: 'Delete item' })).toBeDisabled();
+  await item.getByRole('button', { name: 'Add heading' }).click();
+  await expect(page.getByLabel('Heading text')).toBeVisible();
+});
+
+test('instructions expand in two-line increments and adapt to text and width', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await setupEditor(page);
+  const instructions = page.getByLabel('Instructions').first();
+  await expect(instructions).toHaveCSS('transition-duration', '0s');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(instructions).toHaveCSS('transition-duration', '0.18s');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const metrics = () => instructions.evaluate((element: HTMLTextAreaElement) => ({
+    height: element.getBoundingClientRect().height,
+    lineHeight: Number.parseFloat(getComputedStyle(element).lineHeight),
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+  }));
+  const initial = await metrics();
+  await instructions.fill('One\nTwo\nThree\nFour');
+  await expect.poll(async () => (await metrics()).height).toBeCloseTo(initial.height + 2 * initial.lineHeight, 0);
+  const expanded = await metrics();
+  expect(expanded.height - initial.height).toBeCloseTo(2 * expanded.lineHeight, 0);
+  expect(expanded.scrollHeight).toBeLessThanOrEqual(expanded.clientHeight);
+
+  await instructions.fill('A longer line of instructions that will wrap when the viewport becomes narrower. '.repeat(5));
+  await expect.poll(async () => {
+    const current = await metrics();
+    return current.scrollHeight <= current.clientHeight;
+  }).toBe(true);
+  const desktop = await metrics();
+  expect(desktop.scrollHeight).toBeLessThanOrEqual(desktop.clientHeight);
+  await page.setViewportSize({ width: 320, height: 900 });
+  await expect.poll(async () => {
+    const current = await metrics();
+    return current.scrollHeight - current.clientHeight;
+  }).toBeLessThanOrEqual(0);
+  const mobile = await metrics();
+  expect(mobile.height).toBeGreaterThan(desktop.height);
+  expect((mobile.height - initial.height) / (2 * mobile.lineHeight)).toBeCloseTo(
+    Math.round((mobile.height - initial.height) / (2 * mobile.lineHeight)), 1,
+  );
+  await instructions.fill('');
+  await expect.poll(async () => (await metrics()).height).toBe(initial.height);
+  await page.getByRole('button', { name: 'Add step', exact: true }).click();
+  const second = page.getByLabel('Instructions').nth(1);
+  await second.fill('One\nTwo\nThree\nFour');
+  await expect.poll(async () => (await second.boundingBox())!.height).toBeCloseTo(
+    initial.height + 2 * initial.lineHeight, 0,
+  );
+  expect((await metrics()).height).toBe(initial.height);
+});
+
+test('instructions resize when font metrics change after rendering', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 320, height: 900 });
+  await setupEditor(page);
+  const instructions = page.getByLabel('Instructions');
+  await page.evaluate(() => document.fonts.ready);
+  await instructions.fill('A long instruction that wraps across multiple lines. '.repeat(5));
+  const overflow = () => instructions.evaluate((element) => element.scrollHeight - element.clientHeight);
+  await expect.poll(overflow).toBeLessThanOrEqual(0);
+  await instructions.evaluate((element) => { element.style.letterSpacing = '3px'; });
+  expect(await overflow()).toBeGreaterThan(0);
+  await page.evaluate(() => document.fonts.dispatchEvent(new Event('loadingdone')));
+  await expect.poll(overflow).toBeLessThanOrEqual(0);
+});
+
+test('Recipe authoring single-line fields and dropdowns have matching heights', async ({ page }) => {
+  const recipeId = '019a0000-0000-7000-8000-000000000001';
+  await page.route(`**/api/recipes/${recipeId}/edit`, (route) => route.fulfill({ json: {
+    id: recipeId, name: 'Soup', sourceText: null, sourceUrl: null,
+    servingsText: null, prepTimeText: null, cookTimeText: null,
+    dateAddedAtUtc: '2026-10-25T00:00:00Z', version: 1, tags: [], steps: [{
+      id: '019a0000-0000-7000-8000-000000000002', position: 0, instructions: '', items: [],
+    }],
+  } }));
+  await setupEditor(page);
+
+  for (const edit of [false, true]) {
+    if (edit) await page.goto(`/recipes/${recipeId}/edit`);
+    const controls = [
+      page.getByRole('textbox', { name: 'Recipe name' }),
+      page.getByRole('textbox', { name: 'Servings' }),
+      page.getByRole('combobox', { name: 'Source', exact: true }),
+      page.getByRole('combobox', { name: 'Recipe tag' }),
+      page.getByRole('textbox', { name: 'Source URL' }),
+      page.getByRole('textbox', { name: 'Prep time' }),
+      page.getByRole('textbox', { name: 'Cook time' }),
+      page.getByRole('combobox', { name: 'Ingredient for item 1 in step 1' }),
+      page.getByRole('textbox', { name: 'Quantity' }),
+      page.getByRole('combobox', { name: 'Unit', exact: true }),
+      page.getByRole('textbox', { name: 'Notes' }),
+      ...(edit ? [page.getByRole('textbox', { name: 'Date added' })] : []),
+    ];
+    for (const width of [320, 375, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const bounds = await Promise.all(controls.map((control) => control.boundingBox()));
+      expect(bounds.every(Boolean)).toBe(true);
+      const expectedHeight = bounds[2]!.height;
+      for (const box of bounds) expect(box!.height).toBeCloseTo(expectedHeight, 1);
+      expect((await page.getByLabel('Instructions').boundingBox())!.height).toBeGreaterThan(expectedHeight);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+  }
+});
+
+for (const width of [375, 1280]) {
+  test(`step accordion headers use primary button colours at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await setupEditor(page);
+    await page.getByRole('button', { name: 'Add step', exact: true }).click();
+    await page.mouse.move(0, 0);
+
+    const primary = page.getByRole('button', { name: 'Save', exact: true });
+    const colours = await primary.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { background: style.backgroundColor, text: style.color };
+    });
+    const headers = page.locator('.recipe-authoring-step > summary');
+    await expect(headers).toHaveCount(2);
+    for (const header of await headers.all()) {
+      await expect(header).toHaveCSS('background-color', colours.background);
+      await expect(header).toHaveCSS('color', colours.text);
+    }
+
+    const second = headers.nth(1);
+    await second.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.recipe-authoring-step').nth(1)).not.toHaveAttribute('open');
+    await expect(second).toHaveCSS('background-color', colours.background);
+    await expect(second).toHaveCSS('color', colours.text);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.recipe-authoring-step').nth(1)).toHaveAttribute('open', '');
+  });
+}
+
+for (const width of [375, 1280]) {
+  test(`source suggestions and empty steps work at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await setupEditor(page);
+
+    const source = page.getByRole('combobox', { name: 'Source', exact: true });
+    await source.fill('family');
+    await page.getByRole('option', { name: 'Family Cookbook' }).click();
+    await expect(source).toHaveValue('Family Cookbook');
+    await source.fill('My new source');
+    await source.blur();
+    await expect(source).toHaveValue('My new source');
+
+    const first = page.locator('.recipe-authoring-step').first();
+    await expect(first.getByRole('combobox', { name: 'Ingredient for item 1 in step 1' })).toBeVisible();
+    await first.locator('..').getByRole('button', { name: 'Add step', exact: true }).click();
+    const second = page.locator('.recipe-authoring-step').nth(1);
+    await expect(second.getByRole('combobox', { name: 'Ingredient for item 1 in step 2' })).toBeVisible();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('Empty steps found')).toBeVisible();
+  });
+}
+
+test('arranges desktop and mobile controls on the requested rows', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await setupEditor(page);
+  const box = async (label: string) => {
+    const bounds = await page.getByLabel(label, { exact: true }).boundingBox();
+    expect(bounds).not.toBeNull();
+    return bounds!;
+  };
+  const checkTabOrder = async (labels: string[]) => {
+    await page.getByLabel(labels[0], { exact: true }).focus();
+    for (const label of labels.slice(1)) {
+      await page.keyboard.press('Tab');
+      await expect(page.getByLabel(label, { exact: true })).toBeFocused();
+    }
+  };
+  const desktopRows = [
+    ['Recipe name', 'Servings', 'Prep time', 'Cook time'],
+    ['Recipe tag', 'Source', 'Source URL'],
+  ];
+  for (const width of [701, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const row of desktopRows) {
+      const bounds = await Promise.all(row.map(box));
+      for (let index = 1; index < bounds.length; index++) {
+        expect(bounds[index].y).toBeCloseTo(bounds[0].y, 1);
+        expect(bounds[index].x).toBeGreaterThan(bounds[index - 1].x);
+      }
+    }
+    expect((await box('Recipe tag')).y).toBeGreaterThan((await box('Recipe name')).y);
+    await checkTabOrder(desktopRows.flat());
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+
+  for (const width of [320, 375, 700]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expectMobileMetadataRows(page);
+    await checkTabOrder(['Recipe name', 'Servings', 'Recipe tag', 'Prep time', 'Cook time', 'Source', 'Source URL']);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await page.setViewportSize({ width: 320, height: 900 });
+  const tag = page.getByRole('combobox', { name: 'Recipe tag' });
+  await tag.fill('qui');
+  await page.getByRole('option', { name: 'quick' }).click();
+  const selectedTag = await page.getByRole('button', { name: 'Remove tag quick' }).boundingBox();
+  expect(selectedTag).not.toBeNull();
+  expect((await box('Prep time')).y).toBeGreaterThan(selectedTag!.y + selectedTag!.height);
+  await expectMobileMetadataRows(page);
+  await expect(page.getByRole('button', { name: 'Add tag', exact: true })).toHaveCount(0);
+  const buttons = await Promise.all(['Save', 'Save and continue editing', 'Cancel'].map(async (name) =>
+    page.getByRole('button', { name, exact: true }).boundingBox()));
+  expect(buttons.every(Boolean)).toBe(true);
+  expect(buttons[0]!.y).toBeLessThan(buttons[1]!.y);
+  expect(buttons[1]!.y).toBeLessThan(buttons[2]!.y);
+  expect(buttons[0]!.width).toBeCloseTo(buttons[1]!.width);
+  expect(buttons[1]!.width).toBeCloseTo(buttons[2]!.width);
+});
+
+test('selected tags use the full row and wrap on mobile and desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await setupEditor(page);
+  const tagInput = page.getByRole('combobox', { name: 'Recipe tag' });
+  await tagInput.fill('first');
+  await tagInput.press('Enter');
+  await page.getByRole('button', { name: 'Remove tag first' }).click();
+  await expect(page.getByRole('button', { name: 'Remove tag first' })).toHaveCount(0);
+  await expectMobileMetadataRows(page);
+
+  for (let index = 0; index < 36; index++) {
+    await tagInput.fill(`tag${String(index).padStart(2, '0')}`);
+    await tagInput.press('Enter');
+  }
+  await expect(tagInput).toBeFocused();
+  const list = page.locator('.recipe-authoring-tag-list');
+  const tags = list.locator('.recipe-authoring-tag');
+  await expect(tags).toHaveCount(36);
+
+  for (const width of [320, 375, 700, 701, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const grid = await page.locator('.recipe-authoring-grid').boundingBox();
+    const listBox = await list.boundingBox();
+    const inputBox = await tagInput.boundingBox();
+    const nameBox = await page.getByLabel('Recipe name', { exact: true }).boundingBox();
+    const sourceUrlBox = await page.getByLabel('Source URL').boundingBox();
+    const servingsBox = await page.getByLabel('Servings').boundingBox();
+    expect(grid && listBox && inputBox && nameBox && sourceUrlBox && servingsBox).toBeTruthy();
+    expect(listBox!.x).toBeCloseTo(grid!.x, 1);
+    expect(listBox!.width).toBeCloseTo(grid!.width, 1);
+    if (width <= 700) {
+      expect(listBox!.y).toBeGreaterThan(nameBox!.y + nameBox!.height);
+      expect(servingsBox!.y).toBeGreaterThan(listBox!.y + listBox!.height);
+    } else {
+      expect(listBox!.y).toBeGreaterThan(sourceUrlBox!.y + sourceUrlBox!.height);
+    }
+
+    const boxes = await Promise.all((await tags.all()).map((tag) => tag.boundingBox()));
+    expect(boxes.every(Boolean)).toBe(true);
+    const firstRow = boxes.filter((box) => box!.y === boxes[0]!.y);
+    expect(firstRow.at(-1)!.x + firstRow.at(-1)!.width - firstRow[0]!.x).toBeGreaterThan(inputBox!.width);
+    expect(boxes.at(-1)!.y).toBeGreaterThan(boxes[0]!.y);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width === 320 || width === 1280) {
+      await page.getByLabel(width === 320 ? 'Recipe name' : 'Source URL', { exact: true }).focus();
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('button', { name: 'Remove tag tag00' })).toBeFocused();
+    }
+  }
+  await page.setViewportSize({ width: 320, height: 900 });
+  const longTag = 'longtag'.repeat(20);
+  await tagInput.fill(longTag);
+  await tagInput.press('Enter');
+  const longTagBox = await tags.last().boundingBox();
+  const listBox = await list.boundingBox();
+  expect(longTagBox!.width).toBeLessThanOrEqual(listBox!.width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+for (const width of [375, 1280]) {
+  test(`adds suggested and free-text tags without a button at ${width}px`, async ({ page }) => {
+    let posted: { tags: { position: number; text: string }[] } | undefined;
+    await page.route('**/api/recipes', async (route) => {
+      posted = route.request().postDataJSON();
+      await route.fulfill({ status: 400, json: { title: 'Test validation error' } });
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await setupEditor(page);
+    const tag = page.getByRole('combobox', { name: 'Recipe tag' });
+    await tag.fill('qui');
+    await page.getByRole('option', { name: 'quick' }).click();
+    await expect(page.getByRole('button', { name: 'Remove tag quick' })).toBeVisible();
+    await expect(tag).toHaveValue('');
+    await tag.fill('new tag');
+    await tag.press('Enter');
+    await expect(page.getByRole('button', { name: 'Remove tag new tag' })).toBeVisible();
+    await tag.fill('another tag');
+    await page.getByLabel('Recipe name').fill('Soup');
+    await expect(page.getByRole('button', { name: 'Remove tag another tag' })).toBeVisible();
+    await page.getByRole('button', { name: 'Save and continue editing' }).click();
+    await expect.poll(() => posted).toBeDefined();
+    expect(posted?.tags).toEqual([
+      { position: 0, text: 'quick' },
+      { position: 1, text: 'new tag' },
+      { position: 2, text: 'another tag' },
+    ]);
+  });
+}
+
+test('saves a tag typed immediately before saving and supports keyboard selection', async ({ page }) => {
+  let posted: { tags: { position: number; text: string }[] } | undefined;
+  await page.route('**/api/recipes', async (route) => {
+    posted = route.request().postDataJSON();
+    await route.fulfill({ status: 400, json: { title: 'Test validation error' } });
+  });
+  await setupEditor(page);
+  await page.getByLabel('Recipe name').fill('Soup');
+  const tag = page.getByRole('combobox', { name: 'Recipe tag' });
+  await tag.fill('qui');
+  await tag.press('ArrowDown');
+  await tag.press('Enter');
+  await expect(page.getByRole('button', { name: 'Remove tag quick' })).toBeVisible();
+  await tag.fill('fresh tag');
+  await page.getByRole('button', { name: 'Save and continue editing' }).click();
+  await expect.poll(() => posted).toBeDefined();
+  expect(posted?.tags).toEqual([
+    { position: 0, text: 'quick' },
+    { position: 1, text: 'fresh tag' },
+  ]);
+});
+
+test('recovers a tag still being typed after refresh', async ({ page }) => {
+  let posted: { tags: { position: number; text: string }[] } | undefined;
+  await page.route('**/api/recipes', async (route) => {
+    posted = route.request().postDataJSON();
+    await route.fulfill({ status: 400, json: { title: 'Test validation error' } });
+  });
+  await setupEditor(page);
+  const tag = page.getByRole('combobox', { name: 'Recipe tag' });
+  await tag.fill('unfinished tag');
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('recipe-authoring:new')))
+    .toContain('unfinished tag');
+  await page.reload();
+  await page.getByRole('button', { name: 'Restore draft' }).click();
+  await expect(tag).toHaveValue('unfinished tag');
+  await page.getByRole('button', { name: 'Save and continue editing' }).click();
+  await expect.poll(() => posted).toBeDefined();
+  expect(posted?.tags).toEqual([{ position: 0, text: 'unfinished tag' }]);
+  await tag.focus();
+  await tag.blur();
+  await expect(page.getByRole('button', { name: 'Remove tag unfinished tag' })).toBeVisible();
+});
+
+test('saving a new source omits blank ingredient placeholders and keeps selected steps', async ({ page }) => {
+  const recipeId = '019a0000-0000-7000-8000-000000000001';
+  let posted: { sourceText: string; steps: { position: number; items: unknown[] }[] } | undefined;
+  await page.route('**/api/recipes', async (route) => {
+    if (route.request().method() !== 'POST') {
+      await route.fallback();
+      return;
+    }
+    posted = route.request().postDataJSON();
+    await route.fulfill({ status: 201, json: {
+      id: recipeId, name: 'Soup', sourceText: 'My new source', sourceUrl: null,
+      servingsText: null, prepTimeText: null, cookTimeText: null,
+      dateAddedAtUtc: '2026-10-25T00:00:00Z', version: 1, tags: [], steps: [{
+        id: '019a0000-0000-7000-8000-000000000002', position: 0, instructions: '', items: [],
+      }],
+    } });
+  });
+  await setupEditor(page);
+  await page.getByLabel('Recipe name').fill('Soup');
+  await page.getByRole('combobox', { name: 'Source', exact: true }).fill('My new source');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save and keep empty Steps' }).click();
+  await expect.poll(() => posted).toBeDefined();
+  expect(posted?.sourceText).toBe('My new source');
+  expect(posted?.steps).toEqual([{ id: null, position: 0, instructions: '', items: [] }]);
+  await expect(page).toHaveURL(`/recipes/${recipeId}`);
+});
+
+test('removing an empty default step renumbers the remaining step', async ({ page }) => {
+  let posted: { steps: { position: number; items: unknown[] }[] } | undefined;
+  await page.route('**/api/recipes', async (route) => {
+    posted = route.request().postDataJSON();
+    await route.fulfill({ status: 400, json: { title: 'Test validation error' } });
+  });
+  await setupEditor(page);
+  await page.getByLabel('Recipe name').fill('Soup');
+  await page.getByRole('button', { name: 'Add step', exact: true }).click();
+  await page.locator('.recipe-authoring-step').nth(1).getByLabel('Instructions').fill('Cook.');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save and remove empty Steps' }).click();
+  await expect.poll(() => posted).toBeDefined();
+  expect(posted?.steps).toEqual([{ id: null, position: 0, instructions: 'Cook.', items: [] }]);
+});
+
+test('editing an existing item-free step shows an empty ingredient without altering its source', async ({ page }) => {
+  const recipeId = '019a0000-0000-7000-8000-000000000001';
+  const savedInstructions = 'A saved instruction that wraps and needs room. '.repeat(20);
+  await page.route(`**/api/recipes/${recipeId}/edit`, (route) => route.fulfill({ json: {
+    id: recipeId, name: 'Soup', sourceText: 'My new source', sourceUrl: null,
+    servingsText: null, prepTimeText: null, cookTimeText: null,
+    dateAddedAtUtc: '2026-10-25T00:00:00Z', version: 1, tags: [{ position: 0, text: 'quick' }], steps: [{
+      id: '019a0000-0000-7000-8000-000000000002', position: 0, instructions: savedInstructions, items: [],
+    }],
+  } }));
+  await setupEditor(page);
+  await page.goto(`/recipes/${recipeId}/edit`);
+  await expect(page.getByRole('combobox', { name: 'Source', exact: true })).toHaveValue('My new source');
+  await expect(page.getByRole('button', { name: 'Remove tag quick' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Ingredient for item 1 in step 1' })).toBeVisible();
+  await expect.poll(() => page.getByLabel('Instructions').evaluate((element: HTMLTextAreaElement) =>
+    element.scrollHeight <= element.clientHeight)).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const firstRow = await Promise.all(['Recipe name', 'Servings', 'Prep time', 'Cook time'].map(
+    (label) => page.getByLabel(label, { exact: true }).boundingBox(),
+  ));
+  const secondRow = await Promise.all(['Recipe tag', 'Source', 'Source URL'].map(
+    (label) => page.getByLabel(label, { exact: true }).boundingBox(),
+  ));
+  expect(firstRow.every((bounds) => bounds?.y === firstRow[0]?.y)).toBe(true);
+  expect(secondRow.every((bounds) => bounds?.y === secondRow[0]?.y)).toBe(true);
+  const tagsOnDesktop = await page.locator('.recipe-authoring-tag-list').boundingBox();
+  expect(tagsOnDesktop!.y).toBeGreaterThan(secondRow[0]!.y);
+  expect((await page.getByLabel('Date added').boundingBox())!.y).toBeGreaterThan(secondRow[0]!.y);
+  await page.getByLabel('Recipe name').fill('Edited soup');
+  await page.setViewportSize({ width: 375, height: 900 });
+  await expectMobileMetadataRows(page);
+  const tagsOnMobile = await page.locator('.recipe-authoring-tag-list').boundingBox();
+  expect(tagsOnMobile!.y).toBeGreaterThan((await page.getByLabel('Recipe name').boundingBox())!.y);
+  expect(tagsOnMobile!.y).toBeLessThan((await page.getByLabel('Servings').boundingBox())!.y);
+  await expect(page.getByLabel('Recipe name')).toHaveValue('Edited soup');
+  await expect(page.getByRole('combobox', { name: 'Source', exact: true })).toHaveValue('My new source');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(page.getByLabel('Recipe name')).toHaveValue('Edited soup');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Discard unsaved changes?' })).toBeVisible();
+});

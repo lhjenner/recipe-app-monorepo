@@ -12,7 +12,9 @@ interface LookupTypeaheadProps {
   maxLength?: number;
   disabled?: boolean;
   inputRef?: RefObject<HTMLInputElement | null>;
+  formatValue?: (value: string) => string;
   onChange: (id: string | null, name: string) => void;
+  onCommit?: (value: string) => void;
   onCreate?: (name: string) => Promise<LookupValue>;
 }
 
@@ -29,7 +31,9 @@ function LookupTypeahead({
   maxLength,
   disabled = false,
   inputRef: providedInputRef,
+  formatValue = toTitleCase,
   onChange,
+  onCommit,
   onCreate,
 }: LookupTypeaheadProps) {
   const inputId = useId();
@@ -65,7 +69,7 @@ function LookupTypeahead({
   }
 
   function choose(option: LookupValue) {
-    onChange(option.id, toTitleCase(option.name));
+    onChange(option.id, formatValue(option.name));
     setIsOpen(false);
   }
 
@@ -83,6 +87,10 @@ function LookupTypeahead({
     } else if (event.key === 'Enter' && expanded && activeIndex >= 0) {
       event.preventDefault();
       choose(visibleOptions[activeIndex]);
+    } else if (event.key === 'Enter' && onCommit && value.trim()) {
+      event.preventDefault();
+      onCommit(formatValue(value));
+      setIsOpen(false);
     } else if (event.key === 'Escape' && expanded) {
       event.preventDefault();
       setIsOpen(false);
@@ -142,10 +150,11 @@ function LookupTypeahead({
             }}
             onBlur={() => {
               setIsOpen(false);
-              const formatted = toTitleCase(value);
+              const formatted = formatValue(value);
               if (formatted !== value) {
                 onChange(selected?.id ?? null, formatted);
               }
+              onCommit?.(formatted);
             }}
           />
           <button
@@ -177,7 +186,7 @@ function LookupTypeahead({
                   onMouseEnter={() => setActiveIndex(index)}
                   onClick={() => choose(option)}
                 >
-                  {toTitleCase(option.name)}
+                  {formatValue(option.name)}
                 </li>
               ))}
             </ul>

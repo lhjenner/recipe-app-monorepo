@@ -30,3 +30,15 @@ Feature: Recipe detail API
     Given a logged in user
     When I request recipe detail using the legacy ID "Legacy-Recipe-001"
     Then the recipe detail response is not found
+
+  Scenario: Authoring source suggestions include only the owner's saved nonblank sources
+    Given a logged in user
+    And recipes with repeated, archived, blank and other-owner sources exist
+    When I request recipe authoring options
+    Then the source suggestions include only distinct nonblank sources owned by the user
+
+  Scenario: A newly saved source becomes an authoring suggestion
+    Given a logged in user
+    And the user creates a recipe with a new source
+    When I request recipe authoring options
+    Then the source suggestions include the newly saved source

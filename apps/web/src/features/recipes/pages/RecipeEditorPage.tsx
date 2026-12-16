@@ -1,0 +1,754 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom';
+import PageTitle from '../../../shared/components/PageTitle';
+import ConfirmDialog from '../../../shared/components/ConfirmDialog';
+import IconButton from '../../../shared/components/IconButton';
+import { Plus, Trash2 } from '../../../shared/components/icons';
+import { useIsMobile } from '../../../shared/hooks/useIsMobile';
+import LookupTypeahead from '../../ingredients/components/LookupTypeahead';
+import { getIngredientList, type LookupValue } from '../../ingredients/services/ingredientsApi';
+import { toTitleCase } from '../../../shared/utils/titleCase';
+import AutoExpandingInstructions from '../components/AutoExpandingInstructions';
+import {
+  createRecipe,
+  getRecipeAuthoringOptions,
+  getRecipeEdit,
+  updateRecipe,
+  type RecipeEdit,
+  type RecipeStepItemKind,
+  type RecipeWriteItem,
+  type RecipeWriteStep,
+} from '../services/recipesApi';
+import '../styles/recipe-authoring.css';
+
+interface EditorForm {
+  name: string;
+  sourceText: string;
+  sourceUrl: string;
+  servingsText: string;
+  prepTimeText: string;
+  cookTimeText: string;
+  tags: string[];
+  steps: RecipeWriteStep[];
+  version: number;
+}
+
+function blankIngredient(): RecipeWriteItem {
+  return {
+    id: null, position: 0, kind: 'ingredient', ingredientId: null,
+    text: '', quantityText: null, unitText: null, notesText: null,
+  };
+}
+
+function blankStep(): RecipeWriteStep {
+  return { id: null, position: 0, instructions: '', items: [blankIngredient()] };
+}
+
+function blankForm(): EditorForm {
+  return {
+    name: '', sourceText: '', sourceUrl: '', servingsText: '',
+    prepTimeText: '', cookTimeText: '', tags: [], steps: [blankStep()], version: 0,
+  };
+}
+
+function fromEdit(recipe: RecipeEdit): EditorForm {
+  return {
+    name: recipe.name,
+    sourceText: recipe.sourceText ?? '',
+    sourceUrl: recipe.sourceUrl ?? '',
+    servingsText: recipe.servingsText ?? '',
+    prepTimeText: recipe.prepTimeText ?? '',
+    cookTimeText: recipe.cookTimeText ?? '',
+    tags: [...recipe.tags].sort((a, b) => a.position - b.position).map((tag) => tag.text),
+    steps: [...recipe.steps].sort((a, b) => a.position - b.position).map((step) => ({
+      id: step.id,
+      position: step.position,
+      instructions: step.instructions,
+      items: step.items.length === 0 ? [blankIngredient()] : [...step.items].sort((a, b) => a.position - b.position).map((item) => ({
+        id: item.id,
+        position: item.position,
+        kind: item.kind,
+        ingredientId: item.ingredientId,
+        text: item.text,
+        quantityText: item.quantityText,
+        unitText: item.unitText,
+        notesText: item.notesText,
+      })),
+    })),
+    version: recipe.version,
+  };
+}
+
+function normalizeForm(form: EditorForm): EditorForm {
+  return {
+    ...form,
+    name: form.name.trim(),
+    tags: form.tags.map((tag) => tag.trim()).filter(Boolean),
+    steps: form.steps.map((step, stepPosition) => ({
+      ...step,
+      position: stepPosition,
+      instructions: step.instructions,
+      items: step.items.map((item, itemPosition) => ({ ...item, position: itemPosition })),
+    })),
+  };
+}
+
+function RecipeEditorPage() {
+  const { id } = useParams<{ id: string }>();
+  const isEdit = Boolean(id);
+  const isMobile = useIsMobile();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [form, setForm] = useState<EditorForm>(blankForm);
+  const [baseline, setBaseline] = useState(blankForm);
+  const [dateAdded, setDateAdded] = useState<string | null>(null);
+  const [tagOptions, setTagOptions] = useState<LookupValue[]>([]);
+  const [sourceOptions, setSourceOptions] = useState<LookupValue[]>([]);
+  const [unitOptions, setUnitOptions] = useState<string[]>([]);
+  const [ingredientOptions, setIngredientOptions] = useState<LookupValue[]>([]);
+  const [pendingTag, setPendingTag] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+  const [isSaving, setIsSaving] = useState(false);
+  const [emptyStepReview, setEmptyStepReview] = useState(false);
+  const [recoveryOffer, setRecoveryOffer] = useState<{ form: EditorForm; pendingTag: string } | null>(null);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const [draftReturnTo, setDraftReturnTo] = useState('/recipes');
+  const allowNavigation = useRef(false);
+  const draftKey = `recipe-authoring:${id ?? 'new'}`;
+  const originState = (location.state as { returnTo?: string } | null)?.returnTo;
+  const addReturnTo = originState ?? draftReturnTo;
+
+  const dirty = useMemo(
+    () => JSON.stringify(form) !== JSON.stringify(baseline) || Boolean(pendingTag.trim()),
+    [form, baseline, pendingTag],
+  );
+
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) => dirty && !allowNavigation.current
+      && currentLocation.pathname !== nextLocation.pathname,
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void Promise.all([
+      getRecipeAuthoringOptions(controller.signal),
+      getIngredientList({ search: '', page: 1, pageSize: 100, archived: false }, controller.signal),
+      isEdit && id ? getRecipeEdit(id, controller.signal) : Promise.resolve(null),
+    ])
+      .then(([options, ingredients, edit]) => {
+        setTagOptions(options.tags.map((name: string, index: number) => ({ id: `tag-${index}`, name })));
+        setSourceOptions(options.sources.map((name, index) => ({ id: `source-${index}`, name })));
+        setUnitOptions(options.units);
+        setIngredientOptions(ingredients.items.map((ingredient: { id: string; name: string }) => ({
+          id: ingredient.id,
+          name: ingredient.name,
+        })));
+        if (edit) {
+          const next = fromEdit(edit);
+          setDateAdded(edit.dateAddedAtUtc);
+          setForm(next);
+          setBaseline(next);
+        } else {
+          const next = blankForm();
+          setForm(next);
+          setBaseline(next);
+        }
+        const stored = sessionStorage.getItem(draftKey);
+        if (stored) {
+          try {
+            const parsed = JSON.parse(stored) as { form?: EditorForm; pendingTag?: string; addReturnTo?: string };
+            if (parsed.form) {
+              setRecoveryOffer({
+                form: {
+                  ...parsed.form,
+                  steps: parsed.form.steps.map((step) => ({
+                    ...step,
+                    items: step.items.length === 0 ? [blankIngredient()] : step.items,
+                  })),
+                },
+                pendingTag: parsed.pendingTag ?? '',
+              });
+              if (parsed.addReturnTo) {
+                setDraftReturnTo(parsed.addReturnTo);
+              }
+            }
+          } catch {
+            sessionStorage.removeItem(draftKey);
+          }
+        }
+        setLoading(false);
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setLoadError(error instanceof Error ? error.message : 'Unable to load the recipe form.');
+          setLoading(false);
+        }
+      });
+    return () => controller.abort();
+  }, [id, isEdit, draftKey]);
+
+  useEffect(() => {
+    if (loading || recoveryOffer) {
+      return;
+    }
+    if (dirty) {
+      sessionStorage.setItem(draftKey, JSON.stringify({
+        form,
+        pendingTag,
+        addReturnTo,
+        timestamp: Date.now(),
+      }));
+    } else {
+      sessionStorage.removeItem(draftKey);
+    }
+  }, [dirty, form, pendingTag, loading, recoveryOffer, draftKey, addReturnTo]);
+
+  function updateField<K extends keyof EditorForm>(key: K, value: EditorForm[K]) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  function addTag(value: string) {
+    const tag = value.trim();
+    if (tag) {
+      setForm((current) => ({ ...current, tags: [...current.tags, tag] }));
+    }
+    setPendingTag('');
+  }
+
+  function addStep(afterPosition?: number) {
+    setForm((current) => {
+      const nextStep = blankStep();
+      const steps = [...current.steps];
+      const insertAt = afterPosition === undefined ? steps.length : afterPosition + 1;
+      steps.splice(insertAt, 0, nextStep);
+      return {
+        ...current,
+        steps: steps.map((step, position) => ({ ...step, position })),
+      };
+    });
+  }
+
+  function deleteStep(position: number) {
+    setForm((current) => ({
+      ...current,
+      steps: current.steps
+        .filter((step) => step.position !== position)
+        .map((step, nextPosition) => ({ ...step, position: nextPosition })),
+    }));
+  }
+
+  function updateStep(stepPosition: number, patch: Partial<RecipeWriteStep>) {
+    setForm((current) => ({
+      ...current,
+      steps: current.steps.map((step) => step.position === stepPosition
+        ? { ...step, ...patch }
+        : step),
+    }));
+  }
+
+  function addItem(stepPosition: number, itemPosition: number, kind: Exclude<RecipeStepItemKind, 'note'>) {
+    setForm((current) => ({
+      ...current,
+      steps: current.steps.map((step) => {
+        if (step.position !== stepPosition) return step;
+        const nextItem: RecipeWriteItem = {
+          id: null,
+          position: itemPosition + 1,
+          kind,
+          ingredientId: null,
+          text: '',
+          quantityText: null,
+          unitText: null,
+          notesText: null,
+        };
+        const items = [...step.items];
+        items.splice(itemPosition + 1, 0, nextItem);
+        return { ...step, items: items.map((item, position) => ({ ...item, position })) };
+      }),
+    }));
+  }
+
+  function updateItem(
+    stepPosition: number,
+    itemPosition: number,
+    patch: Partial<RecipeWriteItem>,
+  ) {
+    setForm((current) => ({
+      ...current,
+      steps: current.steps.map((step) => step.position !== stepPosition
+        ? step
+        : {
+          ...step,
+          items: step.items.map((item) => item.position === itemPosition
+            ? { ...item, ...patch }
+            : item),
+        }),
+    }));
+  }
+
+  function deleteItem(stepPosition: number, itemPosition: number) {
+    setForm((current) => ({
+      ...current,
+      steps: current.steps.map((step) => step.position !== stepPosition || step.items.length <= 1
+        ? step
+        : {
+          ...step,
+          items: step.items
+            .filter((item) => item.position !== itemPosition)
+            .map((item, position) => ({ ...item, position })),
+        }),
+    }));
+  }
+
+  function isEmptyStep(step: RecipeWriteStep): boolean {
+    if (step.instructions.trim()) return false;
+    return step.items.every((item) => !(
+      item.text.trim()
+      || item.quantityText?.trim()
+      || item.unitText?.trim()
+      || item.notesText?.trim()
+      || (item.kind === 'ingredient' && item.ingredientId)
+    ));
+  }
+
+  async function persist(saveAndContinue: boolean, removeEmptySteps = false) {
+    if (isSaving) return;
+    setIsSaving(true);
+    setSaveError('');
+    setFieldErrors({});
+    let nextForm = normalizeForm({
+      ...form,
+      tags: pendingTag.trim() ? [...form.tags, pendingTag] : form.tags,
+    });
+    if (removeEmptySteps) {
+      nextForm = normalizeForm({
+        ...nextForm,
+        steps: nextForm.steps.filter((step) => !isEmptyStep(step)),
+      });
+    }
+    const request = {
+      name: nextForm.name,
+      sourceText: nextForm.sourceText.trim() || null,
+      sourceUrl: nextForm.sourceUrl.trim() || null,
+      servingsText: nextForm.servingsText.trim() || null,
+      prepTimeText: nextForm.prepTimeText.trim() || null,
+      cookTimeText: nextForm.cookTimeText.trim() || null,
+      tags: nextForm.tags.map((text, position) => ({ position, text })),
+      steps: nextForm.steps.map((step) => ({
+        id: step.id,
+        position: step.position,
+        instructions: step.instructions,
+        items: step.items
+          .filter((item) => item.kind !== 'ingredient'
+            || item.ingredientId
+            || item.text.trim()
+            || item.quantityText?.trim()
+            || item.unitText?.trim()
+            || item.notesText?.trim())
+          .map((item, position) => ({
+            ...item,
+            position,
+            text: item.text,
+            quantityText: item.quantityText?.trim() || null,
+            unitText: item.unitText?.trim() || null,
+            notesText: item.notesText?.trim() || null,
+          })),
+      })),
+      ...(isEdit ? { version: nextForm.version } : {}),
+    };
+    try {
+      const saved = isEdit && id
+        ? await updateRecipe(id, request)
+        : await createRecipe(request);
+      const savedSource = saved.sourceText;
+      if (savedSource && !sourceOptions.some((source) => source.name === savedSource)) {
+        setSourceOptions((current) => [...current, { id: savedSource, name: savedSource }]);
+      }
+      sessionStorage.removeItem(draftKey);
+      setForm(fromEdit(saved));
+      setBaseline(fromEdit(saved));
+      setPendingTag('');
+      setDateAdded(saved.dateAddedAtUtc);
+      setEmptyStepReview(false);
+      if (saveAndContinue && isEdit) {
+        return;
+      }
+      allowNavigation.current = true;
+      if (saveAndContinue) {
+        navigate(`/recipes/${saved.id}/edit`, { replace: true });
+      } else {
+        navigate(`/recipes/${saved.id}`, { replace: true });
+      }
+      allowNavigation.current = false;
+    } catch (error: unknown) {
+      if (error instanceof Error) {
+        setSaveError(error.message);
+        if ('fieldErrors' in error && typeof error.fieldErrors === 'object') {
+          setFieldErrors(error.fieldErrors as Record<string, string[]>);
+        }
+      } else {
+        setSaveError('Unable to save the recipe. Please try again.');
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  function save(normalSave: boolean) {
+    if (!normalSave) {
+      void persist(true);
+      return;
+    }
+    if (form.steps.some(isEmptyStep)) {
+      setEmptyStepReview(true);
+      return;
+    }
+    void persist(false);
+  }
+
+  async function cancel() {
+    if (dirty) {
+      setDiscardOpen(true);
+      return;
+    }
+    discardAndExit();
+  }
+
+  function discardAndExit() {
+    sessionStorage.removeItem(draftKey);
+    setDiscardOpen(false);
+    allowNavigation.current = true;
+    navigate(isEdit && id ? `/recipes/${id}` : addReturnTo);
+    allowNavigation.current = false;
+  }
+
+  function restoreDraft() {
+    if (recoveryOffer) {
+      setForm(recoveryOffer.form);
+      setPendingTag(recoveryOffer.pendingTag);
+      setRecoveryOffer(null);
+    }
+  }
+
+  function discardDraft() {
+    sessionStorage.removeItem(draftKey);
+    setRecoveryOffer(null);
+  }
+
+  const metadataFields = {
+    name: (
+      <div className="recipe-authoring-field recipe-authoring-name" key="name">
+        <label htmlFor="recipe-name">Recipe name</label>
+        <input
+          id="recipe-name"
+          value={form.name}
+          maxLength={200}
+          onChange={(event) => updateField('name', event.currentTarget.value)}
+          onBlur={() => updateField('name', toTitleCase(form.name.trim()))}
+          aria-invalid={Boolean(fieldErrors.Name)}
+        />
+      </div>
+    ),
+    servings: (
+      <label className="recipe-authoring-field recipe-authoring-servings" key="servings">
+        <span>Servings</span>
+        <input value={form.servingsText} onChange={(event) => updateField('servingsText', event.currentTarget.value)} />
+      </label>
+    ),
+    source: (
+      <div className="recipe-authoring-source" key="source">
+        <LookupTypeahead
+          accessibleLabel="Source"
+          label="Source"
+          options={sourceOptions}
+          value={form.sourceText}
+          maxLength={4000}
+          formatValue={(value) => value}
+          onChange={(_id, value) => updateField('sourceText', value)}
+        />
+      </div>
+    ),
+    tags: (
+      <div className="recipe-authoring-tags" key="tags">
+        <LookupTypeahead
+          accessibleLabel="Recipe tag"
+          label="Tags"
+          options={tagOptions}
+          value={pendingTag}
+          selectedId={null}
+          formatValue={(value) => value}
+          onChange={(optionId, value) => {
+            if (optionId) {
+              addTag(value);
+            } else {
+              setPendingTag(value);
+            }
+          }}
+          onCommit={addTag}
+        />
+      </div>
+    ),
+    selectedTags: form.tags.length > 0 ? (
+      <div className="recipe-authoring-tag-list" aria-label="Recipe tags" key="selectedTags">
+        {form.tags.map((tag, position) => (
+          <span className="recipe-authoring-tag" key={`${tag}-${position}`}>
+            {tag}
+            <button type="button" aria-label={`Remove tag ${tag}`} onClick={() => updateField(
+              'tags',
+              form.tags.filter((_, index) => index !== position),
+            )}>×</button>
+          </span>
+        ))}
+      </div>
+    ) : null,
+    sourceUrl: (
+      <label className="recipe-authoring-field recipe-authoring-source-url" key="sourceUrl">
+        <span>Source URL</span>
+        <input type="url" value={form.sourceUrl} onChange={(event) => updateField('sourceUrl', event.currentTarget.value)} />
+      </label>
+    ),
+    prepTime: (
+      <label className="recipe-authoring-field recipe-authoring-prep-time" key="prepTime">
+        <span>Prep time</span>
+        <input value={form.prepTimeText} onChange={(event) => updateField('prepTimeText', event.currentTarget.value)} />
+      </label>
+    ),
+    cookTime: (
+      <label className="recipe-authoring-field recipe-authoring-cook-time" key="cookTime">
+        <span>Cook time</span>
+        <input value={form.cookTimeText} onChange={(event) => updateField('cookTimeText', event.currentTarget.value)} />
+      </label>
+    ),
+  };
+  const metadataOrder: (keyof typeof metadataFields)[] = isMobile
+    ? ['name', 'selectedTags', 'servings', 'tags', 'prepTime', 'cookTime', 'source', 'sourceUrl']
+    : ['name', 'servings', 'prepTime', 'cookTime', 'tags', 'source', 'sourceUrl', 'selectedTags'];
+
+  return (
+    <>
+      <PageTitle title={isEdit ? 'Edit Recipe' : 'Add Recipe'} />
+      <main className="app-main">
+        <section className="app-page recipe-authoring" aria-labelledby="recipe-authoring-heading">
+          <h1 id="recipe-authoring-heading">{isEdit ? 'Edit Recipe' : 'Add Recipe'}</h1>
+          {loading && <p role="status">Loading recipe form…</p>}
+          {loadError && <div className="recipe-authoring-error" role="alert"><p>{loadError}</p></div>}
+
+          {recoveryOffer && (
+            <div className="recipe-draft-recovery" role="alert">
+              <p>Unsaved recipe changes are available from this tab.</p>
+              <div className="recipe-authoring-actions">
+                <button className="btn btn-primary" type="button" onClick={restoreDraft}>Restore draft</button>
+                <button className="btn btn-danger-secondary" type="button" onClick={discardDraft}>Discard draft</button>
+              </div>
+            </div>
+          )}
+
+          {!loading && !loadError && (
+            <form onSubmit={(event) => { event.preventDefault(); save(true); }}>
+              {(saveError || Object.keys(fieldErrors).length > 0) && (
+                <div className="recipe-authoring-error" role="alert">
+                  {saveError && <p>{saveError}</p>}
+                  {Object.entries(fieldErrors).map(([field, errors]) => (
+                    <p key={field}>{field}: {errors.join(' ')}</p>
+                  ))}
+                  {saveError.toLowerCase().includes('changed elsewhere') && (
+                    <button type="button" className="btn btn-secondary" onClick={() => {
+                      if (id) {
+                        setLoading(true);
+                        void getRecipeEdit(id).then((recipe) => {
+                          const next = fromEdit(recipe);
+                          setForm(next);
+                          setBaseline(next);
+                          setDateAdded(recipe.dateAddedAtUtc);
+                          setSaveError('');
+                          setFieldErrors({});
+                          setLoading(false);
+                        }).catch((error: unknown) => {
+                          setSaveError(error instanceof Error ? error.message : 'Unable to reload.');
+                          setLoading(false);
+                        });
+                      }
+                    }}>Reload latest</button>
+                  )}
+                </div>
+              )}
+
+              {emptyStepReview && (
+                <div className="recipe-empty-step-review" role="alert" aria-live="polite">
+                  <h2>Empty steps found</h2>
+                  <p>Choose how to save the empty Steps.</p>
+                  <div className="recipe-authoring-actions">
+                    <button className="btn btn-primary" type="button" disabled={isSaving} onClick={() => void persist(false, true)}>
+                      Save and remove empty Steps
+                    </button>
+                    <button className="btn btn-secondary" type="button" disabled={isSaving} onClick={() => void persist(false)}>
+                      Save and keep empty Steps
+                    </button>
+                    <button className="btn btn-danger-secondary" type="button" onClick={() => setEmptyStepReview(false)}>
+                      Return to editing
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="recipe-authoring-grid">
+                {metadataOrder.map((field) => metadataFields[field])}
+                {isEdit && (
+                  <label className="recipe-authoring-field">
+                    <span>Date added</span>
+                    <input readOnly value={dateAdded ? new Date(dateAdded).toLocaleDateString() : ''} />
+                  </label>
+                )}
+              </div>
+
+              <fieldset className="recipe-authoring-steps">
+                <legend>Steps</legend>
+                {form.steps.length === 0 && (
+                  <button className="btn btn-secondary" type="button" onClick={() => addStep()}>
+                    Add Step
+                  </button>
+                )}
+                {form.steps.map((step, stepIndex) => {
+                  const instructions = (
+                    <label className="recipe-authoring-field recipe-authoring-instructions" key="instructions">
+                      <strong>Instructions</strong>
+                      <AutoExpandingInstructions
+                        value={step.instructions}
+                        onChange={(value) => updateStep(step.position, { instructions: value })}
+                      />
+                    </label>
+                  );
+                  const ingredients = (
+                    <div className="recipe-authoring-step-ingredients" key="ingredients">
+                      <strong>Ingredients</strong>
+                      <div className="recipe-authoring-items" aria-label={`Items in step ${stepIndex + 1}`}>
+                        {step.items.map((item, itemIndex) => (
+                          <div className="recipe-authoring-item" key={item.id ?? `new-item-${itemIndex}`}>
+                            {item.kind !== 'ingredient' && (
+                              <div className="recipe-authoring-item-header">
+                                <strong>{item.kind === 'heading' ? 'Heading' : 'Note'}</strong>
+                              </div>
+                            )}
+                            {item.kind === 'ingredient' ? (
+                              <div className="recipe-authoring-item-grid">
+                                <LookupTypeahead
+                                  accessibleLabel={`Ingredient for item ${itemIndex + 1} in step ${stepIndex + 1}`}
+                                  label="Ingredient"
+                                  options={ingredientOptions}
+                                  value={ingredientOptions.find((option) => option.id === item.ingredientId)?.name ?? item.text}
+                                  selectedId={item.ingredientId}
+                                  onChange={(ingredientId, name) => updateItem(step.position, item.position, {
+                                    ingredientId,
+                                    text: name,
+                                  })}
+                                />
+                                <label className="recipe-authoring-field">
+                                  <span>Quantity</span>
+                                  <input value={item.quantityText ?? ''} onChange={(event) => updateItem(step.position, item.position, { quantityText: event.currentTarget.value })} />
+                                </label>
+                                <label className="recipe-authoring-field">
+                                  <span>Unit</span>
+                                  <select value={item.unitText ?? ''} onChange={(event) => updateItem(step.position, item.position, { unitText: event.currentTarget.value || null })}>
+                                    <option value="">(none)</option>
+                                    {unitOptions.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+                                  </select>
+                                </label>
+                                <label className="recipe-authoring-field recipe-authoring-item-notes">
+                                  <span>Notes</span>
+                                  <input value={item.notesText ?? ''} onChange={(event) => updateItem(step.position, item.position, { notesText: event.currentTarget.value })} />
+                                </label>
+                              </div>
+                            ) : (
+                              <label className={`recipe-authoring-field${item.kind === 'heading' ? ' recipe-authoring-heading-field' : ''}`}>
+                                {item.kind === 'note' && <span>Note text</span>}
+                                <input aria-label={item.kind === 'heading' ? 'Heading text' : undefined} value={item.text} onChange={(event) => updateItem(step.position, item.position, { text: event.currentTarget.value })} />
+                              </label>
+                            )}
+                            <div className="recipe-authoring-item-actions">
+                              <button type="button" className="btn btn-secondary" onClick={() => addItem(step.position, item.position, 'ingredient')}>Add ingredient</button>
+                              <button type="button" className="btn btn-secondary" onClick={() => addItem(step.position, item.position, 'heading')}>Add heading</button>
+                              <button type="button" className="btn btn-danger-secondary" disabled={step.items.length === 1} onClick={() => deleteItem(step.position, item.position)}>Delete item</button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                  return (
+                    <div className="recipe-authoring-step-container" key={step.id ?? `new-step-${stepIndex}`}>
+                      <details className="recipe-authoring-step" open>
+                        <summary className="accordion-header"><span>Step {stepIndex + 1}</span></summary>
+                        <div className="recipe-authoring-step-body">
+                          {ingredients}
+                          {instructions}
+                        </div>
+                      </details>
+                      <div className="recipe-authoring-step-actions">
+                        <IconButton
+                          label="Add step"
+                          tooltip="Add step"
+                          icon={<Plus aria-hidden="true" />}
+                          variant="btn-secondary"
+                          disabled={false}
+                          onClick={() => addStep(step.position)}
+                        />
+                        <IconButton
+                          label="Delete step"
+                          tooltip="Delete step"
+                          icon={<Trash2 aria-hidden="true" />}
+                          variant="btn-danger-secondary"
+                          disabled={false}
+                          onClick={() => deleteStep(step.position)}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </fieldset>
+
+              <div className="recipe-authoring-actions recipe-authoring-save-actions">
+                <button className="btn btn-primary" type="submit" disabled={isSaving}>
+                  {isSaving ? 'Saving…' : 'Save'}
+                </button>
+                <button className="btn btn-secondary" type="button" disabled={isSaving} onClick={() => save(false)}>
+                  Save and continue editing
+                </button>
+                <button className="btn btn-danger-secondary" type="button" onClick={() => void cancel()}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
+      </main>
+      <ConfirmDialog
+        open={discardOpen}
+        title="Discard unsaved changes?"
+        message="Your unsaved recipe changes will be lost."
+        confirmLabel="Discard changes"
+        cancelLabel="Keep editing"
+        tone="danger"
+        onConfirm={discardAndExit}
+        onCancel={() => setDiscardOpen(false)}
+      />
+      {blocker.state === 'blocked' && (
+        <ConfirmDialog
+          open
+          title="Discard unsaved changes?"
+          message="Your unsaved recipe changes will be lost."
+          confirmLabel="Discard changes"
+          cancelLabel="Keep editing"
+          tone="danger"
+          onConfirm={() => blocker.proceed?.()}
+          onCancel={() => blocker.reset?.()}
+        />
+      )}
+    </>
+  );
+}
+
+export default RecipeEditorPage;
+
