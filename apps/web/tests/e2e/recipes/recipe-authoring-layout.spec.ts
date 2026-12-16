@@ -114,9 +114,13 @@ test('lays out step ingredients and instructions for desktop and mobile', async 
     const [ingredientBox, quantityBox, unitBox, notesBox] = await Promise.all(
       [ingredient, quantity, unit, notes].map(bounds),
     );
+    const handle = step.getByRole('button', { name: 'Drag item 1 in Step 1' });
+    const handleBox = await bounds(handle);
+    expect(Math.abs(handleBox.y - ingredientBox.y)).toBeLessThan(5);
+    expect(handleBox.x).toBeCloseTo(header.x, 1);
+    expect(ingredientBox.x).toBeCloseTo(handleBox.x + handleBox.width + 8, 1);
     expect(ingredientBox.y).toBeCloseTo(quantityBox.y, 1);
     expect(quantityBox.y).toBeCloseTo(unitBox.y, 1);
-    expect(ingredientBox.x).toBeCloseTo(header.x, 1);
     expect(right.y).toBeCloseTo(ingredientBox.y, 1);
     await expect(instructions).toHaveCSS('border-top-color', await ingredient.evaluate(
       (element) => getComputedStyle(element).borderTopColor,
@@ -124,7 +128,7 @@ test('lays out step ingredients and instructions for desktop and mobile', async 
     expect(ingredientBox.x).toBeLessThan(quantityBox.x);
     expect(quantityBox.x).toBeLessThan(unitBox.x);
     expect(notesBox.y).toBeGreaterThan(ingredientBox.y);
-    expect(notesBox.x).toBeCloseTo(ingredientBox.x, 1);
+    expect(notesBox.x).toBeCloseTo(header.x, 1);
     expect(notesBox.width).toBeCloseTo(unitBox.x + unitBox.width - notesBox.x, 1);
     expect((await bounds(step.getByRole('button', { name: 'Add ingredient' }))).y)
       .toBeGreaterThanOrEqual(notesBox.y + notesBox.height);
@@ -153,13 +157,13 @@ test('lays out step ingredients and instructions for desktop and mobile', async 
     const [ingredientBox, quantityBox, unitBox, notesBox] = await Promise.all(
       [ingredient, quantity, unit, notes].map(bounds),
     );
+    const handleBox = await bounds(step.getByRole('button', { name: 'Drag item 1 in Step 1' }));
+    expect(Math.abs(handleBox.y - ingredientBox.y)).toBeLessThan(5);
+    expect(ingredientBox.x).toBeCloseTo(handleBox.x + handleBox.width + 4, 1);
     expect(ingredientBox.y).toBeLessThan(quantityBox.y);
     expect(quantityBox.y).toBeCloseTo(unitBox.y, 1);
     expect(quantityBox.x + quantityBox.width).toBeLessThan(unitBox.x);
     expect(unitBox.y).toBeLessThan(notesBox.y);
-    expect(quantityBox.x).toBeCloseTo(ingredientBox.x, 1);
-    expect(notesBox.x).toBeCloseTo(ingredientBox.x, 1);
-    expect(notesBox.width).toBeCloseTo(ingredientBox.width, 1);
     expect(unitBox.x + unitBox.width).toBeCloseTo(ingredientBox.x + ingredientBox.width, 1);
     expect((await bounds(step.getByRole('button', { name: 'Add ingredient' }))).y)
       .toBeGreaterThanOrEqual(notesBox.y + notesBox.height);
@@ -244,8 +248,15 @@ test('mobile fields and item containers align with the accordion header', async 
       expect(fieldBox).not.toBeNull();
       expect(itemBox!.x).toBeCloseTo(panelBox!.x, 1);
       expect(itemBox!.width).toBeCloseTo(panelBox!.width, 1);
-      expect(fieldBox!.x).toBeCloseTo(textBox!.x, 1);
-      expect(fieldBox!.width).toBeCloseTo(textBox!.width, 1);
+      if (index === 0) {
+        const handleBox = await item.getByRole('button', { name: 'Drag item 1 in Step 1' }).boundingBox();
+        expect(handleBox).not.toBeNull();
+        expect(fieldBox!.x).toBeCloseTo(handleBox!.x + handleBox!.width + 4, 1);
+        expect(fieldBox!.width).toBeLessThan(textBox!.width);
+      } else {
+        expect(fieldBox!.x).toBeCloseTo(textBox!.x, 1);
+        expect(fieldBox!.width).toBeCloseTo(textBox!.width, 1);
+      }
     }
   }
   const instructionsHeading = instructions.locator('..').getByText('Instructions', { exact: true });
@@ -341,6 +352,7 @@ for (const width of [320, 375, 700, 1280]) {
     const add = first.getByRole('button', { name: 'Add step', exact: true });
     const remove = first.getByRole('button', { name: 'Delete step', exact: true });
     await expect(details).toHaveAttribute('open', '');
+    await expect(first.getByRole('button', { name: /move (up|down)|move step/i })).toHaveCount(0);
     for (const button of [add, remove]) {
       await expect(button.locator('svg')).toHaveCount(1);
       await expect(button.locator('svg')).toHaveAttribute('aria-hidden', 'true');
@@ -455,8 +467,7 @@ for (const width of [320, 375, 701, 1280]) {
     await items.nth(3).getByRole('button', { name: 'Add heading' }).click();
     await items.nth(4).getByLabel('Heading text').fill('After ingredient');
     await expect(items.nth(5).getByLabel('Heading text')).toHaveValue('Second');
-    await expect(step.getByRole('button', { name: 'Move up' })).toHaveCount(0);
-    await expect(step.getByRole('button', { name: 'Move down' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Move (up|down)/i })).toHaveCount(0);
     await items.nth(3).getByRole('button', { name: 'Delete item' }).click();
     await items.first().getByRole('button', { name: 'Delete item' }).click();
     await page.getByRole('button', { name: 'Save and continue editing' }).click();
@@ -918,6 +929,34 @@ test('removing an empty default step renumbers the remaining step', async ({ pag
   await page.getByRole('button', { name: 'Save and remove empty Steps' }).click();
   await expect.poll(() => posted).toBeDefined();
   expect(posted?.steps).toEqual([{ id: null, position: 0, instructions: 'Cook.', items: [] }]);
+});
+
+test('reorders steps and moves items with accessible controls', async ({ page }) => {
+  await setupEditor(page);
+  const containers = page.locator('.recipe-authoring-step-container');
+
+  await containers.first().getByRole('button', { name: 'Add heading' }).click();
+  await containers.first().getByLabel('Heading text').fill('First item');
+  await containers.first().getByRole('button', { name: 'Add step', exact: true }).click();
+  await expect(containers).toHaveCount(2);
+
+  const headingItem = containers.first().locator('.recipe-authoring-item').nth(1);
+  await headingItem.getByRole('button', { name: 'Drag item 2 in Step 1' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(containers.first().getByLabel('Heading text')).toHaveCount(0);
+  await expect(containers.nth(1).getByLabel('Heading text')).toHaveValue('First item');
+
+  const movedHeadingItem = containers.nth(1).locator('.recipe-authoring-item').nth(1);
+  await movedHeadingItem.getByRole('button', { name: 'Drag item 2 in Step 2' }).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(containers.first().getByLabel('Heading text')).toHaveValue('First item');
+  const restoredHeadingItem = containers.first().locator('.recipe-authoring-item').nth(1);
+  await restoredHeadingItem.getByRole('button', { name: 'Drag item 2 in Step 1' }).focus();
+  await page.keyboard.press('ArrowDown');
+  await containers.first().getByRole('button', { name: 'Drag Step 1' }).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(containers.first().getByLabel('Heading text')).toHaveCount(0);
+  await expect(containers.nth(1).getByLabel('Heading text')).toHaveValue('First item');
 });
 
 test('editing an existing item-free step shows an empty ingredient without altering its source', async ({ page }) => {
