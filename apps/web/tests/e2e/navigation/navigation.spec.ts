@@ -18,6 +18,9 @@ test.describe('Navigation menu and stub pages', () => {
   test.beforeEach(async ({ page }) => {
     await mockAuthApi(page, { hasSession: true });
     await mockRecipeApi(page);
+    await page.route('**/api/recipes/authoring-options', (route) =>
+      route.fulfill({ json: { tags: [], units: [], sources: [] } }));
+    await page.route('**/api/diary-profiles?**', (route) => route.fulfill({ json: [] }));
     await mockIngredientApi(page, []);
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/home');
@@ -60,12 +63,16 @@ test.describe('Navigation menu and stub pages', () => {
   });
 
   test('AC-04 navigates to each destination and renders its titled page', async ({ page }) => {
+    const navigation = page.getByRole('navigation', { name: 'Main' });
     for (const item of navigationItems) {
-      await page.getByRole('link', { name: item.label, exact: true }).click();
+      await navigation.getByRole('link', { name: item.label, exact: true }).click();
 
       await expect(page).toHaveURL(new RegExp(`${item.route}$`));
       await expect(page.getByRole('heading', { name: item.pageTitle, exact: true })).toBeVisible();
       await expect(page).toHaveTitle(`${item.pageTitle} – Recipe App`);
+      if (item.route === '/recipes/new') {
+        await expect(page.getByRole('textbox', { name: 'Recipe name' })).toBeVisible();
+      }
     }
   });
 
