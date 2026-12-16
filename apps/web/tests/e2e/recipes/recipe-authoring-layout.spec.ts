@@ -431,6 +431,33 @@ test('shows one Ingredients heading per step on desktop and mobile', async ({ pa
   }
 });
 
+test('Step drag handles scroll behind the app header on desktop and mobile', async ({ page }) => {
+  for (const width of [375, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await setupEditor(page);
+    await page.getByRole('button', { name: 'Add step', exact: true }).click();
+    const handle = page.getByRole('button', { name: 'Drag Step 1' });
+    await expect(handle).toBeVisible();
+    const header = page.locator('.app-header');
+    const headerBox = await header.boundingBox();
+    const handleBox = await handle.boundingBox();
+    expect(headerBox).not.toBeNull();
+    expect(handleBox).not.toBeNull();
+    await page.evaluate(({ top, headerHeight }) => {
+      window.scrollBy(0, top - headerHeight / 2);
+    }, { top: handleBox!.y + handleBox!.height / 2, headerHeight: headerBox!.height });
+    await expect.poll(() => handle.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return Boolean(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+        ?.closest('.app-header'));
+    })).toBe(true);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await handle.click();
+    await handle.focus();
+    await expect(handle).toBeFocused();
+  }
+});
+
 test('drag handles show an outline for keyboard focus but not mouse hover', async ({ page }) => {
   await setupEditor(page);
   const handles = [
