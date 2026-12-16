@@ -151,6 +151,8 @@
 }
 
 .recipe-authoring-item {
+  --recipe-item-handle-width: 44px;
+  --recipe-item-column-gap: 8px;
   gap: var(--recipe-item-spacing);
   padding: var(--recipe-item-inset) 0;
   border: 1px solid var(--color-border);
@@ -237,9 +239,9 @@
 
 .recipe-authoring-item-grid {
   display: grid;
-  grid-template-columns: 44px minmax(0, 2fr) minmax(55px, 0.55fr) minmax(65px, 0.65fr);
+  grid-template-columns: var(--recipe-item-handle-width) minmax(0, 2fr) minmax(55px, 0.55fr) minmax(65px, 0.65fr);
   align-items: start;
-  column-gap: 8px;
+  column-gap: var(--recipe-item-column-gap);
 }
 
 .recipe-authoring-item-grid > * {
@@ -269,6 +271,20 @@
 }
 
 @media (min-width: 701px) {
+  .recipe-authoring-item:has(> .recipe-authoring-item-grid) {
+    grid-template-columns: var(--recipe-item-handle-width) minmax(0, 1fr);
+    column-gap: var(--recipe-item-column-gap);
+  }
+
+  .recipe-authoring-item-grid {
+    grid-column: 1 / -1;
+  }
+
+  .recipe-authoring-item-grid > .recipe-authoring-item-notes,
+  .recipe-authoring-item:has(> .recipe-authoring-item-grid) > .recipe-authoring-item-actions {
+    grid-column: 2 / -1;
+  }
+
   .recipe-authoring-instructions {
     /* Match the item spacing, inset and input label beside the textarea. */
     row-gap: calc(6px + var(--recipe-item-spacing) + var(--recipe-item-inset) + 1lh);
@@ -303,17 +319,17 @@
   }
 
   .recipe-authoring-item-grid {
-    grid-template-columns: 44px repeat(11, minmax(0, 1fr));
+    grid-template-columns: repeat(11, minmax(0, 1fr)) 44px;
     column-gap: 4px;
   }
 
   .recipe-authoring-item-grid > .ingredient-lookup-field {
-    grid-column: 2 / -1;
+    grid-column: 1 / -2;
     grid-row: 1;
   }
 
   .recipe-authoring-item-grid > .recipe-authoring-drag-handle {
-    grid-column: 1;
+    grid-column: -2 / -1;
     grid-row: 1;
   }
 

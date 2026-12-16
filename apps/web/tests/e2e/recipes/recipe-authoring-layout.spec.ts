@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mockAuthApi } from '../support/mockAuthApi.ts';
+import { ingredient, type IngredientSummary } from '../support/mockIngredientListApi.ts';
 
-async function setupEditor(page: Page) {
+async function setupEditor(page: Page, ingredients: IngredientSummary[] = []) {
   await mockAuthApi(page, { hasSession: true });
   await page.route('**/api/ingredients?**', (route) => route.fulfill({
-    json: { items: [], totalCount: 0, page: 1, pageSize: 100 },
+    json: { items: ingredients, totalCount: ingredients.length, page: 1, pageSize: 100 },
   }));
   await page.route('**/api/recipes/authoring-options', (route) => route.fulfill({
     json: { tags: ['quick'], units: ['g'], sources: ['Family Cookbook', 'Online recipes'] },
@@ -12,6 +13,50 @@ async function setupEditor(page: Page) {
   await page.goto('/recipes/new');
   await expect(page.getByRole('heading', { name: 'Add Recipe' })).toBeVisible();
 }
+
+test('selected Ingredient names remain title cased without changing typed input', async ({ page }) => {
+  await setupEditor(page, [ingredient('red onion')]);
+  const field = page.getByRole('combobox', { name: 'Ingredient for item 1 in step 1' });
+  await field.fill('red o');
+  await expect(field).toHaveValue('red o');
+  await page.getByRole('option', { name: 'Red Onion' }).click();
+  await expect(field).toHaveValue('Red Onion');
+  await page.getByLabel('Recipe name').click();
+  await expect(field).toHaveValue('Red Onion');
+});
+
+test('existing Ingredient names use title case without rewriting saved item text', async ({ page }) => {
+  const recipeId = '019a0000-0000-7000-8000-000000000001';
+  const active = ingredient('red onion');
+  const archived = ingredient('green pepper', { archived: true });
+  let saved: { steps: { items: { ingredientId: string; text: string }[] }[] } | undefined;
+  await page.route(`**/api/recipes/${recipeId}/edit`, (route) => route.fulfill({ json: {
+    id: recipeId, name: 'Soup', sourceText: null, sourceUrl: null,
+    servingsText: null, prepTimeText: null, cookTimeText: null,
+    dateAddedAtUtc: '2026-10-25T00:00:00Z', version: 1, tags: [], steps: [{
+      id: '019a0000-0000-7000-8000-000000000002', position: 0, instructions: '', items:
+        [active, archived].map((value, position) => ({
+          id: `019a0000-0000-7000-8000-00000000000${position + 3}`,
+          position, kind: 'ingredient', ingredientId: value.id, text: value.name,
+          quantityText: null, unitText: null, notesText: null,
+        })),
+    }],
+  } }));
+  await page.route(`**/api/recipes/${recipeId}`, async (route) => {
+    saved = route.request().postDataJSON();
+    await route.fulfill({ status: 400, json: { title: 'Test validation error' } });
+  });
+  await setupEditor(page, [active]);
+  await page.goto(`/recipes/${recipeId}/edit`);
+  await expect(page.getByRole('combobox', { name: 'Ingredient for item 1 in step 1' })).toHaveValue('Red Onion');
+  await expect(page.getByRole('combobox', { name: 'Ingredient for item 2 in step 1' })).toHaveValue('Green Pepper');
+  await page.getByRole('button', { name: 'Save and continue editing' }).click();
+  await expect.poll(() => saved).toBeDefined();
+  expect(saved?.steps[0].items).toMatchObject([
+    { ingredientId: active.id, text: 'red onion' },
+    { ingredientId: archived.id, text: 'green pepper' },
+  ]);
+});
 
 async function expectMobileMetadataRows(page: Page) {
   const box = async (label: string) => {
@@ -128,10 +173,13 @@ test('lays out step ingredients and instructions for desktop and mobile', async 
     expect(ingredientBox.x).toBeLessThan(quantityBox.x);
     expect(quantityBox.x).toBeLessThan(unitBox.x);
     expect(notesBox.y).toBeGreaterThan(ingredientBox.y);
-    expect(notesBox.x).toBeCloseTo(header.x, 1);
+    expect(notesBox.x).toBeCloseTo(ingredientBox.x, 1);
     expect(notesBox.width).toBeCloseTo(unitBox.x + unitBox.width - notesBox.x, 1);
-    expect((await bounds(step.getByRole('button', { name: 'Add ingredient' }))).y)
-      .toBeGreaterThanOrEqual(notesBox.y + notesBox.height);
+    const addIngredientBox = await bounds(step.getByRole('button', { name: 'Add ingredient' }));
+    const deleteItemBox = await bounds(step.getByRole('button', { name: 'Delete item' }));
+    expect(addIngredientBox.x).toBeCloseTo(ingredientBox.x, 1);
+    expect(deleteItemBox.x + deleteItemBox.width).toBeCloseTo(unitBox.x + unitBox.width, 1);
+    expect(addIngredientBox.y).toBeGreaterThanOrEqual(notesBox.y + notesBox.height);
     expect((await bounds(stepContainer.getByRole('button', { name: 'Add step', exact: true }))).y)
       .toBeLessThan((await bounds(step.getByRole('button', { name: 'Add ingredient' }))).y);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -159,12 +207,16 @@ test('lays out step ingredients and instructions for desktop and mobile', async 
     );
     const handleBox = await bounds(step.getByRole('button', { name: 'Drag item 1 in Step 1' }));
     expect(Math.abs(handleBox.y - ingredientBox.y)).toBeLessThan(5);
-    expect(ingredientBox.x).toBeCloseTo(handleBox.x + handleBox.width + 4, 1);
+    expect(handleBox.x).toBeCloseTo(ingredientBox.x + ingredientBox.width + 4, 1);
     expect(ingredientBox.y).toBeLessThan(quantityBox.y);
     expect(quantityBox.y).toBeCloseTo(unitBox.y, 1);
     expect(quantityBox.x + quantityBox.width).toBeLessThan(unitBox.x);
     expect(unitBox.y).toBeLessThan(notesBox.y);
-    expect(unitBox.x + unitBox.width).toBeCloseTo(ingredientBox.x + ingredientBox.width, 1);
+    expect(notesBox.x).toBeCloseTo(ingredientBox.x, 1);
+    expect(notesBox.x + notesBox.width).toBeCloseTo(handleBox.x + handleBox.width, 1);
+    expect((await bounds(step.getByRole('button', { name: 'Add ingredient' }))).x)
+      .toBeCloseTo(notesBox.x, 1);
+    expect(unitBox.x + unitBox.width).toBeCloseTo(handleBox.x + handleBox.width, 1);
     expect((await bounds(step.getByRole('button', { name: 'Add ingredient' }))).y)
       .toBeGreaterThanOrEqual(notesBox.y + notesBox.height);
     await expect(instructions).toHaveCSS('border-top-color', await ingredient.evaluate(
@@ -251,7 +303,9 @@ test('mobile fields and item containers align with the accordion header', async 
       if (index === 0) {
         const handleBox = await item.getByRole('button', { name: 'Drag item 1 in Step 1' }).boundingBox();
         expect(handleBox).not.toBeNull();
-        expect(fieldBox!.x).toBeCloseTo(handleBox!.x + handleBox!.width + 4, 1);
+        expect(fieldBox!.x).toBeCloseTo(textBox!.x, 1);
+        expect(handleBox!.x).toBeCloseTo(fieldBox!.x + fieldBox!.width + 4, 1);
+        expect(handleBox!.x + handleBox!.width).toBeCloseTo(textBox!.x + textBox!.width, 1);
         expect(fieldBox!.width).toBeLessThan(textBox!.width);
       } else {
         expect(fieldBox!.x).toBeCloseTo(textBox!.x, 1);

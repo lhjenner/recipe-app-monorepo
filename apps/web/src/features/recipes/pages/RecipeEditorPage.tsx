@@ -841,7 +841,9 @@ function RecipeEditorPage() {
                                   accessibleLabel={`Ingredient for item ${itemIndex + 1} in step ${stepIndex + 1}`}
                                   label="Ingredient"
                                   options={ingredientOptions}
-                                  value={ingredientOptions.find((option) => option.id === item.ingredientId)?.name ?? item.text}
+                                  value={item.ingredientId
+                                    ? toTitleCase(ingredientOptions.find((option) => option.id === item.ingredientId)?.name ?? item.text)
+                                    : item.text}
                                   selectedId={item.ingredientId}
                                   onChange={(ingredientId, name) => updateItem(step.position, item.position, {
                                     ingredientId,
