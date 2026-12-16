@@ -164,6 +164,7 @@ These are current implementation observations, not claims that Recipe authoring 
 - A moved Item is placed between the destination Step's Items. The source Step remains; the destination Step's instructions remain unchanged.
 - Reordering and cross-Step movement are draft changes until the user saves. A save persists normalized contiguous positions in one atomic aggregate update.
 - Drag handles support keyboard interaction and must not interfere with normal touch scrolling. Separate Move up/Move down buttons are not provided.
+- Mobile drag handles use pointer gestures for both touch and mouse emulation, show a floating content label, and scroll near viewport edges while held. Cancelled gestures clear the preview without moving content; ordinary scrolling outside handles remains available.
 - Until the drag handles are implemented in [#116](https://github.com/lhjenner/recipe-app-monorepo/issues/116), the authoring form does not provide reordering controls.
 
 ### Empty Step review on Save

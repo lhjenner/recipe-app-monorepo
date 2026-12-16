@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom';
 import PageTitle from '../../../shared/components/PageTitle';
 import ConfirmDialog from '../../../shared/components/ConfirmDialog';
@@ -10,6 +10,8 @@ import { getIngredientList, type LookupValue } from '../../ingredients/services/
 import { toTitleCase } from '../../../shared/utils/titleCase';
 import AutoExpandingInstructions from '../components/AutoExpandingInstructions';
 import RecipeItemActions from '../components/RecipeItemActions';
+import RecipeDragPreview from '../components/RecipeDragPreview';
+import { useRecipePointerDrag } from '../hooks/useRecipePointerDrag';
 import { getRecipeDropTarget, useRecipeDropFeedback, type RecipeDrag, type RecipeDropTarget } from '../hooks/useRecipeDropFeedback';
 import { moveItem, moveItemToStep, reorderSteps } from '../recipeAuthoringOrdering';
 import {
@@ -397,35 +399,18 @@ function RecipeEditorPage() {
     finishDrag();
   }
 
-  function handleTouchDragStart(
-    event: ReactPointerEvent<HTMLButtonElement>,
-    payload: RecipeDrag,
-  ) {
-    if (event.pointerType === 'mouse') return;
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setCompleted(null);
-    updateTarget(null);
-    setDragging(payload);
-  }
-
-  function handleTouchDragMove(event: ReactPointerEvent<HTMLButtonElement>) {
-    if (!dragging) return;
-    event.preventDefault();
-    updateTarget(getRecipeDropTarget(
-      document.elementFromPoint(event.clientX, event.clientY), event.clientY, dragging, form.steps,
-    ));
-  }
-
-  function handleTouchDragEnd(event: ReactPointerEvent<HTMLButtonElement>) {
-    if (!dragging) return;
-    event.preventDefault();
-    const target = getRecipeDropTarget(
-      document.elementFromPoint(event.clientX, event.clientY), event.clientY, dragging, form.steps,
-    );
-    if (target) applyDrop(dragging, target);
-    finishDrag();
-  }
+  const pointerDrag = useRecipePointerDrag({
+    isMobile,
+    steps: form.steps,
+    onStart: (payload) => {
+      setCompleted(null);
+      updateTarget(null);
+      setDragging(payload);
+    },
+    onTarget: updateTarget,
+    onDrop: applyDrop,
+    onFinish: finishDrag,
+  });
 
   function itemDragHandle(
     stepPosition: number,
@@ -437,18 +422,20 @@ function RecipeEditorPage() {
       <button
         type="button"
         className="recipe-authoring-drag-handle"
-        draggable
+        draggable={!isMobile}
         aria-label={`Drag item ${itemIndex + 1} in Step ${stepIndex + 1}`}
         title={`Drag item ${itemIndex + 1} in Step ${stepIndex + 1}`}
         onDragStart={(event) => startItemDrag(event, stepPosition, itemPosition)}
         onDragEnd={finishDrag}
-        onPointerDown={(event) => handleTouchDragStart(
+        onPointerDown={(event) => pointerDrag.start(
           event,
           { kind: 'item', stepPosition, itemPosition },
+          toTitleCase(form.steps[stepPosition].items[itemPosition].text) || `Item ${itemIndex + 1}`,
         )}
-        onPointerMove={handleTouchDragMove}
-        onPointerUp={handleTouchDragEnd}
-        onPointerCancel={(event) => { if (event.pointerType !== 'mouse') finishDrag(); }}
+        onPointerMove={pointerDrag.move}
+        onPointerUp={pointerDrag.end}
+        onPointerCancel={pointerDrag.cancel}
+        onLostPointerCapture={pointerDrag.cancel}
         onKeyDown={(event) => {
           if (event.key === 'ArrowUp') {
             event.preventDefault();
@@ -697,6 +684,7 @@ function RecipeEditorPage() {
 
   return (
     <>
+      {pointerDrag.preview && <RecipeDragPreview {...pointerDrag.preview} />}
       <PageTitle title={isEdit ? 'Edit Recipe' : 'Add Recipe'} />
       <main className="app-main">
         <section className="app-page recipe-authoring" aria-labelledby="recipe-authoring-heading">
@@ -815,6 +803,8 @@ function RecipeEditorPage() {
                             key={item.id ?? `new-item-${itemIndex}`}
                             data-recipe-drop-step={step.position}
                             data-recipe-drop-item={item.position}
+                            data-dragging={dragging?.kind === 'item' && dragging.stepPosition === step.position
+                              && dragging.itemPosition === item.position ? 'true' : undefined}
                             data-drop-indicator={dropTarget?.kind === 'item'
                               && dropTarget.stepPosition === step.position
                               && dropTarget.itemPosition === item.position ? dropTarget.edge : undefined}
@@ -883,6 +873,7 @@ function RecipeEditorPage() {
                       className="recipe-authoring-step-container"
                       key={step.id ?? `new-step-${stepIndex}`}
                       data-recipe-drop-step={step.position}
+                      data-dragging={dragging?.kind === 'step' && dragging.stepPosition === step.position ? 'true' : undefined}
                       data-drop-indicator={dropTarget?.kind === 'step'
                         && dropTarget.stepPosition === step.position ? 'step' : undefined}
                       data-drop-complete={dropComplete?.kind === 'step'
@@ -898,17 +889,19 @@ function RecipeEditorPage() {
                       <button
                         type="button"
                         className="recipe-authoring-drag-handle recipe-authoring-step-handle"
-                        draggable
+                        draggable={!isMobile}
                         aria-label={`Drag Step ${stepIndex + 1}`}
                         onDragStart={(event) => startStepDrag(event, step.position)}
                         onDragEnd={finishDrag}
-                        onPointerDown={(event) => handleTouchDragStart(
+                        onPointerDown={(event) => pointerDrag.start(
                           event,
                           { kind: 'step', stepPosition: step.position },
+                          `Step ${stepIndex + 1}`,
                         )}
-                        onPointerMove={handleTouchDragMove}
-                        onPointerUp={handleTouchDragEnd}
-                        onPointerCancel={(event) => { if (event.pointerType !== 'mouse') finishDrag(); }}
+                        onPointerMove={pointerDrag.move}
+                        onPointerUp={pointerDrag.end}
+                        onPointerCancel={pointerDrag.cancel}
+                        onLostPointerCapture={pointerDrag.cancel}
                         onKeyDown={(event) => {
                           if (event.key === 'ArrowUp' && step.position > 0) {
                             event.preventDefault();

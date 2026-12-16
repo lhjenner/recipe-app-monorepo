@@ -250,6 +250,40 @@
   cursor: grabbing;
 }
 
+.recipe-authoring-item[data-dragging],
+.recipe-authoring-step-container[data-dragging] {
+  opacity: 0.55;
+}
+
+.recipe-authoring-drag-preview {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 180px;
+  max-height: 52px;
+  padding: 10px;
+  overflow: hidden;
+  border: 2px solid var(--color-link);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 4px 12px var(--color-card-shadow);
+  pointer-events: none;
+}
+
+.recipe-authoring-drag-preview svg {
+  width: 20px;
+  flex-shrink: 0;
+}
+
+.recipe-authoring-drag-preview span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .recipe-authoring-item-grid > .recipe-authoring-drag-handle {
   align-self: end;
 }
