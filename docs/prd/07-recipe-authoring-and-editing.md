@@ -126,7 +126,7 @@ These are current implementation observations, not claims that Recipe authoring 
 
 - `/recipes/new` renders the create form with one empty Step and an empty Ingredient placeholder. It does not create a database record until Save succeeds.
 - `/recipes/:id/edit` renders the edit form for an active Recipe. It loads current Recipe data and the Recipe concurrency version. Invalid IDs and inaccessible, archived, or missing Recipes show an explicit not-found state.
-- Recipe View provides an Edit link/button. On mobile it is at the top-right of the Back to recipes row; on desktop it is to the right of the Recipe name.
+- Recipe View provides an Edit link/button. On mobile it is at the top-right of the Back to recipes row; on desktop it follows the Recipe name and stays at the top-right when the name wraps.
 - Add and edit use the same form controls and validation, with distinct page titles and submit labels.
 - Cancel from Add returns to the captured internal page from which Add Recipe was opened. If `/recipes/new` is opened directly without a return location, fall back to `/recipes`.
 - Cancel from Edit returns to `/recipes/{id}` for the Recipe being edited, regardless of how the edit route was opened.

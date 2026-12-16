@@ -61,6 +61,66 @@ test('shows the back link only on mobile and gives tags a primary-colour border'
   await expect(badge).toHaveCSS('background-color', 'rgb(238, 241, 237)');
 });
 
+test('places Edit beside short desktop titles and at the top of wrapped titles', async ({ page }) => {
+  const details = { [recipeId]: { ...recipeDetail, name: 'Soup' } };
+  await mockRecipeApi(page, { details });
+  for (const width of [701, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const name of [
+      'Soup',
+      'Extraordinary '.repeat(12).trim(),
+      'Superlong'.repeat(20),
+    ]) {
+      details[recipeId] = { ...recipeDetail, name };
+      await page.goto(`/recipes/${recipeId}`);
+      const title = page.getByRole('heading', { level: 1 });
+      const edit = page.getByRole('link', { name: 'Edit', exact: true });
+      const image = page.locator('.recipe-image-frame');
+      await expect(edit).toBeInViewport();
+      await expect(edit).toHaveAttribute('href', `/recipes/${recipeId}/edit`);
+      const [titleBox, editBox, imageBox] = await Promise.all([
+        title.boundingBox(), edit.boundingBox(), image.boundingBox(),
+      ]);
+      expect(titleBox).not.toBeNull();
+      expect(editBox).not.toBeNull();
+      expect(imageBox).not.toBeNull();
+      expect(editBox!.x).toBeGreaterThanOrEqual(titleBox!.x + titleBox!.width);
+      expect(editBox!.x - (titleBox!.x + titleBox!.width)).toBeLessThanOrEqual(16);
+      expect(editBox!.x + editBox!.width).toBeLessThanOrEqual(imageBox!.x);
+      expect(Math.abs(editBox!.y - titleBox!.y)).toBeLessThan(5);
+      if (name !== 'Soup') {
+        const lineHeight = await title.evaluate((element) => Number.parseFloat(getComputedStyle(element).lineHeight));
+        expect(titleBox!.height).toBeGreaterThan(lineHeight * 1.5);
+        const headingBox = await page.locator('.recipe-heading').boundingBox();
+        expect(editBox!.x + editBox!.width).toBeCloseTo(headingBox!.x + headingBox!.width, 1);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+  }
+  await page.getByRole('link', { name: 'Edit', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/recipes/${recipeId}/edit$`));
+});
+
+test('keeps Edit beside Back to recipes on mobile', async ({ page }) => {
+  await mockRecipeApi(page);
+  for (const width of [320, 700]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/recipes/${recipeId}`);
+    const back = page.getByRole('link', { name: 'Back to recipes' });
+    const edit = page.getByRole('link', { name: 'Edit', exact: true });
+    await expect(edit).toBeInViewport();
+    const [backBox, editBox, titleBox] = await Promise.all([
+      back.boundingBox(), edit.boundingBox(), page.getByRole('heading', { level: 1 }).boundingBox(),
+    ]);
+    expect(backBox).not.toBeNull();
+    expect(editBox).not.toBeNull();
+    expect(titleBox).not.toBeNull();
+    expect(editBox!.x).toBeGreaterThan(backBox!.x + backBox!.width);
+    expect(Math.abs(editBox!.y + editBox!.height / 2 - backBox!.y - backBox!.height / 2)).toBeLessThan(1);
+    expect(titleBox!.y).toBeGreaterThanOrEqual(editBox!.y + editBox!.height);
+  }
+});
+
 for (const width of [375, 1280]) {
   test(`returns to Recipe List from the header after scrolling at ${width}px`, async ({ page }) => {
     await mockRecipeApi(page, {
