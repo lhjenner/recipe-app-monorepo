@@ -9,6 +9,8 @@ export interface ConfirmDialogProps {
   confirmLabel: string;
   cancelLabel?: string;
   tone?: ConfirmTone;
+  disabled?: boolean;
+  alternativeAction?: { label: string; onClick: () => void };
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -20,6 +22,8 @@ function ConfirmDialog({
   confirmLabel,
   cancelLabel = 'Cancel',
   tone = 'primary',
+  disabled = false,
+  alternativeAction,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -28,12 +32,12 @@ function ConfirmDialog({
   const titleId = useId();
   const messageId = useId();
   const cancelButton = (
-    <button ref={cancelRef} className="btn btn-danger-secondary" type="button" onClick={onCancel}>
+    <button ref={cancelRef} className="btn btn-danger-secondary" type="button" onClick={onCancel} disabled={disabled}>
       {cancelLabel}
     </button>
   );
   const confirmButton = (
-    <button className={`btn btn-${tone}`} type="button" onClick={onConfirm}>
+    <button className={`btn btn-${tone}`} type="button" onClick={onConfirm} disabled={disabled}>
       {confirmLabel}
     </button>
   );
@@ -55,16 +59,16 @@ function ConfirmDialog({
   return (
     <dialog
       ref={dialogRef}
-      className="confirm-dialog"
+      className={`confirm-dialog${alternativeAction ? ' confirm-dialog-with-alternative' : ''}`}
       aria-labelledby={titleId}
       aria-describedby={message ? messageId : undefined}
       onCancel={(event) => {
         // Escape: let the owner decide, so the open prop stays the source of truth.
         event.preventDefault();
-        onCancel();
+        if (!disabled) onCancel();
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) {
+        if (!disabled && event.target === event.currentTarget) {
           onCancel();
         }
       }}
@@ -75,6 +79,11 @@ function ConfirmDialog({
         <div className="confirm-dialog-actions">
           {confirmButton}
           {cancelButton}
+          {alternativeAction && (
+            <button className="btn btn-danger" type="button" onClick={alternativeAction.onClick} disabled={disabled}>
+              {alternativeAction.label}
+            </button>
+          )}
         </div>
       </div>
     </dialog>

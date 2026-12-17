@@ -16,6 +16,7 @@ interface LookupTypeaheadProps {
   onChange: (id: string | null, name: string) => void;
   onCommit?: (value: string) => void;
   onCreate?: (name: string) => Promise<LookupValue>;
+  onNavigateCreate?: () => void;
 }
 
 function normalize(value: string) {
@@ -35,6 +36,7 @@ function LookupTypeahead({
   onChange,
   onCommit,
   onCreate,
+  onNavigateCreate,
 }: LookupTypeaheadProps) {
   const inputId = useId();
   const listId = useId();
@@ -52,7 +54,8 @@ function LookupTypeahead({
   const visibleOptions = showAll || !query
     ? options
     : options.filter((option) => normalize(option.name).includes(query));
-  const expanded = isOpen && !disabled && visibleOptions.length > 0;
+  const createOffset = onNavigateCreate ? 1 : 0;
+  const expanded = isOpen && !disabled && (visibleOptions.length > 0 || createOffset > 0);
   const optionId = (index: number) => `${listId}-option-${index}`;
 
   useEffect(() => {
@@ -64,7 +67,7 @@ function LookupTypeahead({
   function open() {
     // Opening from the chevron or keyboard lists everything, like a native select.
     setShowAll(true);
-    setActiveIndex(selected ? options.indexOf(selected) : -1);
+    setActiveIndex(selected ? options.indexOf(selected) + createOffset : -1);
     setIsOpen(true);
   }
 
@@ -79,14 +82,18 @@ function LookupTypeahead({
       if (!expanded) {
         open();
       } else {
-        setActiveIndex((index) => Math.min(index + 1, visibleOptions.length - 1));
+        setActiveIndex((index) => Math.min(index + 1, visibleOptions.length + createOffset - 1));
       }
     } else if (event.key === 'ArrowUp' && expanded) {
       event.preventDefault();
       setActiveIndex((index) => Math.max(index - 1, 0));
     } else if (event.key === 'Enter' && expanded && activeIndex >= 0) {
       event.preventDefault();
-      choose(visibleOptions[activeIndex]);
+      if (onNavigateCreate && activeIndex === 0) {
+        onNavigateCreate();
+      } else {
+        choose(visibleOptions[activeIndex - createOffset]);
+      }
     } else if (event.key === 'Enter' && onCommit && value.trim()) {
       event.preventDefault();
       onCommit(formatValue(value));
@@ -175,15 +182,30 @@ function LookupTypeahead({
           />
           {expanded && (
             <ul id={listId} className="combobox-listbox" role="listbox" aria-label={accessibleLabel}>
+              {onNavigateCreate && (
+                <li
+                  id={optionId(0)}
+                  className={activeIndex === 0
+                    ? 'combobox-option combobox-option-create is-active'
+                    : 'combobox-option combobox-option-create'}
+                  role="option"
+                  aria-selected={false}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onMouseEnter={() => setActiveIndex(0)}
+                  onClick={onNavigateCreate}
+                >
+                  New Ingredient
+                </li>
+              )}
               {visibleOptions.map((option, index) => (
                 <li
-                  id={optionId(index)}
+                  id={optionId(index + createOffset)}
                   key={option.id}
-                  className={index === activeIndex ? 'combobox-option is-active' : 'combobox-option'}
+                  className={index + createOffset === activeIndex ? 'combobox-option is-active' : 'combobox-option'}
                   role="option"
                   aria-selected={option.id === selected?.id}
                   onMouseDown={(event) => event.preventDefault()}
-                  onMouseEnter={() => setActiveIndex(index)}
+                  onMouseEnter={() => setActiveIndex(index + createOffset)}
                   onClick={() => choose(option)}
                 >
                   {formatValue(option.name)}
