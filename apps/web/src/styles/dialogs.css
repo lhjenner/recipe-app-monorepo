@@ -8,6 +8,10 @@
   box-shadow: 0 16px 40px var(--color-card-shadow);
 }
 
+.confirm-dialog-with-alternative {
+  width: min(calc(100vw - 32px), 520px);
+}
+
 .confirm-dialog[open] {
   animation: confirm-dialog-in 150ms ease-out both;
 }
@@ -56,6 +60,18 @@
   .grocery-entry-actions.confirmation-actions button {
     width: auto;
     flex: 1;
+  }
+}
+
+@media (max-width: 520px) {
+  .confirm-dialog-with-alternative .confirm-dialog-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .confirm-dialog-with-alternative .confirm-dialog-actions button {
+    width: 100%;
+    flex: none;
   }
 }
 

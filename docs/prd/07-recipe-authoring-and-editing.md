@@ -88,7 +88,7 @@ These are current implementation observations, not claims that Recipe authoring 
 | D11 | Creating an Ingredient opens the full Ingredient Maintenance editor on its dedicated route. Returning to the Recipe form preserves its draft and selects the newly created Ingredient in the initiating Item. |
 | D12 | Future legacy imports remain supported. After an app-side Recipe content edit, the entire imported Recipe is protected from later source updates; imports must report it as skipped/conflicted, not merge or overwrite it. Untouched imported Recipes remain eligible for reviewed updates. |
 | D13 | Step containers are accordions, expanded by default. Each Step has its own Add step and Delete step actions at the top-right. Adding from a Step inserts the new Step immediately below it. |
-| D14 | Cancel Add returns to the page from which the user opened Add Recipe. Cancel Edit returns to the Recipe View from which that Recipe was edited. |
+| D14 | Cancel Add returns to the page from which the user opened Add Recipe, except that an Edit Recipe origin returns to Home. Cancel Edit returns to the Recipe View from which that Recipe was edited. |
 | D15 | A Step may contain Ingredient/Heading/Note Items without instructions, instructions without Items, or both. Neither content type requires the other. |
 | D16 | Tags use suggestions from existing Recipe tags, but a user may enter a value that is not suggested. Once saved, that value is available as a suggestion on a later authoring session. |
 | D17 | The Ingredient Item unit field is a native dropdown populated with distinct unit values already used by the signed-in user's Recipes. |
@@ -128,11 +128,11 @@ These are current implementation observations, not claims that Recipe authoring 
 - `/recipes/:id/edit` renders the edit form for an active Recipe. It loads current Recipe data and the Recipe concurrency version. Invalid IDs and inaccessible, archived, or missing Recipes show an explicit not-found state.
 - Recipe View provides an Edit link/button to the left of Add to Grocery List, below any tags, on mobile and desktop.
 - Add and edit use the same form controls and validation, with distinct page titles and submit labels.
-- Cancel from Add returns to the captured internal page from which Add Recipe was opened. If `/recipes/new` is opened directly without a return location, fall back to `/recipes`.
+- Cancel from Add returns to the captured internal page from which Add Recipe was opened, or to Home if it was opened from an Edit Recipe page. If `/recipes/new` is opened directly without a return location, fall back to `/recipes`.
 - Cancel from Edit returns to `/recipes/{id}` for the Recipe being edited, regardless of how the edit route was opened.
 - Save writes the Recipe and navigates to `/recipes/{id}`. Save and continue editing writes the Recipe and remains on the authoring page.
 - If Save and continue editing creates a Recipe, switch the current form session to editing that returned Recipe ID/version (and replace the URL with `/recipes/{id}/edit`) so later saves update rather than create duplicates. After either save action, retain list navigation state for a later return to Recipe List.
-- If an unsaved form is dirty, Cancel or another route change requires explicit discard confirmation. Returning from Ingredient Maintenance is not a Recipe cancellation and must preserve the draft.
+- Before Cancel, another route change, or sign-out, a dirty form offers Save changes, Cancel, or Discard changes; a clean form asks for confirmation before leaving. Saving follows the usual validation and empty-Step review before continuing to the requested destination. The Ingredient Maintenance detour and its return are not Recipe cancellations and must preserve the draft.
 
 ### Fields and content
 
@@ -188,7 +188,7 @@ These are current implementation observations, not claims that Recipe authoring 
 
 ### Creating an Ingredient from a Recipe
 
-- An unselected Ingredient Item offers a Create Ingredient action.
+- An Ingredient Item's dropdown offers New Ingredient as its first option, including when the list is filtered.
 - The action navigates to the existing full Ingredient Maintenance create route and retains the current Recipe draft, including metadata, unsaved changes, ordering, and the initiating Item location.
 - On successful Ingredient creation, return to the Recipe form and select the new Ingredient in that Item.
 - If Ingredient creation fails or is cancelled, return to the Recipe draft without losing it. Do not insert a partially created or unlinked Ingredient Item.
@@ -199,7 +199,7 @@ These are current implementation observations, not claims that Recipe authoring 
 - Create and edit provide explicit Save and Save and continue editing actions. Both write to the database; the first navigates to Recipe View and the second remains in the editor.
 - Field validation errors are shown beside the relevant field and do not clear the form.
 - Network, API, and concurrency failures are surfaced explicitly; user input remains available to retry or copy.
-- Navigating away from a dirty form prompts the user to keep editing or discard changes. The discard action uses the shared confirmation dialog.
+- Navigating away from a dirty form offers to save, keep editing, or discard changes. A clean form also requires confirmation. These prompts use the shared confirmation dialog.
 - A stale Recipe version returns a conflict. The UI explains that the Recipe changed elsewhere and offers a reload of the latest version; it must not silently overwrite either version.
 
 ## 7. Technical Requirements & Data Schema
@@ -273,7 +273,7 @@ Test types: Unit = focused xUnit/FluentAssertions or Vitest tests; BDD = Reqnrol
 | AC-16 | A Recipe has a Date Added value | It is edited, or a new Recipe is created | Existing Date Added is not client-editable or changed by edits; new Recipes receive a server-generated value | BDD + E2E |
 | AC-17 | A Recipe name is entered in mixed case | The user leaves the name field and saves | The form applies the shared title-case behavior on blur; the saved/displayed value matches what the user sees | Unit + E2E |
 | AC-18 | A create or edit form is valid | The user selects Save or Save and continue editing | Both actions persist; Save navigates to Recipe View, while Save and continue editing stays open and subsequent saves update the same Recipe | BDD + E2E |
-| AC-19 | A user cancels a dirty Add or Edit form | The cancellation is confirmed | Add returns to the page from which Add Recipe was opened; Edit returns to the Recipe View being edited; declining discard keeps the form and draft | E2E |
+| AC-19 | A user leaves an Add or Edit form | The user attempts to navigate away or cancel | A clean form requires confirmation; a dirty form offers save, cancel, or discard. Cancelling Add returns to its origin except that an Edit origin returns to Home; cancelling Edit returns to Recipe View. Dismissing the confirmation retains the form and draft | E2E |
 | AC-20 | Another client changes a Recipe after the edit form loads | The stale form is saved | The API returns `409`; the UI explains the conflict, preserves the user's input, and offers reload without silently overwriting the newer version | BDD + E2E |
 | AC-21 | A user submits a Step/Item ID belonging to another Recipe or owner | The update is attempted | The request is rejected and no foreign data is read, changed, or attached | BDD |
 | AC-22 | A Recipe edit changes a nutrition-fingerprinted Item field | The Recipe is saved and nutrition settings are reloaded | The existing nutrition workflow identifies stale source resolutions; unchanged Item IDs and valid resolutions are preserved | Unit + BDD |

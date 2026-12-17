@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Link, matchPath, Outlet, useLocation } from 'react-router-dom';
 import { useIsMobile } from '../shared/hooks/useIsMobile';
 import { getActiveNavigationItem, MOBILE_BREAKPOINT, navigationItems, type NavigationItem } from './navigation';
 import { AuthApiError } from '../features/auth/services/authApi';
@@ -10,11 +10,18 @@ interface AppShellProps {
   onLogout: () => Promise<void>;
 }
 
+export interface AppShellOutletContext {
+  logoutRequested: boolean;
+  confirmLogout: () => Promise<boolean>;
+  cancelLogout: () => void;
+}
+
 function AppShell({ onLogout }: AppShellProps) {
   const { pathname } = useLocation();
   const isMobile = useIsMobile();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
+  const [logoutRequested, setLogoutRequested] = useState(false);
   const [isFlyoutOpen, setIsFlyoutOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const flyoutRef = useRef<HTMLElement>(null);
@@ -30,13 +37,29 @@ function AppShell({ onLogout }: AppShellProps) {
 
     try {
       await onLogout();
+      return true;
     } catch (error) {
       setLogoutError(error instanceof AuthApiError
         ? error.message
         : 'Unable to log out. Please try again.');
+      return false;
     } finally {
       setIsLoggingOut(false);
     }
+  }
+
+  function requestLogout() {
+    if (pathname === '/recipes/new' || matchPath('/recipes/:id/edit', pathname)) {
+      setLogoutRequested(true);
+    } else {
+      void handleLogout();
+    }
+  }
+
+  async function confirmLogout() {
+    const success = await handleLogout();
+    setLogoutRequested(false);
+    return success;
   }
 
   function closeFlyout(restoreFocus = true) {
@@ -176,7 +199,7 @@ function AppShell({ onLogout }: AppShellProps) {
                       })}
                     </ul>
                   </nav>
-                  <button className="btn btn-danger flyout-logout" type="button" onClick={handleLogout} disabled={isLoggingOut}>
+                  <button className="btn btn-danger flyout-logout" type="button" onClick={requestLogout} disabled={isLoggingOut}>
                     {isLoggingOut ? 'Logging out…' : 'Log out'}
                   </button>
                   {logoutError && <p className="flyout-logout-error" role="alert">{logoutError}</p>}
@@ -211,13 +234,17 @@ function AppShell({ onLogout }: AppShellProps) {
                 })}
               </ul>
             </nav>
-            <button className="btn btn-danger app-logout" type="button" onClick={handleLogout} disabled={isLoggingOut}>
+            <button className="btn btn-danger app-logout" type="button" onClick={requestLogout} disabled={isLoggingOut}>
               {isLoggingOut ? 'Logging out…' : 'Log out'}
             </button>
             {logoutError && <p className="app-logout-error" role="alert">{logoutError}</p>}
           </header>
         )}
-      <Outlet />
+      <Outlet context={{
+        logoutRequested,
+        confirmLogout,
+        cancelLogout: () => setLogoutRequested(false),
+      } satisfies AppShellOutletContext} />
     </div>
   );
 }

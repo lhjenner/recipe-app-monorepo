@@ -65,8 +65,14 @@ test.describe('Navigation menu and stub pages', () => {
   test('AC-04 navigates to each destination and renders its titled page', async ({ page }) => {
     const navigation = page.getByRole('navigation', { name: 'Main' });
     for (const item of navigationItems) {
+      const leavingRecipeEditor = new URL(page.url()).pathname === '/recipes/new';
       await navigation.getByRole('link', { name: item.label, exact: true }).click();
 
+      if (leavingRecipeEditor) {
+        const dialog = page.getByRole('dialog', { name: 'Leave recipe editor?' });
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole('button', { name: 'Leave' }).click();
+      }
       await expect(page).toHaveURL(new RegExp(`${item.route}$`));
       await expect(page.getByRole('heading', { name: item.pageTitle, exact: true })).toBeVisible();
       await expect(page).toHaveTitle(`${item.pageTitle} – Recipe App`);

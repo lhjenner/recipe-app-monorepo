@@ -97,7 +97,7 @@
     grid-template-columns: minmax(0, 1fr) fit-content(40%);
     grid-template-areas:
       "source servings"
-      "times times";
+      "prep cook";
   }
 
   .recipe-metadata-source {
@@ -109,14 +109,11 @@
   }
 
   .recipe-metadata-prep {
-    grid-area: times;
-    width: calc((100% - 24px) / 2);
+    grid-area: prep;
   }
 
   .recipe-metadata-cook {
-    grid-area: times;
-    justify-self: end;
-    width: calc((100% - 24px) / 2);
+    grid-area: cook;
   }
 }
 

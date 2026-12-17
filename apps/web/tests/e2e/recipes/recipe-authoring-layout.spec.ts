@@ -14,6 +14,117 @@ async function setupEditor(page: Page, ingredients: IngredientSummary[] = []) {
   await expect(page.getByRole('heading', { name: 'Add Recipe' })).toBeVisible();
 }
 
+async function setupIngredientMaintenanceLookups(page: Page) {
+  await page.route('**/api/supermarkets', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/categories', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/departments', (route) => route.fulfill({ json: [] }));
+}
+
+test('creates an Ingredient without losing the Recipe draft', async ({ page }) => {
+  await setupEditor(page);
+  await setupIngredientMaintenanceLookups(page);
+  await page.getByLabel('Recipe name').fill('Red soup');
+  await page.getByLabel('Quantity').fill('2');
+
+  await page.getByRole('combobox', { name: 'Ingredient for item 1 in step 1' }).click();
+  await page.getByRole('option', { name: 'New Ingredient' }).click();
+  await expect(page.getByRole('heading', { name: 'Add Ingredient' })).toBeVisible();
+
+  await page.route('**/api/ingredients', async (route) => {
+    if (route.request().method() !== 'POST') {
+      await route.fallback();
+      return;
+    }
+    await route.fulfill({
+      status: 201,
+      json: {
+        id: '019a0000-0000-7000-8000-000000000099',
+        name: 'Red Onion',
+        categoryId: null,
+        categoryName: null,
+        excludeFromGroceryList: false,
+        nutrition: null,
+        nutritionSource: null,
+        nutritionUpdatedAtUtc: null,
+        createdAtUtc: '2026-10-25T00:00:00Z',
+        updatedAtUtc: '2026-10-25T00:00:00Z',
+        archivedAtUtc: null,
+        version: 1,
+        storeMappings: [],
+        productLinks: [],
+      },
+    });
+  });
+
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Red onion');
+  await page.getByRole('button', { name: 'Save ingredient' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Add Recipe' })).toBeVisible();
+  await expect(page.getByLabel('Recipe name')).toHaveValue('Red Soup');
+  await expect(page.getByLabel('Quantity')).toHaveValue('2');
+  await expect(page.getByRole('combobox', { name: 'Ingredient for item 1 in step 1' }))
+    .toHaveValue('Red Onion');
+});
+
+test('cancels or fails Ingredient creation and preserves the Recipe draft', async ({ page }) => {
+  await setupEditor(page);
+  await setupIngredientMaintenanceLookups(page);
+  await page.getByLabel('Recipe name').fill('Draft soup');
+  await page.getByRole('combobox', { name: 'Ingredient for item 1 in step 1' }).click();
+  await page.getByRole('option', { name: 'New Ingredient' }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('heading', { name: 'Add Recipe' })).toBeVisible();
+  await expect(page.getByLabel('Recipe name')).toHaveValue('Draft Soup');
+
+  await page.getByRole('combobox', { name: 'Ingredient for item 1 in step 1' }).click();
+  await page.getByRole('option', { name: 'New Ingredient' }).click();
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Failed onion');
+  await page.route('**/api/ingredients', async (route) => {
+    if (route.request().method() === 'POST') {
+      await route.fulfill({
+        status: 400,
+        json: { title: 'Ingredient could not be created', errors: {} },
+      });
+    } else {
+      await route.fallback();
+    }
+  });
+  await page.getByRole('button', { name: 'Save ingredient' }).click();
+  await expect(page.getByRole('heading', { name: 'Add Recipe' })).toBeVisible();
+  await expect(page.getByLabel('Recipe name')).toHaveValue('Draft Soup');
+  await expect(page.getByText('Ingredient could not be created')).toBeVisible();
+});
+
+test('offers New Ingredient first for filtered and selected Ingredients with keyboard access', async ({ page }) => {
+  await setupEditor(page, [ingredient('red onion'), ingredient('carrot')]);
+  await setupIngredientMaintenanceLookups(page);
+  const field = page.getByRole('combobox', { name: 'Ingredient for item 1 in step 1' });
+  const list = page.getByRole('listbox', { name: 'Ingredient for item 1 in step 1' });
+
+  await field.click();
+  await expect(list.getByRole('option')).toHaveText(['New Ingredient', 'Red Onion', 'Carrot']);
+  const newOption = list.getByRole('option', { name: 'New Ingredient' });
+  const normalOption = list.getByRole('option', { name: 'Red Onion' });
+  expect(await newOption.evaluate((element) => getComputedStyle(element).color))
+    .not.toBe(await normalOption.evaluate((element) => getComputedStyle(element).color));
+
+  await field.fill('onion');
+  await expect(list.getByRole('option')).toHaveText(['New Ingredient', 'Red Onion']);
+  await field.press('ArrowDown');
+  await field.press('ArrowDown');
+  await field.press('Enter');
+  await expect(field).toHaveValue('Red Onion');
+  await field.click();
+  await expect(list.getByRole('option').first()).toHaveText('New Ingredient');
+
+  await field.fill('not found');
+  await expect(list.getByRole('option')).toHaveText(['New Ingredient']);
+  await field.press('ArrowDown');
+  await expect(field).toHaveAttribute('aria-activedescendant', await newOption.getAttribute('id') ?? '');
+  await field.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Add Ingredient' })).toBeVisible();
+});
+
 test('selected Ingredient names remain title cased without changing typed input', async ({ page }) => {
   await setupEditor(page, [ingredient('red onion')]);
   const field = page.getByRole('combobox', { name: 'Ingredient for item 1 in step 1' });
@@ -1419,5 +1530,5 @@ test('editing an existing item-free step shows an empty ingredient without alter
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(page.getByLabel('Recipe name')).toHaveValue('Edited soup');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Discard unsaved changes?' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Save changes before leaving?' })).toBeVisible();
 });

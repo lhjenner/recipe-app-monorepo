@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { matchPath, useBlocker, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
+import type { AppShellOutletContext } from '../../../app/AppShell';
 import PageTitle from '../../../shared/components/PageTitle';
 import ConfirmDialog from '../../../shared/components/ConfirmDialog';
 import IconButton from '../../../shared/components/IconButton';
@@ -8,6 +9,10 @@ import { useIsMobile } from '../../../shared/hooks/useIsMobile';
 import LookupTypeahead from '../../ingredients/components/LookupTypeahead';
 import { getIngredientList, type LookupValue } from '../../ingredients/services/ingredientsApi';
 import { toTitleCase } from '../../../shared/utils/titleCase';
+import {
+  getRecipeIngredientReturnResult,
+  type RecipeIngredientReturnTarget,
+} from '../../../shared/utils/recipeIngredientReturn';
 import AutoExpandingInstructions from '../components/AutoExpandingInstructions';
 import RecipeItemActions from '../components/RecipeItemActions';
 import RecipeDragPreview from '../components/RecipeDragPreview';
@@ -98,12 +103,47 @@ function normalizeForm(form: EditorForm): EditorForm {
   };
 }
 
+function applyIngredientReturn(
+  form: EditorForm,
+  target: RecipeIngredientReturnTarget,
+  created: { id?: string; name?: string } | null,
+): EditorForm {
+  if (!created?.id || !created.name) {
+    return form;
+  }
+  return {
+    ...form,
+    steps: form.steps.map((step, stepIndex) => {
+      if (stepIndex !== target.stepPosition && step.position !== target.stepPosition) {
+        return step;
+      }
+      return {
+        ...step,
+        items: step.items.map((item, itemIndex) => {
+          const matchesLocation = itemIndex === target.itemPosition
+            || item.position === target.itemPosition;
+          const matchesIdentity = target.itemId ? item.id === target.itemId : matchesLocation;
+          if (!matchesIdentity) {
+            return item;
+          }
+          return {
+            ...item,
+            ingredientId: created.id!,
+            text: created.name!,
+          };
+        }),
+      };
+    }),
+  };
+}
+
 function RecipeEditorPage() {
   const { id } = useParams<{ id: string }>();
   const isEdit = Boolean(id);
   const isMobile = useIsMobile();
   const location = useLocation();
   const navigate = useNavigate();
+  const { logoutRequested, confirmLogout, cancelLogout } = useOutletContext<AppShellOutletContext>();
   const [form, setForm] = useState<EditorForm>(blankForm);
   const [baseline, setBaseline] = useState(blankForm);
   const [tagOptions, setTagOptions] = useState<LookupValue[]>([]);
@@ -117,8 +157,8 @@ function RecipeEditorPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [isSaving, setIsSaving] = useState(false);
   const [emptyStepReview, setEmptyStepReview] = useState(false);
+  const [saveOnLeave, setSaveOnLeave] = useState(false);
   const [recoveryOffer, setRecoveryOffer] = useState<{ form: EditorForm; pendingTag: string } | null>(null);
-  const [discardOpen, setDiscardOpen] = useState(false);
   const [draftReturnTo, setDraftReturnTo] = useState('/recipes');
   const [dragging, setDragging] = useState<RecipeDrag | null>(null);
   const { target: dropTarget, completed: dropComplete, updateTarget, setCompleted } = useRecipeDropFeedback();
@@ -127,6 +167,7 @@ function RecipeEditorPage() {
   const draftKey = `recipe-authoring:${id ?? 'new'}`;
   const originState = (location.state as { returnTo?: string } | null)?.returnTo;
   const addReturnTo = originState ?? draftReturnTo;
+  const ingredientReturnResult = getRecipeIngredientReturnResult(location.state);
 
   const dirty = useMemo(
     () => JSON.stringify(form) !== JSON.stringify(baseline) || Boolean(pendingTag.trim()),
@@ -134,7 +175,7 @@ function RecipeEditorPage() {
   );
 
   const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) => dirty && !allowNavigation.current
+    ({ currentLocation, nextLocation }) => !allowNavigation.current
       && currentLocation.pathname !== nextLocation.pathname,
   );
 
@@ -149,40 +190,83 @@ function RecipeEditorPage() {
         setTagOptions(options.tags.map((name: string, index: number) => ({ id: `tag-${index}`, name })));
         setSourceOptions(options.sources.map((name, index) => ({ id: `source-${index}`, name })));
         setUnitOptions(options.units);
-        setIngredientOptions(ingredients.items.map((ingredient: { id: string; name: string }) => ({
+        const nextIngredientOptions = ingredients.items.map((ingredient: { id: string; name: string }) => ({
           id: ingredient.id,
           name: ingredient.name,
-        })));
-        if (edit) {
-          const next = fromEdit(edit);
-          setForm(next);
-          setBaseline(next);
-        } else {
-          const next = blankForm();
-          setForm(next);
-          setBaseline(next);
+        }));
+        if (ingredientReturnResult?.status === 'created'
+          && ingredientReturnResult.ingredientId
+          && ingredientReturnResult.ingredientName
+          && !nextIngredientOptions.some((option) => option.id === ingredientReturnResult.ingredientId)) {
+          nextIngredientOptions.push({
+            id: ingredientReturnResult.ingredientId,
+            name: ingredientReturnResult.ingredientName,
+          });
         }
+        setIngredientOptions(nextIngredientOptions);
+
+        const next = edit ? fromEdit(edit) : blankForm();
+        setBaseline(next);
+        setForm(next);
+
         const stored = sessionStorage.getItem(draftKey);
         if (stored) {
           try {
             const parsed = JSON.parse(stored) as { form?: EditorForm; pendingTag?: string; addReturnTo?: string };
             if (parsed.form) {
-              setRecoveryOffer({
-                form: {
-                  ...parsed.form,
-                  steps: parsed.form.steps.map((step) => ({
-                    ...step,
-                    items: step.items.length === 0 ? [blankIngredient()] : step.items,
-                  })),
-                },
-                pendingTag: parsed.pendingTag ?? '',
-              });
+              const parsedForm: EditorForm = {
+                ...parsed.form,
+                steps: parsed.form.steps.map((step) => ({
+                  ...step,
+                  items: step.items.length === 0 ? [blankIngredient()] : step.items,
+                })),
+              };
               if (parsed.addReturnTo) {
                 setDraftReturnTo(parsed.addReturnTo);
+              }
+              if (ingredientReturnResult) {
+                const returnedForm = applyIngredientReturn(
+                  parsedForm,
+                  ingredientReturnResult.target,
+                  ingredientReturnResult.status === 'created'
+                    ? {
+                      id: ingredientReturnResult.ingredientId,
+                      name: ingredientReturnResult.ingredientName,
+                    }
+                    : null,
+                );
+                setForm(returnedForm);
+                setPendingTag(parsed.pendingTag ?? '');
+                if (ingredientReturnResult.status === 'failure') {
+                  setSaveError(ingredientReturnResult.message ?? 'Ingredient creation failed. The recipe draft was preserved.');
+                } else if (ingredientReturnResult.status === 'cancelled') {
+                  setAnnouncement('Ingredient creation cancelled. The recipe draft was preserved.');
+                }
+              } else {
+                setRecoveryOffer({
+                  form: parsedForm,
+                  pendingTag: parsed.pendingTag ?? '',
+                });
               }
             }
           } catch {
             sessionStorage.removeItem(draftKey);
+          }
+        } else if (ingredientReturnResult) {
+          setForm(applyIngredientReturn(
+            next,
+            ingredientReturnResult.target,
+            ingredientReturnResult.status === 'created'
+              ? {
+                id: ingredientReturnResult.ingredientId,
+                name: ingredientReturnResult.ingredientName,
+              }
+              : null,
+          ));
+          if (ingredientReturnResult.status === 'failure') {
+            setSaveError(ingredientReturnResult.message ?? 'Ingredient creation failed. The recipe draft was preserved.');
+          } else if (ingredientReturnResult.status === 'cancelled') {
+            setAnnouncement('Ingredient creation cancelled. The recipe draft was preserved.');
           }
         }
         setLoading(false);
@@ -307,6 +391,29 @@ function RecipeEditorPage() {
             .map((item, position) => ({ ...item, position })),
         }),
     }));
+  }
+
+  function createIngredientFromItem(stepPosition: number, itemPosition: number) {
+    const item = form.steps.find((step) => step.position === stepPosition)
+      ?.items.find((candidate) => candidate.position === itemPosition);
+    sessionStorage.setItem(draftKey, JSON.stringify({
+      form,
+      pendingTag,
+      addReturnTo,
+      timestamp: Date.now(),
+    }));
+    allowNavigation.current = true;
+    navigate('/ingredient-maintenance/new', {
+      state: {
+        recipeIngredientReturn: {
+          returnTo: `${location.pathname}${location.search}${location.hash}`,
+          stepPosition,
+          itemPosition,
+          itemId: item?.id ?? null,
+        } satisfies RecipeIngredientReturnTarget,
+      },
+    });
+    allowNavigation.current = false;
   }
 
   function moveStep(stepPosition: number, destinationPosition: number) {
@@ -470,7 +577,7 @@ function RecipeEditorPage() {
     ));
   }
 
-  async function persist(saveAndContinue: boolean, removeEmptySteps = false) {
+  async function persist(saveAndContinue: boolean, removeEmptySteps = false, leaving = false) {
     if (isSaving) return;
     setIsSaving(true);
     setSaveError('');
@@ -528,6 +635,11 @@ function RecipeEditorPage() {
       setBaseline(fromEdit(saved));
       setPendingTag('');
       setEmptyStepReview(false);
+      setSaveOnLeave(false);
+      if (leaving) {
+        await finishLeaving();
+        return;
+      }
       if (saveAndContinue && isEdit) {
         return;
       }
@@ -539,6 +651,11 @@ function RecipeEditorPage() {
       }
       allowNavigation.current = false;
     } catch (error: unknown) {
+      if (leaving) {
+        cancelPendingNavigation();
+        setEmptyStepReview(false);
+        setSaveOnLeave(false);
+      }
       if (error instanceof Error) {
         setSaveError(error.message);
         if ('fieldErrors' in error && typeof error.fieldErrors === 'object') {
@@ -564,20 +681,52 @@ function RecipeEditorPage() {
     void persist(false);
   }
 
-  async function cancel() {
-    if (dirty) {
-      setDiscardOpen(true);
+  function saveBeforeLeaving() {
+    if (recoveryOffer) {
+      cancelPendingNavigation();
+      setSaveError('Restore or discard the recovered draft before saving.');
       return;
     }
-    discardAndExit();
+    if (form.steps.some(isEmptyStep)) {
+      setSaveOnLeave(true);
+      setEmptyStepReview(true);
+      return;
+    }
+    void persist(false, false, true);
   }
 
-  function discardAndExit() {
-    sessionStorage.removeItem(draftKey);
-    setDiscardOpen(false);
-    allowNavigation.current = true;
-    navigate(isEdit && id ? `/recipes/${id}` : addReturnTo);
-    allowNavigation.current = false;
+  function cancelPendingNavigation() {
+    if (blocker.state === 'blocked') blocker.reset();
+    if (logoutRequested) cancelLogout();
+  }
+
+  async function finishLeaving() {
+    if (logoutRequested) {
+      allowNavigation.current = true;
+      if (await confirmLogout()) {
+        sessionStorage.removeItem(draftKey);
+      } else {
+        allowNavigation.current = false;
+      }
+    } else if (blocker.state === 'blocked') {
+      sessionStorage.removeItem(draftKey);
+      blocker.proceed();
+    }
+  }
+
+  async function leaveWithoutSaving() {
+    setIsSaving(true);
+    try {
+      await finishLeaving();
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  function cancel() {
+    const originPath = addReturnTo.split(/[?#]/, 1)[0];
+    const addCancelTarget = matchPath('/recipes/:id/edit', originPath) ? '/home' : addReturnTo;
+    navigate(isEdit && id ? `/recipes/${id}` : addCancelTarget);
   }
 
   function restoreDraft() {
@@ -739,13 +888,17 @@ function RecipeEditorPage() {
                   <h2>Empty steps found</h2>
                   <p>Choose how to save the empty Steps.</p>
                   <div className="recipe-authoring-actions">
-                    <button className="btn btn-primary" type="button" disabled={isSaving} onClick={() => void persist(false, true)}>
+                    <button className="btn btn-primary" type="button" disabled={isSaving} onClick={() => void persist(false, true, saveOnLeave)}>
                       Save and remove empty Steps
                     </button>
-                    <button className="btn btn-secondary" type="button" disabled={isSaving} onClick={() => void persist(false)}>
+                    <button className="btn btn-secondary" type="button" disabled={isSaving} onClick={() => void persist(false, false, saveOnLeave)}>
                       Save and keep empty Steps
                     </button>
-                    <button className="btn btn-danger-secondary" type="button" onClick={() => setEmptyStepReview(false)}>
+                    <button className="btn btn-danger-secondary" type="button" disabled={isSaving} onClick={() => {
+                      setEmptyStepReview(false);
+                      if (saveOnLeave) cancelPendingNavigation();
+                      setSaveOnLeave(false);
+                    }}>
                       Return to editing
                     </button>
                   </div>
@@ -833,6 +986,7 @@ function RecipeEditorPage() {
                                     ingredientId,
                                     text: name,
                                   })}
+                                  onNavigateCreate={() => createIngredientFromItem(step.position, item.position)}
                                 />
                                 <label className="recipe-authoring-field recipe-authoring-item-quantity">
                                   <span>Quantity</span>
@@ -949,7 +1103,7 @@ function RecipeEditorPage() {
                 <button className="btn btn-secondary" type="button" disabled={isSaving} onClick={() => save(false)}>
                   Save and continue editing
                 </button>
-                <button className="btn btn-danger-secondary" type="button" onClick={() => void cancel()}>
+                <button className="btn btn-danger-secondary" type="button" disabled={isSaving} onClick={cancel}>
                   Cancel
                 </button>
               </div>
@@ -957,26 +1111,20 @@ function RecipeEditorPage() {
           )}
         </section>
       </main>
-      <ConfirmDialog
-        open={discardOpen}
-        title="Discard unsaved changes?"
-        message="Your unsaved recipe changes will be lost."
-        confirmLabel="Discard changes"
-        cancelLabel="Keep editing"
-        tone="danger"
-        onConfirm={discardAndExit}
-        onCancel={() => setDiscardOpen(false)}
-      />
-      {blocker.state === 'blocked' && (
+      {(blocker.state === 'blocked' || logoutRequested) && !saveOnLeave && (
         <ConfirmDialog
           open
-          title="Discard unsaved changes?"
-          message="Your unsaved recipe changes will be lost."
-          confirmLabel="Discard changes"
-          cancelLabel="Keep editing"
-          tone="danger"
-          onConfirm={() => blocker.proceed?.()}
-          onCancel={() => blocker.reset?.()}
+          title={dirty || recoveryOffer ? 'Save changes before leaving?' : 'Leave recipe editor?'}
+          message={dirty || recoveryOffer
+            ? 'Save your changes before leaving, or discard them.'
+            : 'Are you sure you want to leave the recipe editor?'}
+          confirmLabel={dirty || recoveryOffer ? 'Save changes' : 'Leave'}
+          disabled={isSaving}
+          alternativeAction={dirty || recoveryOffer
+            ? { label: 'Discard changes', onClick: () => void leaveWithoutSaving() }
+            : undefined}
+          onConfirm={dirty || recoveryOffer ? saveBeforeLeaving : () => void leaveWithoutSaving()}
+          onCancel={cancelPendingNavigation}
         />
       )}
     </>

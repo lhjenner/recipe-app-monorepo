@@ -60,6 +60,14 @@ select:disabled {
   cursor: default;
 }
 
+.combobox-option-create {
+  position: sticky;
+  top: 0;
+  background: var(--color-info-surface);
+  color: var(--color-info);
+  font-weight: 600;
+}
+
 .combobox-option.is-active {
   background: var(--color-option-highlight);
   color: var(--color-on-option-highlight);
