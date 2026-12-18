@@ -6,7 +6,7 @@
 - Epic: [#123 - Meal Planner](https://github.com/lhjenner/recipe-app-monorepo/issues/123).
 - Implementation stories: [#126 (S1)](https://github.com/lhjenner/recipe-app-monorepo/issues/126), [#125 (S2)](https://github.com/lhjenner/recipe-app-monorepo/issues/125), [#124 (S3)](https://github.com/lhjenner/recipe-app-monorepo/issues/124), [#127 (S4)](https://github.com/lhjenner/recipe-app-monorepo/issues/127), and [#128 (S5)](https://github.com/lhjenner/recipe-app-monorepo/issues/128). All are native sub-issues of #123 and are included in the Recipe App project.
 - Project: [Recipe App](https://github.com/users/lhjenner/projects/1); the epic and all five stories are included.
-- PRD pull request: To be linked when created.
+- PRD pull request: [#129 - Add Meal Planner PRD](https://github.com/lhjenner/recipe-app-monorepo/pull/129).
 - Depends on: [PRD01 - Authentication & Login](./01-authentication-and-login.md), [PRD02 - App Shell & Navigation](./02-app-shell-and-navigation.md), [PRD04 - Recipe Foundation & Browsing](./04-recipe-foundation-and-browsing.md), [PRD05 - Grocery List & Purchase History](./05-grocery-list-and-purchase-history.md), and [PRD07 - Recipe Authoring & Editing](./07-recipe-authoring-and-editing.md).
 - Each implementation issue and pull request should link this PRD and identify the acceptance criteria it addresses.
 - This PRD defines a new Meal Planner integration; PRD05's Meal Planner non-goal applies to PRD05 itself.
