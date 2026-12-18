@@ -24,6 +24,21 @@ public sealed class GroceryRecipeAdditionService(
         var fingerprint = GroceryCommandFingerprint.Compute(CommandType, new { recipeId, command });
         await using var database = await databaseFactory.CreateDbContextAsync(cancellationToken);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        if (command.MealPlanRecipeOccurrenceId is Guid occurrenceId)
+        {
+            var occurrence = await database.MealPlanRecipeOccurrences
+                .FromSqlInterpolated($"""
+                    SELECT * FROM "MealPlanRecipeOccurrences"
+                    WHERE "Id" = {occurrenceId}
+                        AND "OwnerUserId" = {ownerId}
+                        AND "RecipeId" = {recipeId}
+                    FOR KEY SHARE
+                    """)
+                .SingleOrDefaultAsync(cancellationToken);
+            if (occurrence is null)
+                return GroceryRecipeServiceSupport.NotFound();
+        }
+
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var list = await database.GroceryLists
             .SingleOrDefaultAsync(value => value.OwnerUserId == ownerId, cancellationToken);
@@ -115,6 +130,7 @@ public sealed class GroceryRecipeAdditionService(
             GroceryListId = list.Id,
             OwnerUserId = ownerId,
             RecipeId = recipe.Id,
+            MealPlanRecipeOccurrenceId = command.MealPlanRecipeOccurrenceId,
             RecipeNameSnapshot = recipe.Name,
             RecipeVersion = recipe.Version,
             AddedAtUtc = now

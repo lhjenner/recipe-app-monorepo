@@ -61,32 +61,10 @@ public sealed class GroceryRecipeRemovalService(
                 && value.RecipeAddition.RecipeId == recipeId)
             .ToListAsync(cancellationToken);
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        var affectedItems = new Dictionary<GroceryItem, decimal>();
-        foreach (var contribution in contributions)
-        {
-            var item = contribution.GroceryItem!;
-            if (!GroceryRecipeQuantityRules.TryCapturePreviousDemand(affectedItems, item))
-            {
-                return GroceryRecipeServiceSupport.Invalid(
-                    "recipe", "The consolidated purchase target exceeds the supported range.");
-            }
-            contribution.State = GroceryContributionState.Cancelled;
-        }
-
-        foreach (var (item, previousDemand) in affectedItems)
-        {
-            if (!GroceryRecipeQuantityRules.TryRecalculate(item, previousDemand, out var quantity))
-            {
-                return GroceryRecipeServiceSupport.Invalid(
-                    "recipe", "The consolidated purchase target exceeds the supported range.");
-            }
-
-            item.OutstandingPurchaseQuantity = quantity;
-            item.State = quantity > 0
-                ? GroceryItemState.Outstanding
-                : GroceryItemState.Cancelled;
-            item.UpdatedAtUtc = now;
-        }
+        var removalError = GroceryRecipeContributionRemoval.CancelOutstanding(
+            contributions, now, out var affectedItems);
+        if (removalError is not null)
+            return GroceryRecipeServiceSupport.Invalid("recipe", removalError);
 
         GroceryMutationPersistence.TouchList(database, list, now);
         try
@@ -106,7 +84,7 @@ public sealed class GroceryRecipeRemovalService(
 
         var receipt = GroceryMutationPersistence.CreateReceipt(
             list, ownerId, command.CommandId, CommandType, fingerprint,
-            affectedItems.Keys.Select(value => value.Id).ToArray(), now);
+            affectedItems.Select(value => value.Id).ToArray(), now);
         database.GroceryCommandReceipts.Add(receipt);
         try
         {

@@ -16,6 +16,9 @@ public sealed class GroceryRecipeAdditionConfiguration : IEntityTypeConfiguratio
             .HasName("AK_GroceryRecipeAdditions_Id_Owner_List");
         addition.HasIndex(entity => new { entity.OwnerUserId, entity.GroceryListId, entity.RecipeId })
             .HasDatabaseName("IX_GroceryRecipeAdditions_Owner_List_Recipe");
+        addition.HasIndex(entity => new { entity.OwnerUserId, entity.MealPlanRecipeOccurrenceId })
+            .HasFilter("\"MealPlanRecipeOccurrenceId\" IS NOT NULL")
+            .HasDatabaseName("IX_GroceryRecipeAdditions_Owner_PlannerOccurrence");
         addition.HasOne(entity => entity.GroceryList)
             .WithMany(entity => entity.RecipeAdditions)
             .HasForeignKey(entity => new { entity.GroceryListId, entity.OwnerUserId })

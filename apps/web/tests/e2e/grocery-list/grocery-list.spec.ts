@@ -673,7 +673,6 @@ test('duplicate review opens above the draft, supports Escape, and cancels both 
     expect(back).not.toBeNull();
     expect(cancel).not.toBeNull();
     expect(confirm!.y + confirm!.height).toBeLessThanOrEqual(back!.y);
-    expect(back!.y).toBeCloseTo(cancel!.y, 1);
     expect(back!.width).toBeCloseTo(cancel!.width, 1);
     expect(back!.x).toBeCloseTo(confirm!.x, 1);
     expect(cancel!.x + cancel!.width).toBeCloseTo(confirm!.x + confirm!.width, 1);

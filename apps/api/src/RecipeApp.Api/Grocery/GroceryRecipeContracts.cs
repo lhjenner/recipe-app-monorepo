@@ -41,7 +41,8 @@ public sealed record GroceryRecipeAddCommand(
     uint ExpectedListVersion,
     uint ExpectedRecipeVersion,
     bool ConfirmRepeat,
-    string? ExpectedIngredientFingerprint);
+    string? ExpectedIngredientFingerprint,
+    Guid? MealPlanRecipeOccurrenceId = null);
 
 public sealed record GroceryRecipeRemovalCommand(
     Guid CommandId,

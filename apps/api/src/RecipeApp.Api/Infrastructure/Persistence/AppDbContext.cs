@@ -37,6 +37,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<DiaryCommandReceipt> DiaryCommandReceipts => Set<DiaryCommandReceipt>();
     public DbSet<SavedMeal> SavedMeals => Set<SavedMeal>();
     public DbSet<SavedMealItem> SavedMealItems => Set<SavedMealItem>();
+    public DbSet<MealPlannerPreference> MealPlannerPreferences => Set<MealPlannerPreference>();
+    public DbSet<MealPlanDay> MealPlanDays => Set<MealPlanDay>();
+    public DbSet<MealPlanRecipeOccurrence> MealPlanRecipeOccurrences => Set<MealPlanRecipeOccurrence>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

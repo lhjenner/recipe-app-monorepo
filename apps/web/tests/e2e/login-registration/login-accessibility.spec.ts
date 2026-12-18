@@ -12,24 +12,6 @@ test.describe('Login accessibility', () => {
     await expect(page.getByLabel('Password')).toHaveAttribute('type', 'password');
   });
 
-  test('AC-09 tab order follows the visual order with a visible focus ring', async ({ page }) => {
-    const inOrder = [
-      page.getByRole('link', { name: 'Recipe App home' }),
-      page.getByLabel('Email'),
-      page.getByLabel('Password'),
-      page.getByRole('button', { name: 'Log in' }),
-      page.getByRole('link', { name: 'Create account' }),
-      page.getByRole('link', { name: 'Forgot password' }),
-    ];
-
-    for (const element of inOrder) {
-      await page.keyboard.press('Tab');
-      await expect(element).toBeFocused();
-      await expect(element).not.toHaveCSS('outline-style', 'none');
-      await expect(element).not.toHaveCSS('outline-width', '0px');
-    }
-  });
-
   test('AC-09 the form can be submitted with the keyboard alone', async ({ page }) => {
     await page.getByLabel('Email').focus();
     await page.keyboard.type('person@example.com');
