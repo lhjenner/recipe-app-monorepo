@@ -15,6 +15,7 @@ using RecipeApp.Api.Recipes;
 using RecipeApp.Api.Middleware;
 using RecipeApp.Api.Grocery;
 using RecipeApp.Api.Diary;
+using RecipeApp.Api.MealPlanner;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -66,6 +67,7 @@ builder.Services.AddScoped<IGroceryWriteService, GroceryWriteService>();
 builder.Services.AddScoped<IDiaryService, DiaryService>();
 builder.Services.AddScoped<IDiaryWeightService, DiaryWeightService>();
 builder.Services.AddScoped<IDiaryGraphService, DiaryGraphService>();
+builder.Services.AddScoped<IMealPlannerService, MealPlannerService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ITicketStore, PostgresTicketStore>();
 builder.Services.AddOptions<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme)

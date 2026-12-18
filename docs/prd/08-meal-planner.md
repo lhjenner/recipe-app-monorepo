@@ -39,7 +39,7 @@ The Meal Planner presents seven ordered day cards. Each date can hold multiple d
 - The 0.5x/1x/2x control: this is future work dependent on recipe quantity scaling.
 - Offline edits or synchronizing unsaved offline changes.
 - Changing dates by moving the cards themselves; their calendar order never changes.
-- Automatically removing Grocery List items when a meal is moved, removed, or cleared.
+- Automatically removing Grocery List contributions when a meal is moved or removed. Clearing a selected week may remove only the Grocery List contributions attributed to its planned occurrences, and only when the user explicitly chooses that option.
 - Keyboard-accessible move/swap controls in this first release, as explicitly requested. This leaves drag-and-drop unavailable to keyboard-only users; revisit in a future accessibility release.
 - Importing legacy planner data or modifying the legacy application.
 
@@ -72,7 +72,7 @@ The Meal Planner presents seven ordered day cards. Each date can hold multiple d
 | D4 | An empty dinner area has a clickable placeholder for adding an existing recipe. Each planned recipe shows its name, a small photo thumbnail, and unobtrusive add-to-Grocery-List and remove-from-planner buttons. |
 | D5 | Dragging a day container onto another day swaps the two days' entire recipe collections and notes. Dates and weekday headers remain in order. |
 | D6 | Dragging an individual recipe onto another recipe swaps those occurrences only; dragging a note onto another note swaps those notes only. Other contents remain in place. |
-| D7 | Clear requires confirmation and removes recipes and notes from the selected week only. |
+| D7 | Clear requires confirmation and removes recipes and notes from the selected week only. If linked Grocery List contributions exist, the user may explicitly choose to remove only contributions from planner occurrences in that selected week or leave them. |
 | D8 | Add every recipe from the selected week to the Grocery List at full recipe quantity for each occurrence. Honor existing repeat-recipe prompts; there is no separate bulk-add confirmation. |
 | D9 | Use New Zealand time (`Pacific/Auckland`) for today. Highlight today's card and update the highlight and automatic collapse defaults at Auckland midnight. |
 | D10 | Desktop has three cards in each of the first two rows and one in the third. If today is in the second row, the first row defaults collapsed; if in the third, the first two default collapsed. On mobile, cards stack vertically and days before today default collapsed. |
@@ -83,18 +83,21 @@ The Meal Planner presents seven ordered day cards. Each date can hold multiple d
 
 ### Recommendations requiring product review
 
-These are proposed defaults, not confirmed decisions. They make the draft testable while identifying remaining choices.
-
 | ID | Recommendation |
 |---|---|
-| P1 | Dropping a recipe onto an empty dinner area moves that occurrence there; dropping a note onto an empty note area moves the note. Treat the empty destination as the other side of a swap. Allow a recipe to be swapped with another recipe within the same day. |
 | P2 | A week not containing today initially shows every row/card expanded. On opening or selecting a week, apply the relevant defaults; manual toggles override them until another week is selected or Auckland midnight occurs. At midnight recalculate defaults without switching the selected week. |
 | P3 | When changing week start, retain the first date of the currently displayed week as an anchor and display the new week containing it. Save the preference before changing the view; on failure retain the previous preference and view. |
 | P4 | Use a scrollable range selector with past and future week choices, consistent with the screenshot, plus previous/next buttons. Do not impose an arbitrary product limit on navigating weeks; expose practical date-range validation. |
-| P5 | Preserve each planned occurrence's stable ID and a last-known recipe name. Render the latest available recipe name/photo; if the recipe becomes unavailable, retain a clearly marked removable entry using its last-known name and explain that grocery addition is unavailable. Do not imply that inaccessible recipe details are retrievable. |
-| P6 | Process bulk grocery additions one occurrence at a time in visible day/recipe order. Reuse the current review and repeat-add flow, with no additional overall confirmation. A user can skip an occurrence; report added, skipped, and failed occurrences individually, then continue. |
-| P7 | Clear affects planner data only, not existing Grocery List contributions. A canceled or failed clear changes nothing. |
-| P8 | Treat expansion state as transient UI state rather than a cross-device preference. Show a note indicator even when its card is collapsed. |
+
+### Confirmed decisions from recommendations
+
+| ID | Decision |
+|---|---|
+| P1 | Dropping a recipe onto an empty dinner area moves that occurrence there; dropping a note onto an empty note area moves the note. The source becomes empty. Recipes can also be swapped with another recipe occurrence on the same day. |
+| P5 | Each planned occurrence has a stable ID and last-known recipe name. Show the latest available recipe name/photo; if unavailable, keep a clearly marked, removable occurrence using its last-known name and explain that Grocery List addition is unavailable. Do not imply inaccessible recipe details can be retrieved. |
+| P6 | Process selected-week grocery additions one occurrence at a time in visible day/recipe order, reusing existing review and repeat-add flows without an extra overall confirmation. Allow skipping an occurrence and report added, skipped, and failed outcomes individually while continuing. |
+| P7 | Clearing a week first identifies Grocery List contributions attributable to the selected week's planned recipe occurrences. If any exist, inform the user and offer to remove those contributions or leave them. Removing them affects only those occurrence-attributed contributions; contributions from other weeks or other sources remain. Canceling leaves planner and Grocery List unchanged. |
+| P8 | Expansion state is transient UI state, not a cross-device preference. Show a note indicator even when its card is collapsed. This is the initial behavior and may be revisited after the UI is available for review. |
 
 ## 5. User Stories
 
@@ -130,22 +133,23 @@ These are proposed defaults, not confirmed decisions. They make the draft testab
 ### Drag and drop
 
 - Day-container drag swaps all recipe occurrences and the note between source and destination dates in one atomic operation. The dates and labels do not move. A card's accordion, add, grocery, and remove controls must remain separately operable from its drag target.
-- Recipe drag swaps the specific source occurrence with the targeted destination occurrence. Other recipes and both notes remain unchanged. Preserve occurrence identity and multiplicity, even when both refer to the same recipe.
-- Note drag swaps only the two dates' note values. Recipes remain unchanged. P1 proposes behavior for an empty destination and same-day recipe swaps.
+- Recipe drag swaps the specific source occurrence with the targeted destination occurrence. Dropping on an empty dinner area moves the occurrence and leaves its source empty; swapping two recipe occurrences on the same day is allowed (P1). Other recipes and both notes remain unchanged. Preserve occurrence identity and multiplicity, even when both refer to the same recipe.
+- Note drag swaps only the two dates' note values. Dropping a note onto an empty note area moves it and leaves its source empty (P1). Recipes remain unchanged.
 - Provide visible drag handles and targets usable with mouse and touch. Invalid, canceled, or failed drops do not lose or duplicate contents; display a failure rather than pretending the swap succeeded.
 
 ### Grocery List integration
 
 - Per-recipe addition and bulk addition use existing grocery preview/addition eligibility, exclusions, version/fingerprint checks, and contribution consolidation. A full recipe means one normal unscaled addition, not a promise that every ingredient is eligible or a change to existing purchase-quantity rules.
 - Repeat-add confirmation applies whenever that recipe has outstanding Grocery List contributions, including when a previous occurrence in the same bulk operation just added it. Do not silently deduplicate planned occurrences.
-- Bulk add concerns recipes in the selected week only. There is no separate confirmation for starting the operation, although the existing recipe review and repeat prompts remain. P6 proposes the sequencing and skip/failure behavior.
+- Bulk add concerns recipes in the selected week only. There is no separate confirmation for starting the operation, although the existing recipe review and repeat prompts remain. Process occurrences in visible day/recipe order, allow the user to skip an occurrence, report each outcome, and continue (P6).
 - If an archived recipe, missing recipe, missing required reference, recipe with no eligible ingredients, or changed/stale data prevents addition, report the affected occurrence and a truthful reason when known. Suggest a relevant recovery action when available, such as restoring an archived recipe, reviewing changed data, or editing its ingredients; never disclose another user's data.
-- A canceled review, failed addition, or unavailable recipe must not be reported as added. Earlier successful additions remain on the Grocery List; retries must not add them a second time inadvertently. Moving/removing/clearing planner entries never reverses existing grocery contributions.
+- A canceled review, failed addition, or unavailable recipe must not be reported as added. Earlier successful additions remain on the Grocery List; retries must not add them a second time inadvertently. Moving or removing a planner entry does not reverse grocery contributions. Clearing a week identifies contributions attributed to occurrences in that selected week and offers to remove only those contributions or leave them; contributions from other weeks and other sources remain (P7).
 
 ### Clear selected week
 
 - Clear opens the shared destructive confirmation dialog, with initial focus on Cancel. Confirm/clear appears first and Cancel second at the bottom left.
-- On confirmation, remove all recipe occurrences and notes for the seven selected dates atomically. Preserve all other dates, the week-start preference, and Grocery List data. Cancel leaves everything unchanged.
+- Before clearing, identify outstanding Grocery List contributions linked to recipe occurrences in the selected week. If any exist, tell the user and offer to clear the planner while either removing those linked contributions or leaving the Grocery List unchanged. Do not remove contributions linked to occurrences outside the selected week or unrelated Grocery List entries (P7).
+- On confirmation, remove all recipe occurrences and notes for the seven selected dates atomically. If the user also chose Grocery List removal, remove only the selected-week occurrence-attributed contributions in the same transaction. Preserve all other dates, the week-start preference, and unrelated Grocery List contributions. Canceling or a failed operation leaves both planner and Grocery List unchanged.
 
 ## 7. Technical Requirements & Suggested Data Schema
 
@@ -154,17 +158,17 @@ The following is a suggested implementation contract, not an instruction to expo
 - Replace the protected `/meal-planner` stub with a dedicated feature page. Use typed API DTOs and runtime validation at API boundaries.
 - Persist an owner-scoped week-start preference as a weekday enum, defaulting to Saturday when no preference has been saved.
 - Persist planner content by owner and `DateOnly`, rather than a fixed week ID. A suggested day record has owner ID, calendar date, optional note, and concurrency version, with a unique owner/date constraint.
-- Store each planned recipe occurrence separately with a stable occurrence ID, owner, day reference/date, recipe reference, display order, and last-known name if P5 is accepted. Permit repeated recipe IDs on the same day. Maintain owner-bearing relationships and avoid cross-owner references.
+- Store each planned recipe occurrence separately with a stable occurrence ID, owner, day reference/date, recipe reference, display order, and last-known name. Permit repeated recipe IDs on the same day. Validate new Recipe references against the authenticated owner, and retain the reference and snapshot if the Recipe later becomes unavailable. Recipe additions from the planner retain the originating occurrence ID so a selected-week clear can target only those contributions.
 - If recipe deletion is supported later, define reference/deletion behavior so missing recipes do not silently erase the plan; preserve only appropriate owner-visible snapshot data. Do not assume archive means deletion.
 - Add EF Core migrations for persistent changes. Keep writes in services with cancellation tokens and request/response DTOs. Return validation errors and conflicts as Problem Details.
 - Suggested owner-authorized endpoints: read a date range; read/update week-start preference; add/remove a recipe occurrence; set/clear a daily note; atomically swap days, recipes, or notes; and atomically clear a date range representing the selected week. Exact route names and payloads are implementation decisions.
-- Require expected versions for affected days or an equivalent concurrency token. A two-day swap and week clear must be transactional and detect changes to every affected date, including initially empty dates; do not overwrite concurrent edits. Return an explicit conflict and refresh/review path.
+- Require expected versions for affected days or an equivalent concurrency token. A two-day swap and week clear must be transactional and detect changes to every affected date, including initially empty dates; do not overwrite concurrent edits. A selected-week clear that also removes linked Grocery List contributions is atomic across both domains and checks the Grocery List version. Return an explicit conflict and refresh/review path.
 - Use the existing grocery command IDs, preview versions, and receipt/replay semantics for each recipe occurrence. A bulk workflow needs distinct stable command IDs per intended occurrence and safe handling of uncertain outcomes; a changed command or reviewed payload must not reuse an incompatible ID. Persist or otherwise recover operation progress as needed to avoid re-adding successful occurrences after a retry.
-- The Grocery List already has its own lifecycle. Planner operations must not write Grocery List records directly or reinterpret ingredient quantities.
+- Use the existing Grocery List removal rules/service for explicitly selected, occurrence-attributed contributions. Do not bypass Grocery List quantity, consolidation, ownership, or concurrency rules.
 
 ## 8. Acceptance Criteria
 
-Test Type: Unit includes frontend/backend unit tests, BDD means Reqnroll API scenarios, and E2E means Playwright. Criteria involving P1-P8 are provisional pending product review.
+Test Type: Unit includes frontend/backend unit tests, BDD means Reqnroll API scenarios, and E2E means Playwright. P1 and P5-P8 are confirmed; P2-P4 remain provisional.
 
 | ID | Given | When | Then | Test Type |
 |---|---|---|---|---|
@@ -181,12 +185,12 @@ Test Type: Unit includes frontend/backend unit tests, BDD means Reqnroll API sce
 | AC-11 | Two days with different recipes and notes | One day container is dropped on the other | Their complete contents swap atomically; dates, weekdays, and other days remain unchanged | BDD, E2E |
 | AC-12 | Two days each contain recipes and notes | One recipe is dropped on a specific recipe on the other day | Only those two recipe occurrences swap; other recipes and notes are unchanged | BDD, E2E |
 | AC-13 | Two days have notes and recipes | One note is dropped on the other note | Only the two notes swap; all recipes remain on their original days | BDD, E2E |
-| AC-14 | A recipe or note and an empty matching destination | The user drops the item there | The item moves to the destination and leaves its source empty without changing other contents (P1) | BDD, E2E |
+| AC-14 | A recipe or note and an empty matching destination, or two recipe occurrences on the same day | The user drops the item there | The recipe/note moves to the empty target, leaving its source empty; same-day recipe occurrences swap without changing unrelated contents (P1) | BDD, E2E |
 | AC-15 | Two clients have stale and current versions of the same affected day | The stale client attempts a swap or clear | The operation fails as a conflict without partially modifying either day or losing the newer edit | BDD |
-| AC-16 | A selected week with notes and recipes and a different populated week | Clear is canceled, then invoked and confirmed | Cancel changes nothing; confirm removes only the selected week's planner contents and leaves Grocery List data untouched (P7) | BDD, E2E |
+| AC-16 | The selected week has planner entries and some occurrence-attributed Grocery List contributions; another week or source also has grocery contributions | The user clears the week and chooses whether to remove matching Grocery List contributions | The user is informed; remove affects only contributions attributed to occurrences in the selected week, leave preserves Grocery List data, and cancel/failure changes neither planner nor Grocery List | BDD, E2E |
 | AC-17 | A planned active recipe with eligible ingredients | The user adds it to the Grocery List | The existing preview/review and addition rules apply; the planned occurrence remains in place | BDD, E2E |
 | AC-18 | A selected week contains repeated recipe occurrences | The user adds the week and accepts applicable repeat prompts | Each occurrence produces one unscaled addition, subject to existing eligibility and consolidation; no separate overall confirmation is shown | BDD, E2E |
-| AC-19 | A bulk operation includes successful, skipped, and unavailable occurrences | The operation completes or resumes safely | It identifies each outcome, retains successful grocery additions, and does not duplicate them on retry (P6) | BDD, E2E |
+| AC-19 | A bulk operation includes successful, skipped, and unavailable occurrences | The operation completes or resumes safely | It processes visible day/recipe order, identifies each outcome, retains successful grocery additions, and does not duplicate them on retry (P6) | BDD, E2E |
 | AC-20 | A planned recipe is archived or unavailable | The planner is viewed and grocery addition is attempted | The entry remains identifiable and removable, archive state is indicated when known, and failure shows a reason and appropriate recovery suggestion when available (P5) | BDD, E2E |
 | AC-21 | A write fails or the network is unavailable | The user makes a planner change | The UI reports failure, does not present it as saved, and preserves recoverable user input | Unit, E2E |
 | AC-22 | Two authenticated users | Either reads or mutates planner content | Only that user's preference and plans are accessible; inaccessible resources are not disclosed | BDD |
@@ -213,4 +217,4 @@ Test Type: Unit includes frontend/backend unit tests, BDD means Reqnroll API sce
 
 ## 11. Open Product Decisions
 
-The recommendations in Section 4 need review, particularly empty-target and same-day drops (P1), non-current-week collapse defaults and resets (P2), the week-start change anchor (P3), selector navigation range (P4), unavailable recipe snapshots (P5), bulk review/skip behavior (P6), clear's Grocery List independence (P7), and transient collapse state (P8). No implementation should treat these as confirmed without review.
+P2-P4 remain open: non-current-week collapse defaults and resets, the week-start change anchor, and the range selector's navigation choices. P8 is the confirmed initial expansion-state behavior and may be revisited after the planner UI is available for review.

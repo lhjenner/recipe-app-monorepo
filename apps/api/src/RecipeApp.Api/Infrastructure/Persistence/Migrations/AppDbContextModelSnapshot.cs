@@ -742,6 +742,9 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("GroceryListId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("MealPlanRecipeOccurrenceId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("OwnerUserId")
                         .HasColumnType("uuid");
 
@@ -761,6 +764,10 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                         .HasName("AK_GroceryRecipeAdditions_Id_Owner_List");
 
                     b.HasIndex("GroceryListId", "OwnerUserId");
+
+                    b.HasIndex("OwnerUserId", "MealPlanRecipeOccurrenceId")
+                        .HasDatabaseName("IX_GroceryRecipeAdditions_Owner_PlannerOccurrence")
+                        .HasFilter("\"MealPlanRecipeOccurrenceId\" IS NOT NULL");
 
                     b.HasIndex("RecipeId", "OwnerUserId");
 
@@ -904,6 +911,115 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_IngredientStoreMappings_DepartmentOrNotStocked", "(\"DepartmentId\" IS NOT NULL AND NOT \"IsNotStocked\") OR (\"DepartmentId\" IS NULL AND \"IsNotStocked\")");
                         });
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.MealPlanDay", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "OwnerUserId")
+                        .HasName("AK_MealPlanDays_Id_OwnerUserId");
+
+                    b.HasIndex("OwnerUserId", "Date")
+                        .IsUnique()
+                        .HasDatabaseName("IX_MealPlanDays_OwnerUserId_Date");
+
+                    b.ToTable("MealPlanDays", (string)null);
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.MealPlanRecipeOccurrence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DayId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("LastKnownRecipeName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "OwnerUserId")
+                        .HasName("AK_MealPlanRecipeOccurrences_Id_OwnerUserId");
+
+                    b.HasIndex("DayId", "OwnerUserId", "Position")
+                        .IsUnique()
+                        .HasDatabaseName("IX_MealPlanRecipeOccurrences_Day_Position");
+
+                    b.ToTable("MealPlanRecipeOccurrences", (string)null);
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.MealPlannerPreference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<int>("WeekStart")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerUserId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_MealPlannerPreferences_OwnerUserId");
+
+                    b.ToTable("MealPlannerPreferences", (string)null);
                 });
 
             modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.ProductLink", b =>
@@ -1857,6 +1973,36 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                     b.Navigation("Store");
                 });
 
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.MealPlanDay", b =>
+                {
+                    b.HasOne("RecipeApp.Api.Auth.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.MealPlanRecipeOccurrence", b =>
+                {
+                    b.HasOne("RecipeApp.Api.Infrastructure.Persistence.MealPlanDay", "Day")
+                        .WithMany("Occurrences")
+                        .HasForeignKey("DayId", "OwnerUserId")
+                        .HasPrincipalKey("Id", "OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Day");
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.MealPlannerPreference", b =>
+                {
+                    b.HasOne("RecipeApp.Api.Auth.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.ProductLink", b =>
                 {
                     b.HasOne("RecipeApp.Api.Infrastructure.Persistence.SupermarketChain", "Chain")
@@ -2065,6 +2211,11 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                     b.Navigation("ProductLinks");
 
                     b.Navigation("StoreMappings");
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.MealPlanDay", b =>
+                {
+                    b.Navigation("Occurrences");
                 });
 
             modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.Recipe", b =>
