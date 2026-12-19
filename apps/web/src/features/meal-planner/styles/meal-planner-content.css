@@ -163,9 +163,14 @@
 }
 
 .meal-planner-note-actions {
-  display: flex;
-  flex-wrap: nowrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+
+.meal-planner-note-actions > .btn {
+  width: 100%;
+  min-width: 0;
 }
 
 .meal-planner-picker-dialog {
@@ -228,12 +233,6 @@
 }
 
 @media (max-width: 700px) {
-  .meal-planner-note-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .meal-planner-note-actions > .btn,
   .meal-planner-add-another-recipe {
     width: 100%;
     min-width: 0;

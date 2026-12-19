@@ -362,10 +362,15 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   const dayNote = saturday.getByRole('region', { name: 'Day note' });
   const editNote = dayNote.getByRole('button', { name: 'Edit note' });
   const removeNote = dayNote.getByRole('button', { name: 'Remove note' });
+  const desktopNoteActions = (await dayNote.locator('.meal-planner-note-actions').boundingBox())!;
   const desktopEditNote = (await editNote.boundingBox())!;
   const desktopRemoveNote = (await removeNote.boundingBox())!;
   expect(desktopEditNote.y).toBeCloseTo(desktopRemoveNote.y, 0);
   expect(desktopRemoveNote.x).toBeGreaterThan(desktopEditNote.x);
+  expect(desktopEditNote.width).toBeCloseTo(desktopRemoveNote.width, 0);
+  expect(desktopEditNote.x).toBeCloseTo(desktopNoteActions.x, 0);
+  expect(desktopRemoveNote.x + desktopRemoveNote.width)
+    .toBeCloseTo(desktopNoteActions.x + desktopNoteActions.width, 0);
 
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileEditNote = (await editNote.boundingBox())!;
