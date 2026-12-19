@@ -182,10 +182,22 @@ async function installApiMocks(page: Page, options: MockOptions = {}) {
   await page.route('**/api/recipes**', async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === '/api/recipes') {
+      const currentPage = Number(url.searchParams.get('page') ?? '1');
+      const items = currentPage === 1
+        ? Array.from({ length: 25 }, (_, index) => ({
+          id: index === 0
+            ? recipeId
+            : `019a0000-0000-7000-8000-${String(index + 100).padStart(12, '0')}`,
+          name: index === 0 ? 'tomato soup' : `recipe ${index + 1}`,
+        }))
+        : [{
+          id: '019a0000-0000-7000-8000-000000000126',
+          name: 'recipe 26',
+        }];
       await route.fulfill({ json: {
-        items: [{ id: recipeId, name: 'tomato soup' }],
-        totalCount: 1,
-        page: 1,
+        items,
+        totalCount: 26,
+        page: currentPage,
         pageSize: 25,
       } });
       return;
@@ -286,6 +298,11 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   await expect(saturday).toBeVisible();
 
   await saturday.getByRole('button', { name: 'Add dinner recipe' }).click();
+  const picker = page.getByRole('dialog', { name: 'Add a dinner recipe' });
+  await expect(picker.getByRole('button', { name: 'Recipe 25' })).toBeVisible();
+  await expect(picker.getByRole('button', { name: 'Recipe 26' })).toHaveCount(0);
+  await picker.evaluate((dialog) => { dialog.scrollTop = dialog.scrollHeight; });
+  await expect(picker.getByRole('button', { name: 'Recipe 26' })).toBeVisible();
   await page.getByRole('button', { name: 'Tomato Soup', exact: true }).click();
   await saturday.getByRole('button', { name: 'Add another recipe' }).click();
   await page.getByRole('button', { name: 'Tomato Soup', exact: true }).click();

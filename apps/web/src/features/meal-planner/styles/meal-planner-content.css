@@ -215,8 +215,8 @@
   background: var(--color-muted-surface);
 }
 
-.meal-planner-load-more {
-  margin-top: 12px;
+.meal-planner-recipe-sentinel {
+  min-height: 1px;
 }
 
 @media (max-width: 700px) {

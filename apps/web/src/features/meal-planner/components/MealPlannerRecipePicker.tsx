@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ModalContainer from '../../../shared/components/ModalContainer';
 import { toTitleCase } from '../../../shared/utils/titleCase';
 import { getRecipeList, type RecipeSummary } from '../../recipes/services/recipesApi';
@@ -20,6 +20,8 @@ export default function MealPlannerRecipePicker({ onSelect, onClose }: Props) {
   const [reloadKey, setReloadKey] = useState(0);
   const [addingId, setAddingId] = useState<string | null>(null);
   const [addError, setAddError] = useState('');
+  const loadSentinelRef = useRef<HTMLDivElement>(null);
+  const loadingRef = useRef(true);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -39,7 +41,10 @@ export default function MealPlannerRecipePicker({ onSelect, onClose }: Props) {
           }
         })
         .finally(() => {
-          if (!controller.signal.aborted) setIsLoading(false);
+          if (!controller.signal.aborted) {
+            loadingRef.current = false;
+            setIsLoading(false);
+          }
         });
     }, search.trim() ? 300 : 0);
 
@@ -48,6 +53,26 @@ export default function MealPlannerRecipePicker({ onSelect, onClose }: Props) {
       controller.abort();
     };
   }, [page, reloadKey, search]);
+
+  const hasMore = recipes.length < totalCount;
+
+  useEffect(() => {
+    const sentinel = loadSentinelRef.current;
+    if (!sentinel || !hasMore || isLoading || loadError || addingId !== null) return;
+
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting) && !loadingRef.current) {
+        loadingRef.current = true;
+        setIsLoading(true);
+        setPage((previous) => previous + 1);
+      }
+    }, {
+      root: sentinel.closest('dialog'),
+      rootMargin: '120px',
+    });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [addingId, hasMore, isLoading, loadError]);
 
   async function selectRecipe(recipeId: string) {
     setAddingId(recipeId);
@@ -63,6 +88,7 @@ export default function MealPlannerRecipePicker({ onSelect, onClose }: Props) {
   }
 
   function changeSearch(value: string) {
+    loadingRef.current = true;
     setSearch(value);
     setPage(1);
     setRecipes([]);
@@ -72,12 +98,11 @@ export default function MealPlannerRecipePicker({ onSelect, onClose }: Props) {
   }
 
   function retryLoading() {
+    loadingRef.current = true;
     setLoadError('');
     setIsLoading(true);
     setReloadKey((previous) => previous + 1);
   }
-
-  const hasMore = recipes.length < totalCount;
 
   return (
     <ModalContainer
@@ -109,7 +134,11 @@ export default function MealPlannerRecipePicker({ onSelect, onClose }: Props) {
         </div>
       )}
       {addError && <p role="alert">{addError}</p>}
-      {isLoading && <p role="status">{search.trim() ? 'Searching active recipes…' : 'Loading active recipes…'}</p>}
+      {isLoading && (
+        <p role="status">
+          {page > 1 ? 'Loading more active recipes…' : search.trim() ? 'Searching active recipes…' : 'Loading active recipes…'}
+        </p>
+      )}
       {!isLoading && !loadError && recipes.length === 0 && (
         <p role="status">{search.trim() ? 'No active recipes match your search.' : 'No active recipes available.'}</p>
       )}
@@ -133,17 +162,7 @@ export default function MealPlannerRecipePicker({ onSelect, onClose }: Props) {
             <p role="status">Showing {recipes.length} of {totalCount} active recipes.</p>
           )}
           {hasMore && !loadError && (
-            <button
-              className="btn btn-secondary meal-planner-load-more"
-              type="button"
-              onClick={() => {
-                setIsLoading(true);
-                setPage((previous) => previous + 1);
-              }}
-              disabled={isLoading || addingId !== null}
-            >
-              {isLoading ? 'Loading recipes…' : 'Load more recipes'}
-            </button>
+            <div ref={loadSentinelRef} className="meal-planner-recipe-sentinel" aria-hidden="true" />
           )}
           {!hasMore && !isLoading && (
             <p role="status">Showing all {totalCount} active recipes.</p>

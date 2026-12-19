@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import MealPlannerPage from '../../../src/features/meal-planner/pages/MealPlannerPage';
 import {
   addCalendarDays,
@@ -55,6 +55,61 @@ vi.mock('../../../src/features/recipes/services/recipesApi', async (importOrigin
 const recipeId = '019a0000-0000-7000-8000-000000000001';
 const storedDays = new Map<string, MealPlanDay>();
 let occurrenceSequence = 0;
+
+class MockIntersectionObserver implements IntersectionObserver {
+  static instances: MockIntersectionObserver[] = [];
+
+  readonly root: Element | Document | null;
+  readonly rootMargin: string;
+  readonly scrollMargin: string;
+  readonly thresholds: ReadonlyArray<number>;
+  private target: Element | null = null;
+  private readonly callback: IntersectionObserverCallback;
+
+  constructor(
+    callback: IntersectionObserverCallback,
+    options: IntersectionObserverInit = {},
+  ) {
+    this.callback = callback;
+    this.root = options.root ?? null;
+    this.rootMargin = options.rootMargin ?? '0px';
+    this.scrollMargin = options.scrollMargin ?? '0px';
+    const threshold = options.threshold ?? 0;
+    this.thresholds = Array.isArray(threshold) ? threshold : [threshold];
+    MockIntersectionObserver.instances.push(this);
+  }
+
+  observe(target: Element) {
+    this.target = target;
+  }
+
+  unobserve() {}
+
+  disconnect() {}
+
+  takeRecords(): IntersectionObserverEntry[] {
+    return [];
+  }
+
+  trigger() {
+    if (!this.target) throw new Error('No observed element is registered.');
+    const bounds = this.target.getBoundingClientRect();
+    this.callback([{
+      boundingClientRect: bounds,
+      intersectionRatio: 1,
+      intersectionRect: bounds,
+      isIntersecting: true,
+      rootBounds: null,
+      target: this.target,
+      time: performance.now(),
+    }], this);
+  }
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  MockIntersectionObserver.instances = [];
+});
 
 function emptyDay(date: string): MealPlanDay {
   return { id: null, date, note: null, version: null, occurrences: [] };
@@ -179,6 +234,7 @@ test('adds repeated recipe occurrences independently and restores them on reload
 });
 
 test('loads active recipes in 25-item pages without requiring a search', async () => {
+  vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
   const firstPage = Array.from({ length: 25 }, (_, index) => ({
     id: `019a0000-0000-7000-8000-${String(index + 1).padStart(12, '0')}`,
     name: `recipe ${index + 1}`,
@@ -204,7 +260,10 @@ test('loads active recipes in 25-item pages without requiring a search', async (
     { search: '', page: 1, pageSize: 25 },
     expect.any(AbortSignal),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Load more recipes' }));
+  expect(screen.queryByRole('button', { name: /Load more recipes/i })).not.toBeInTheDocument();
+  const observer = MockIntersectionObserver.instances.find((instance) => instance.root instanceof HTMLDialogElement);
+  expect(observer).toBeDefined();
+  act(() => observer?.trigger());
 
   expect(await screen.findByRole('button', { name: 'Recipe 26' })).toBeVisible();
   expect(mocks.getRecipeList).toHaveBeenLastCalledWith(
