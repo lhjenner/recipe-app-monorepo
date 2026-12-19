@@ -72,7 +72,11 @@ export default function MealPlannerDayCard({
                   />
                 ))}
               </ul>
-              <button className="btn btn-secondary" type="button" onClick={() => setIsPickerOpen(true)}>
+              <button
+                className="btn btn-secondary meal-planner-add-another-recipe"
+                type="button"
+                onClick={() => setIsPickerOpen(true)}
+              >
                 Add another recipe
               </button>
             </>

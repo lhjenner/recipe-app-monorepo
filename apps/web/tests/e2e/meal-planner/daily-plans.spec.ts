@@ -329,6 +329,13 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   const mobileActions = (await recipeActions.boundingBox())!;
   expect(mobileActions.x).toBeCloseTo(mobileImage.x, 0);
   expect(mobileActions.y).toBeGreaterThan(mobileImage.y + mobileImage.height);
+  const cardContent = saturday.locator('.meal-planner-card-content');
+  const contentWidth = await cardContent.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  });
+  const addAnotherRecipe = (await saturday.getByRole('button', { name: 'Add another recipe' }).boundingBox())!;
+  expect(addAnotherRecipe.width).toBeCloseTo(contentWidth, 0);
   await expect(groceryAction.locator('.icon-button-label')).toBeHidden();
   await expect(groceryAction.locator('svg')).toBeVisible();
   await expect(removeAction.locator('.icon-button-label')).toBeHidden();
@@ -363,8 +370,13 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileEditNote = (await editNote.boundingBox())!;
   const mobileRemoveNote = (await removeNote.boundingBox())!;
+  const mobileNoteActions = (await dayNote.locator('.meal-planner-note-actions').boundingBox())!;
   expect(mobileEditNote.y).toBeCloseTo(mobileRemoveNote.y, 0);
   expect(mobileRemoveNote.x).toBeGreaterThan(mobileEditNote.x);
+  expect(mobileEditNote.width).toBeCloseTo(mobileRemoveNote.width, 0);
+  expect(mobileEditNote.x).toBeCloseTo(mobileNoteActions.x, 0);
+  expect(mobileRemoveNote.x + mobileRemoveNote.width)
+    .toBeCloseTo(mobileNoteActions.x + mobileNoteActions.width, 0);
   await page.setViewportSize({ width: 1280, height: 720 });
 
   const monday = page.getByRole('article').filter({ has: page.locator('time[datetime="2026-12-21"]') });
