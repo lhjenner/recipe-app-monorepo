@@ -352,12 +352,27 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   await expect(saturday.getByRole('textbox', { name: 'Note' })).toHaveValue(note);
   await saturday.getByRole('button', { name: 'Save note' }).click();
   await expect(saturday.getByText(note)).toBeVisible();
+  const dayNote = saturday.getByRole('region', { name: 'Day note' });
+  const editNote = dayNote.getByRole('button', { name: 'Edit note' });
+  const removeNote = dayNote.getByRole('button', { name: 'Remove note' });
+  const desktopEditNote = (await editNote.boundingBox())!;
+  const desktopRemoveNote = (await removeNote.boundingBox())!;
+  expect(desktopEditNote.y).toBeCloseTo(desktopRemoveNote.y, 0);
+  expect(desktopRemoveNote.x).toBeGreaterThan(desktopEditNote.x);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileEditNote = (await editNote.boundingBox())!;
+  const mobileRemoveNote = (await removeNote.boundingBox())!;
+  expect(mobileEditNote.y).toBeCloseTo(mobileRemoveNote.y, 0);
+  expect(mobileRemoveNote.x).toBeGreaterThan(mobileEditNote.x);
+  await page.setViewportSize({ width: 1280, height: 720 });
 
   const monday = page.getByRole('article').filter({ has: page.locator('time[datetime="2026-12-21"]') });
   await expect(monday.getByText('Archived')).toBeVisible();
   await expect(monday.getByText('Restore this recipe before adding it to the Grocery List.')).toBeVisible();
   const tuesday = page.getByRole('article').filter({ has: page.locator('time[datetime="2026-12-22"]') });
   await expect(tuesday.getByText('Unavailable', { exact: true })).toBeVisible();
+  await expect(saturday.locator('[aria-label="Has note"]')).toHaveCount(0);
   await saturday.getByRole('button', { name: 'Collapse the Saturday card' }).click();
   await expect(saturday.locator('[aria-label="Has note"]')).toBeVisible();
 });

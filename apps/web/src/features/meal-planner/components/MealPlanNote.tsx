@@ -32,20 +32,34 @@ export default function MealPlanNote({ date, note, version, onSave }: Props) {
       <section className="meal-planner-note" aria-label="Day note">
         <h3>Note</h3>
         {note ? <p>{note}</p> : <p className="meal-planner-empty">No note</p>}
-        <button
-          className="btn btn-secondary"
-          type="button"
-          onClick={() => {
-            setDraft(note ?? '');
-            setError('');
-            setEditing(true);
-          }}
-        >
-          {note ? 'Edit note' : 'Add note'}
-        </button>
-        {note && (
-          <button className="btn btn-danger-secondary" type="button" onClick={() => void save(null)} disabled={saving}>
-            Remove note
+        {note ? (
+          <div className="meal-planner-note-actions">
+            <button
+              className="btn btn-secondary"
+              type="button"
+              onClick={() => {
+                setDraft(note);
+                setError('');
+                setEditing(true);
+              }}
+            >
+              Edit note
+            </button>
+            <button className="btn btn-danger-secondary" type="button" onClick={() => void save(null)} disabled={saving}>
+              Remove note
+            </button>
+          </div>
+        ) : (
+          <button
+            className="btn btn-secondary"
+            type="button"
+            onClick={() => {
+              setDraft('');
+              setError('');
+              setEditing(true);
+            }}
+          >
+            Add note
           </button>
         )}
         {error && <p role="alert">{error}</p>}

@@ -46,7 +46,9 @@ export default function MealPlannerDayCard({
         </span>
         <ChevronRight aria-hidden="true" className={`meal-planner-chevron${expanded ? ' is-expanded' : ''}`} />
       </button>
-      {day.note && <span className="meal-planner-note-indicator" aria-label="Has note">Note</span>}
+      {day.note && !expanded && (
+        <span className="meal-planner-note-indicator" aria-label="Has note">Note</span>
+      )}
       {expanded && (
         <div className="meal-planner-card-content">
           <h3>Dinner</h3>
