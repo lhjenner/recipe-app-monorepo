@@ -314,9 +314,13 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   const recipeActions = firstRecipe.locator('.meal-planner-recipe-actions');
   const groceryAction = recipeActions.getByRole('button', { name: 'Add to Grocery List' });
   const removeAction = recipeActions.getByRole('button', { name: 'Remove Tomato Soup from the planner' });
+  const desktopImage = (await recipeImage.boundingBox())!;
   const desktopInfo = (await recipeInfo.boundingBox())!;
   const desktopActions = (await recipeActions.boundingBox())!;
-  expect(desktopActions.x).toBeGreaterThan(desktopInfo.x + desktopInfo.width);
+  expect(desktopActions.x).toBeCloseTo(desktopImage.x, 0);
+  expect(desktopActions.y).toBeGreaterThan(
+    Math.max(desktopImage.y + desktopImage.height, desktopInfo.y + desktopInfo.height),
+  );
   await expect(groceryAction.locator('.icon-button-label')).toBeVisible();
   await expect(groceryAction.locator('svg')).toBeHidden();
 
