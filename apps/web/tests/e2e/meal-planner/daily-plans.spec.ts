@@ -311,12 +311,16 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   const firstRecipe = saturday.locator('.meal-planner-recipe-item').first();
   const recipeImage = firstRecipe.locator('.meal-planner-recipe-image');
   const recipeInfo = firstRecipe.locator('.meal-planner-recipe-info');
+  const recipeImageLink = firstRecipe.getByRole('link', { name: 'View Tomato Soup recipe' });
+  const recipeNameLink = recipeInfo.getByRole('link', { name: 'Tomato Soup', exact: true });
   const recipeActions = firstRecipe.locator('.meal-planner-recipe-actions');
   const groceryAction = recipeActions.getByRole('button', { name: 'Add to Grocery List' });
   const removeAction = recipeActions.getByRole('button', { name: 'Remove Tomato Soup from the planner' });
   const desktopImage = (await recipeImage.boundingBox())!;
   const desktopInfo = (await recipeInfo.boundingBox())!;
   const desktopActions = (await recipeActions.boundingBox())!;
+  await expect(recipeImageLink).toHaveAttribute('href', `/recipes/${recipeId}`);
+  await expect(recipeNameLink).toHaveAttribute('href', `/recipes/${recipeId}`);
   expect(desktopActions.x).toBeCloseTo(desktopImage.x, 0);
   expect(desktopActions.y).toBeGreaterThan(
     Math.max(desktopImage.y + desktopImage.height, desktopInfo.y + desktopInfo.height),
@@ -396,9 +400,15 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   await expect(monday.getByText('Restore this recipe before adding it to the Grocery List.')).toBeVisible();
   const tuesday = page.getByRole('article').filter({ has: page.locator('time[datetime="2026-12-22"]') });
   await expect(tuesday.getByText('Unavailable', { exact: true })).toBeVisible();
+  await expect(tuesday.locator('.meal-planner-recipe-image-link')).toHaveCount(0);
+  await expect(tuesday.locator('.meal-planner-recipe-name')).toHaveCount(0);
   await expect(saturday.locator('[aria-label="Has note"]')).toHaveCount(0);
   await saturday.getByRole('button', { name: 'Collapse the Saturday card' }).click();
   await expect(saturday.locator('[aria-label="Has note"]')).toBeVisible();
+  await saturday.getByRole('button', { name: 'Expand the Saturday card' }).click();
+  await recipeImageLink.click();
+  await expect(page).toHaveURL(new RegExp(`/recipes/${recipeId}$`));
+  await expect(page.getByRole('heading', { name: 'Tomato Soup' })).toBeVisible();
 });
 
 test('cancels week clear safely and offers occurrence-attributed Grocery List removal', async ({ page }) => {

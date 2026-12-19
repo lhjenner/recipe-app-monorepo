@@ -77,6 +77,29 @@
   text-align: center;
 }
 
+.meal-planner-recipe-image-link {
+  grid-area: image;
+  display: block;
+  width: 56px;
+  height: 56px;
+  border-radius: 4px;
+}
+
+.meal-planner-recipe-image-link .meal-planner-recipe-image {
+  width: 100%;
+  height: 100%;
+}
+
+.meal-planner-recipe-name {
+  color: inherit;
+  text-decoration: none;
+}
+
+.meal-planner-recipe-name:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .meal-planner-recipe-image img {
   width: 100%;
   height: 100%;

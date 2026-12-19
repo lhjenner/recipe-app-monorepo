@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Trash2 } from '../../../shared/components/icons';
 import { toTitleCase } from '../../../shared/utils/titleCase';
 import RecipeGroceryActions from '../../recipes/components/RecipeGroceryActions';
@@ -34,13 +35,31 @@ export default function MealPlanRecipeItem({ occurrence, date, version, onRemove
 
   return (
     <li className="meal-planner-recipe-item">
-      <MealPlanRecipeImage
-        recipeId={occurrence.recipeId}
-        name={name}
-        isAvailable={occurrence.isAvailable}
-      />
+      {occurrence.isAvailable ? (
+        <Link
+          className="meal-planner-recipe-image-link"
+          to={`/recipes/${occurrence.recipeId}`}
+          aria-label={`View ${name} recipe`}
+        >
+          <MealPlanRecipeImage
+            recipeId={occurrence.recipeId}
+            name={name}
+            isAvailable
+          />
+        </Link>
+      ) : (
+        <MealPlanRecipeImage
+          recipeId={occurrence.recipeId}
+          name={name}
+          isAvailable={false}
+        />
+      )}
       <div className="meal-planner-recipe-info">
-        <strong>{name}</strong>
+        <strong>
+          {occurrence.isAvailable
+            ? <Link className="meal-planner-recipe-name" to={`/recipes/${occurrence.recipeId}`}>{name}</Link>
+            : name}
+        </strong>
         {occurrence.isArchived && <span className="meal-planner-archive">Archived</span>}
         {!occurrence.isAvailable && <span className="meal-planner-unavailable">Unavailable</span>}
         {groceryUnavailable && (

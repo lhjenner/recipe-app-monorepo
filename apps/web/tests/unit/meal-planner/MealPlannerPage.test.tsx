@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import MealPlannerPage from '../../../src/features/meal-planner/pages/MealPlannerPage';
 import {
@@ -115,6 +116,14 @@ function emptyDay(date: string): MealPlanDay {
   return { id: null, date, note: null, version: null, occurrences: [] };
 }
 
+function renderMealPlanner() {
+  return render(
+    <MemoryRouter>
+      <MealPlannerPage />
+    </MemoryRouter>,
+  );
+}
+
 function makeRange(from: string, to: string): MealPlannerRange {
   return {
     from,
@@ -193,7 +202,7 @@ beforeEach(() => {
 });
 
 test('shows a Week range label and offers Today off the current week', async () => {
-  render(<MealPlannerPage />);
+  renderMealPlanner();
 
   const rangeSelector = await screen.findByRole('combobox', { name: 'Week range' });
   const currentStart = getWeekStart(getAucklandToday(), 'saturday');
@@ -213,7 +222,7 @@ test('shows a Week range label and offers Today off the current week', async () 
 });
 
 test('adds repeated recipe occurrences independently and restores them on reload', async () => {
-  const page = render(<MealPlannerPage />);
+  const page = renderMealPlanner();
   const start = getWeekStart(getAucklandToday(), 'saturday');
   const saturday = await screen.findByRole('article', { name: new RegExp(start) });
 
@@ -229,7 +238,7 @@ test('adds repeated recipe occurrences independently and restores them on reload
   expect(new Set(storedDays.get(start)?.occurrences.map((item) => item.id)).size).toBe(2);
   expect(mocks.addMealPlanRecipe).toHaveBeenNthCalledWith(2, start, recipeId, 1);
   page.unmount();
-  render(<MealPlannerPage />);
+  renderMealPlanner();
   expect(await screen.findAllByText('Tomato Soup')).toHaveLength(2);
 });
 
@@ -248,7 +257,7 @@ test('loads active recipes in 25-item pages without requiring a search', async (
     page,
     pageSize: 25,
   }));
-  render(<MealPlannerPage />);
+  renderMealPlanner();
   const saturday = await screen.findByRole('article', {
     name: new RegExp(getWeekStart(getAucklandToday(), 'saturday')),
   });
@@ -275,7 +284,7 @@ test('loads active recipes in 25-item pages without requiring a search', async (
 
 test('preserves long note text after a failed save and allows retry', async () => {
   mocks.updateMealPlanNote.mockRejectedValueOnce(new Error('Write rejected.'));
-  render(<MealPlannerPage />);
+  renderMealPlanner();
   const start = getWeekStart(getAucklandToday(), 'saturday');
   const saturday = await screen.findByRole('article', { name: new RegExp(start) });
   fireEvent.click(within(saturday).getByRole('button', { name: 'Add note' }));
@@ -326,7 +335,7 @@ test('keeps archived and unavailable occurrences visible and removable', async (
       },
     ],
   });
-  render(<MealPlannerPage />);
+  renderMealPlanner();
   await screen.findByText('Archived');
   expect(screen.getByText('Unavailable')).toBeVisible();
   expect(screen.getByText('Restore this recipe before adding it to the Grocery List.')).toBeVisible();
@@ -336,7 +345,7 @@ test('keeps archived and unavailable occurrences visible and removable', async (
 });
 
 test('cancel leaves the week unchanged and confirmed clear removes linked contributions', async () => {
-  render(<MealPlannerPage />);
+  renderMealPlanner();
   fireEvent.click(await screen.findByRole('button', { name: 'Clear week' }));
   const dialog = await screen.findByRole('dialog', { name: 'Clear selected week?' });
   expect(within(dialog).getByText(/Tomato Soup \(2 contributions\)/)).toBeVisible();
@@ -356,7 +365,7 @@ test('cancel leaves the week unchanged and confirmed clear removes linked contri
 });
 
 test('clears planner content while leaving attributed grocery contributions in place', async () => {
-  render(<MealPlannerPage />);
+  renderMealPlanner();
   fireEvent.click(await screen.findByRole('button', { name: 'Clear week' }));
   const dialog = await screen.findByRole('dialog', { name: 'Clear selected week?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Clear week only' }));
