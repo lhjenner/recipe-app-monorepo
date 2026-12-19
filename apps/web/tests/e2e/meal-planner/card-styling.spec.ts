@@ -24,11 +24,22 @@ test('shows distinct card borders in both themes and layouts', async ({ page }) 
   const today = cards.filter({ has: page.locator('time[datetime="2026-12-19"]') });
   const otherDay = cards.filter({ has: page.locator('time[datetime="2026-12-20"]') });
   const weekStart = page.getByLabel('Week starts on');
+  const emptyDinner = today.locator('.meal-planner-empty-dinner');
+  const noDinner = emptyDinner.getByText('No dinner planned');
+  const addDinner = emptyDinner.getByRole('button', { name: 'Add dinner recipe' });
   const todayHeader = today.locator('.meal-planner-card-header');
   const otherHeader = otherDay.locator('.meal-planner-card-header');
 
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 900 });
+    const emptyDinnerBox = (await emptyDinner.boundingBox())!;
+    const noDinnerBox = (await noDinner.boundingBox())!;
+    const addDinnerBox = (await addDinner.boundingBox())!;
+    await expect(noDinner).toHaveCSS('font-style', 'italic');
+    await expect(noDinner).toHaveCSS('text-align', 'center');
+    expect(addDinnerBox.y).toBeGreaterThan(noDinnerBox.y);
+    expect(addDinnerBox.x).toBeCloseTo(emptyDinnerBox.x, 0);
+    expect(addDinnerBox.width).toBeCloseTo(emptyDinnerBox.width, 0);
     for (const theme of ['light', 'dark']) {
       await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
       await expect(otherDay).toHaveCSS('border-top-style', 'solid');

@@ -19,14 +19,19 @@
 }
 
 .meal-planner-empty-dinner {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+  display: grid;
   gap: 8px;
 }
 
 .meal-planner-empty-dinner p {
   margin: 0;
+  font-style: italic;
+  text-align: center;
+}
+
+.meal-planner-empty-dinner > .btn {
+  width: 100%;
+  min-width: 0;
 }
 
 .meal-planner-recipe-list {
