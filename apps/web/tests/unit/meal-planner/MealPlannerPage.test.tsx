@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   updateMealPlanNote: vi.fn(),
   getMealPlannerClearPreview: vi.fn(),
   clearMealPlannerWeek: vi.fn(),
+  getRecipeList: vi.fn(),
 }));
 
 vi.mock('../../../src/features/meal-planner/services/mealPlannerApi', async (importOriginal) => ({
@@ -37,15 +38,6 @@ vi.mock('../../../src/shared/hooks/useIsMobile', () => ({
 }));
 
 vi.mock('../../../src/features/recipes/hooks/useRecipeData', () => ({
-  useRecipeList: () => ({
-    data: {
-      items: [{ id: '019a0000-0000-7000-8000-000000000001', name: 'tomato soup' }],
-      totalCount: 1,
-    },
-    isLoading: false,
-    error: null,
-    reload: vi.fn(),
-  }),
   useRecipe: (id: string | null) => ({
     data: id ? { image: null } : null,
     isLoading: false,
@@ -53,6 +45,11 @@ vi.mock('../../../src/features/recipes/hooks/useRecipeData', () => ({
     reload: vi.fn(),
   }),
   useRecipeImage: () => ({ url: null, isLoading: false, error: null, reload: vi.fn() }),
+}));
+
+vi.mock('../../../src/features/recipes/services/recipesApi', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../../src/features/recipes/services/recipesApi')>(),
+  getRecipeList: mocks.getRecipeList,
 }));
 
 const recipeId = '019a0000-0000-7000-8000-000000000001';
@@ -77,6 +74,12 @@ beforeEach(() => {
   occurrenceSequence = 0;
   mocks.getMealPlannerPreference.mockResolvedValue({ weekStart: 'saturday', version: 1 });
   mocks.getMealPlannerRange.mockImplementation(async (from: string, to: string) => makeRange(from, to));
+  mocks.getRecipeList.mockResolvedValue({
+    items: [{ id: recipeId, name: 'tomato soup' }],
+    totalCount: 1,
+    page: 1,
+    pageSize: 25,
+  });
   mocks.addMealPlanRecipe.mockImplementation(async (date: string, selectedRecipeId: string) => {
     const previous = storedDays.get(date) ?? emptyDay(date);
     const updated = {
@@ -173,6 +176,42 @@ test('adds repeated recipe occurrences independently and restores them on reload
   page.unmount();
   render(<MealPlannerPage />);
   expect(await screen.findAllByText('Tomato Soup')).toHaveLength(2);
+});
+
+test('loads active recipes in 25-item pages without requiring a search', async () => {
+  const firstPage = Array.from({ length: 25 }, (_, index) => ({
+    id: `019a0000-0000-7000-8000-${String(index + 1).padStart(12, '0')}`,
+    name: `recipe ${index + 1}`,
+  }));
+  mocks.getRecipeList.mockImplementation(async ({ page }: { page: number }) => ({
+    items: page === 1 ? firstPage : [{
+      id: '019a0000-0000-7000-8000-000000000026',
+      name: 'recipe 26',
+    }],
+    totalCount: 26,
+    page,
+    pageSize: 25,
+  }));
+  render(<MealPlannerPage />);
+  const saturday = await screen.findByRole('article', {
+    name: new RegExp(getWeekStart(getAucklandToday(), 'saturday')),
+  });
+  fireEvent.click(within(saturday).getByRole('button', { name: 'Add dinner recipe' }));
+
+  expect(await screen.findByRole('button', { name: 'Recipe 25' })).toBeVisible();
+  expect(screen.getByRole('searchbox', { name: 'Search active recipes' })).toHaveValue('');
+  expect(mocks.getRecipeList).toHaveBeenCalledWith(
+    { search: '', page: 1, pageSize: 25 },
+    expect.any(AbortSignal),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Load more recipes' }));
+
+  expect(await screen.findByRole('button', { name: 'Recipe 26' })).toBeVisible();
+  expect(mocks.getRecipeList).toHaveBeenLastCalledWith(
+    { search: '', page: 2, pageSize: 25 },
+    expect.any(AbortSignal),
+  );
+  expect(screen.getByRole('status')).toHaveTextContent('Showing all 26 active recipes.');
 });
 
 test('preserves long note text after a failed save and allows retry', async () => {

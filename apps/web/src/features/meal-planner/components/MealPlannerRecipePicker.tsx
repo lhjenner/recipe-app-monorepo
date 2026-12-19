@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import ModalContainer from '../../../shared/components/ModalContainer';
 import { toTitleCase } from '../../../shared/utils/titleCase';
-import { useRecipeList } from '../../recipes/hooks/useRecipeData';
+import { getRecipeList, type RecipeSummary } from '../../recipes/services/recipesApi';
+
+const PAGE_SIZE = 25;
 
 interface Props {
   onSelect: (recipeId: string) => Promise<void>;
@@ -10,9 +12,42 @@ interface Props {
 
 export default function MealPlannerRecipePicker({ onSelect, onClose }: Props) {
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [recipes, setRecipes] = useState<RecipeSummary[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const [addingId, setAddingId] = useState<string | null>(null);
   const [addError, setAddError] = useState('');
-  const recipes = useRecipeList({ search, page: 1, pageSize: 25 });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      setIsLoading(true);
+      void getRecipeList({ search, page, pageSize: PAGE_SIZE }, controller.signal)
+        .then((result) => {
+          if (!controller.signal.aborted) {
+            setRecipes((previous) => page === 1 ? result.items : [...previous, ...result.items]);
+            setTotalCount(result.totalCount);
+            setLoadError('');
+          }
+        })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) {
+            setLoadError(error instanceof Error ? error.message : 'Unable to load active recipes.');
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setIsLoading(false);
+        });
+    }, search.trim() ? 300 : 0);
+
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [page, reloadKey, search]);
 
   async function selectRecipe(recipeId: string) {
     setAddingId(recipeId);
@@ -26,6 +61,23 @@ export default function MealPlannerRecipePicker({ onSelect, onClose }: Props) {
       setAddingId(null);
     }
   }
+
+  function changeSearch(value: string) {
+    setSearch(value);
+    setPage(1);
+    setRecipes([]);
+    setTotalCount(0);
+    setLoadError('');
+    setIsLoading(true);
+  }
+
+  function retryLoading() {
+    setLoadError('');
+    setIsLoading(true);
+    setReloadKey((previous) => previous + 1);
+  }
+
+  const hasMore = recipes.length < totalCount;
 
   return (
     <ModalContainer
@@ -46,25 +98,25 @@ export default function MealPlannerRecipePicker({ onSelect, onClose }: Props) {
         <input
           type="search"
           value={search}
-          onChange={(event) => setSearch(event.currentTarget.value)}
+          onChange={(event) => changeSearch(event.currentTarget.value)}
           aria-label="Search active recipes"
         />
       </label>
-      {recipes.error && (
+      {loadError && (
         <div role="alert">
-          <p>{recipes.error}</p>
-          <button className="btn btn-secondary" type="button" onClick={recipes.reload}>Retry recipes</button>
+          <p>{loadError}</p>
+          <button className="btn btn-secondary" type="button" onClick={retryLoading}>Retry recipes</button>
         </div>
       )}
       {addError && <p role="alert">{addError}</p>}
-      {recipes.isLoading && <p role="status">Searching active recipes…</p>}
-      {!recipes.isLoading && !recipes.error && recipes.data?.items.length === 0 && (
+      {isLoading && <p role="status">{search.trim() ? 'Searching active recipes…' : 'Loading active recipes…'}</p>}
+      {!isLoading && !loadError && recipes.length === 0 && (
         <p role="status">{search.trim() ? 'No active recipes match your search.' : 'No active recipes available.'}</p>
       )}
-      {recipes.data && recipes.data.items.length > 0 && (
+      {recipes.length > 0 && (
         <>
           <ul className="meal-planner-recipe-results">
-            {recipes.data.items.map((recipe) => (
+            {recipes.map((recipe) => (
               <li key={recipe.id}>
                 <button
                   type="button"
@@ -77,8 +129,24 @@ export default function MealPlannerRecipePicker({ onSelect, onClose }: Props) {
               </li>
             ))}
           </ul>
-          {recipes.data.totalCount > recipes.data.items.length && (
-            <p role="status">Showing the first {recipes.data.items.length} recipes. Search to narrow the results.</p>
+          {hasMore && !loadError && (
+            <p role="status">Showing {recipes.length} of {totalCount} active recipes.</p>
+          )}
+          {hasMore && !loadError && (
+            <button
+              className="btn btn-secondary meal-planner-load-more"
+              type="button"
+              onClick={() => {
+                setIsLoading(true);
+                setPage((previous) => previous + 1);
+              }}
+              disabled={isLoading || addingId !== null}
+            >
+              {isLoading ? 'Loading recipes…' : 'Load more recipes'}
+            </button>
+          )}
+          {!hasMore && !isLoading && (
+            <p role="status">Showing all {totalCount} active recipes.</p>
           )}
         </>
       )}
