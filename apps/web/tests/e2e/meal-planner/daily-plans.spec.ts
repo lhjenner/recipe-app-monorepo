@@ -308,6 +308,8 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   await expect(picker.getByRole('combobox', { name: 'Tags' })).toBeVisible();
   await expect(picker.getByRole('button', { name: 'Cancel' })).toHaveClass(/btn-danger-secondary/);
   await expect(picker.getByRole('button', { name: 'Recipe 25' })).toBeVisible();
+  await expect(picker.getByRole('button', { name: 'Recipe 25' })
+    .locator('.recipe-image-placeholder--compact')).toBeVisible();
   await expect(picker.getByRole('button', { name: 'Recipe 26' })).toHaveCount(0);
   await picker.evaluate((dialog) => { dialog.scrollTop = dialog.scrollHeight; });
   await expect(picker.getByRole('button', { name: 'Recipe 26' })).toBeVisible();
@@ -318,6 +320,7 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
 
   const firstRecipe = saturday.locator('.meal-planner-recipe-item').first();
   const recipeImage = firstRecipe.locator('.meal-planner-recipe-image');
+  await expect(recipeImage.locator('.recipe-image-placeholder--compact')).toBeVisible();
   const recipeInfo = firstRecipe.locator('.meal-planner-recipe-info');
   const recipeImageLink = firstRecipe.getByRole('link', { name: 'View Tomato Soup recipe' });
   const recipeNameLink = recipeInfo.getByRole('link', { name: 'Tomato Soup', exact: true });
@@ -327,9 +330,19 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   const desktopImage = (await recipeImage.boundingBox())!;
   const desktopInfo = (await recipeInfo.boundingBox())!;
   const desktopActions = (await recipeActions.boundingBox())!;
+  const desktopGroceryAction = (await groceryAction.boundingBox())!;
+  const desktopRemoveAction = (await removeAction.boundingBox())!;
+  const desktopActionGap = await recipeActions.evaluate((element) =>
+    Number.parseFloat(getComputedStyle(element).columnGap));
   await expect(recipeImageLink).toHaveAttribute('href', `/recipes/${recipeId}`);
   await expect(recipeNameLink).toHaveAttribute('href', `/recipes/${recipeId}`);
   expect(desktopActions.x).toBeCloseTo(desktopImage.x, 0);
+  expect(desktopGroceryAction.y).toBeCloseTo(desktopRemoveAction.y, 0);
+  expect(desktopGroceryAction.width).toBeCloseTo(desktopRemoveAction.width, 0);
+  expect(desktopGroceryAction.x).toBeCloseTo(desktopActions.x, 0);
+  expect(desktopRemoveAction.x + desktopRemoveAction.width)
+    .toBeCloseTo(desktopActions.x + desktopActions.width, 0);
+  expect(desktopGroceryAction.width * 2 + desktopActionGap).toBeCloseTo(desktopActions.width, 0);
   expect(desktopActions.y).toBeGreaterThan(
     Math.max(desktopImage.y + desktopImage.height, desktopInfo.y + desktopInfo.height),
   );

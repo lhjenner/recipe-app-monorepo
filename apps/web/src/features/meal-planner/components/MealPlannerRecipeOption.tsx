@@ -1,5 +1,6 @@
 import { useRecipeImage } from '../../recipes/hooks/useRecipeData';
 import type { RecipeSummary } from '../../recipes/services/recipesApi';
+import RecipeImagePlaceholder from '../../recipes/components/RecipeImagePlaceholder';
 import { toTitleCase } from '../../../shared/utils/titleCase';
 
 interface Props {
@@ -28,7 +29,7 @@ export default function MealPlannerRecipeOption({
       <span className="meal-planner-recipe-thumbnail" aria-hidden="true">
         {image.url
           ? <img src={image.url} alt="" loading="lazy" />
-          : <span className="meal-planner-recipe-thumbnail-placeholder" />}
+          : <RecipeImagePlaceholder compact />}
       </span>
       <span>{isAdding ? 'Adding…' : toTitleCase(recipe.name)}</span>
     </button>

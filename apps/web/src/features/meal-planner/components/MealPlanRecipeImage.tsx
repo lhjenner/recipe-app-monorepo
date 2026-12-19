@@ -1,4 +1,5 @@
 import { useRecipe, useRecipeImage } from '../../recipes/hooks/useRecipeData';
+import RecipeImagePlaceholder from '../../recipes/components/RecipeImagePlaceholder';
 
 interface Props {
   recipeId: string;
@@ -14,7 +15,7 @@ export default function MealPlanRecipeImage({ recipeId, name, isAvailable }: Pro
     <div className="meal-planner-recipe-image" aria-busy={image.isLoading}>
       {image.url
         ? <img src={image.url} alt={`${name} recipe`} loading="lazy" />
-        : <span role="img" aria-label="Recipe image unavailable">No image</span>}
+        : <RecipeImagePlaceholder compact label="Recipe image unavailable" />}
     </div>
   );
 }

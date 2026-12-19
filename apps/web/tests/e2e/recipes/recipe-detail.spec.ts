@@ -334,7 +334,9 @@ test('shows a neutral placeholder without image requests when a recipe has no im
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`/recipes/${recipeId}`);
     await expect(page.getByRole('heading', { name: 'Tofu Bowl' })).toBeVisible();
-    await expect(page.getByRole('img', { name: 'No recipe image', exact: true })).toBeVisible();
+    const placeholder = page.getByRole('img', { name: 'No recipe image', exact: true });
+    await expect(placeholder).toBeVisible();
+    await expect(placeholder.locator('.recipe-image-placeholder-icon svg')).toBeVisible();
     await expect(page.locator('.recipe-detail-page img')).toHaveCount(0);
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /retry image|upload|replace/i })).toHaveCount(0);

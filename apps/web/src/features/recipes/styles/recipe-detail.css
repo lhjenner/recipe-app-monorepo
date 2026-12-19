@@ -129,13 +129,57 @@
 
 .recipe-image-placeholder {
   display: grid;
-  place-content: center;
+  align-content: center;
   justify-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
   height: 100%;
+  color: var(--color-primary);
+  background: linear-gradient(135deg, var(--color-muted-surface), var(--color-surface));
+}
+
+.recipe-image-placeholder-icon {
+  display: grid;
+  width: 72px;
+  height: 72px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 24%, var(--color-border-subtle));
+  border-radius: 50%;
+  background: var(--color-surface);
+  box-shadow: 0 6px 16px var(--color-card-shadow);
+}
+
+.recipe-image-placeholder-icon svg {
+  width: 36px;
+  height: 36px;
+}
+
+.recipe-image-placeholder-caption {
   color: var(--color-text-muted);
-  background: var(--color-muted-surface);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.recipe-image-placeholder--compact {
+  min-height: 0;
+  gap: 0;
+}
+
+.recipe-image-placeholder--compact .recipe-image-placeholder-icon {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.recipe-image-placeholder--compact .recipe-image-placeholder-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.recipe-image-placeholder--compact .recipe-image-placeholder-caption {
+  display: none;
 }
 
 .recipe-image {

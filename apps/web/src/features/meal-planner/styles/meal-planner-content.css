@@ -265,6 +265,17 @@
 .meal-planner-recipe-tag-filter select {
   width: 100%;
   min-height: 42px;
+  padding: 8px 36px 8px 10px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 5px;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: var(--font-weight-regular);
+}
+
+.meal-planner-recipe-tag-filter select:disabled {
+  background-color: var(--color-muted-surface);
 }
 
 .meal-planner-recipe-result {
@@ -299,13 +310,6 @@
   object-fit: cover;
 }
 
-.meal-planner-recipe-thumbnail-placeholder {
-  width: 20px;
-  height: 20px;
-  border: 1px solid var(--color-input-border);
-  border-radius: 3px;
-}
-
 .meal-planner-recipe-result:hover,
 .meal-planner-recipe-result:focus-visible {
   border-color: var(--color-input-border);
@@ -323,5 +327,30 @@
 
   .meal-planner-clear-week-control > .meal-planner-clear-week {
     width: 100%;
+  }
+}
+
+@media (min-width: 701px) {
+  .meal-planner-recipe-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    width: 100%;
+    justify-self: stretch;
+  }
+
+  .meal-planner-recipe-actions > .btn,
+  .meal-planner-recipe-actions .recipe-grocery-actions {
+    width: 100%;
+  }
+
+  .meal-planner-recipe-actions .recipe-grocery-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .meal-planner-recipe-actions .recipe-grocery-actions > .btn {
+    width: 100%;
+    min-width: 0;
   }
 }
