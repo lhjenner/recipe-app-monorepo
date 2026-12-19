@@ -87,9 +87,6 @@ function MealPlannerPage() {
   const currentStart = preference ? getWeekStart(today, preference.weekStart) : null;
   const isCurrent = selectedStart !== null && selectedStart === currentStart;
   const viewKey = `${selectedStart}:${today}:${isMobile ? 'mobile' : 'desktop'}`;
-  const rangeLabel = selectedStart
-    ? `${formatCalendarDate(selectedStart)} - ${formatCalendarDate(addCalendarDays(selectedStart, 6))}${isCurrent ? ' (Current)' : ''}`
-    : '';
   const isRangeLoading = selectedStart !== null
     && range?.from !== selectedStart
     && error.length === 0;
@@ -172,8 +169,9 @@ function MealPlannerPage() {
                     </option>)}
                   </select>
                 </div>
-                <div className="meal-planner-range-control">
-                  <button type="button" className="btn btn-secondary" aria-label="Previous week"
+                <div className={`meal-planner-range-control${!isCurrent ? ' has-today' : ''}`}>
+                  <button type="button" className="btn btn-secondary meal-planner-previous-week"
+                    aria-label="Previous week"
                     onClick={() => selectWeek(addCalendarDays(selectedStart, -7))}>Previous</button>
                   <div className="meal-planner-field">
                     <label htmlFor="week-range">Week range</label>
@@ -188,11 +186,14 @@ function MealPlannerPage() {
                       })}
                     </select>
                   </div>
-                  <button type="button" className="btn btn-secondary" aria-label="Next week"
+                  <button type="button" className="btn btn-secondary meal-planner-next-week" aria-label="Next week"
                     onClick={() => selectWeek(addCalendarDays(selectedStart, 7))}>Next</button>
+                  {!isCurrent && currentStart && (
+                    <button type="button" className="btn btn-secondary meal-planner-today"
+                      onClick={() => selectWeek(currentStart)}>Today</button>
+                  )}
                 </div>
               </div>
-              <p className="meal-planner-selected-range" role="status">{rangeLabel}</p>
               <div className="meal-planner-grid">
                 {dates.map((date, index) => {
                   const day = visibleRange?.days.find((candidate) => candidate.date === date);

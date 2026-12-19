@@ -18,20 +18,18 @@ export default function MealPlannerDayCard({
     <article
       className={`meal-planner-card${isToday ? ' is-today' : ''}`}
       aria-label={`${weekdayLabel}, ${day.date}${isToday ? ', today' : ''}`}>
-      <div className="meal-planner-card-header">
-        <div>
+      <button
+        type="button"
+        className="meal-planner-card-header"
+        aria-label={`${expanded ? 'Collapse' : 'Expand'} ${controlName}`}
+        aria-expanded={expanded}
+        onClick={onToggle}>
+        <span>
           <span className="meal-planner-weekday">{weekdayLabel}</span>
           <time dateTime={day.date}>{day.date.slice(8, 10)}/{day.date.slice(5, 7)}</time>
-        </div>
-        <button
-          type="button"
-          className="meal-planner-chevron"
-          aria-label={`${expanded ? 'Collapse' : 'Expand'} ${controlName}`}
-          aria-expanded={expanded}
-          onClick={onToggle}>
-          <ChevronRight aria-hidden="true" className={expanded ? 'is-expanded' : ''} />
-        </button>
-      </div>
+        </span>
+        <ChevronRight aria-hidden="true" className={`meal-planner-chevron${expanded ? ' is-expanded' : ''}`} />
+      </button>
       {day.note && <span className="meal-planner-note-indicator" aria-label="Has note">Note</span>}
       {expanded && (
         <div className="meal-planner-card-content">
