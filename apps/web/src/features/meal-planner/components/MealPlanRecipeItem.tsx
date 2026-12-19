@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Trash2 } from '../../../shared/components/icons';
 import { toTitleCase } from '../../../shared/utils/titleCase';
 import RecipeGroceryActions from '../../recipes/components/RecipeGroceryActions';
 import MealPlanRecipeImage from './MealPlanRecipeImage';
@@ -49,24 +50,26 @@ export default function MealPlanRecipeItem({ occurrence, date, version, onRemove
               : 'This recipe is unavailable for Grocery List addition.'}
           </span>
         )}
-        <div className="meal-planner-recipe-actions">
-          {!groceryUnavailable && (
-            <RecipeGroceryActions
-              recipeId={occurrence.recipeId}
-              mealPlanRecipeOccurrenceId={occurrence.id}
-            />
-          )}
-          <button
-            type="button"
-            className="btn btn-danger-secondary"
-            aria-label={`Remove ${name} from the planner`}
-            onClick={() => void remove()}
-            disabled={removing}
-          >
-            {removing ? 'Removing…' : 'Remove'}
-          </button>
-        </div>
         {error && <p role="alert">{error}</p>}
+      </div>
+      <div className="meal-planner-recipe-actions">
+        {!groceryUnavailable && (
+          <RecipeGroceryActions
+            recipeId={occurrence.recipeId}
+            mealPlanRecipeOccurrenceId={occurrence.id}
+            responsiveIconButtons
+          />
+        )}
+        <button
+          type="button"
+          className="btn btn-danger-secondary btn-responsive-icon"
+          aria-label={`Remove ${name} from the planner`}
+          onClick={() => void remove()}
+          disabled={removing}
+        >
+          <Trash2 aria-hidden="true" />
+          <span className="icon-button-label">{removing ? 'Removing…' : 'Remove'}</span>
+        </button>
       </div>
     </li>
   );

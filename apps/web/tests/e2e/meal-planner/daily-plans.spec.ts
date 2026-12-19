@@ -308,6 +308,29 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   await page.getByRole('button', { name: 'Tomato Soup', exact: true }).click();
   await expect(saturday.getByText('Tomato Soup', { exact: true })).toHaveCount(2);
 
+  const firstRecipe = saturday.locator('.meal-planner-recipe-item').first();
+  const recipeImage = firstRecipe.locator('.meal-planner-recipe-image');
+  const recipeInfo = firstRecipe.locator('.meal-planner-recipe-info');
+  const recipeActions = firstRecipe.locator('.meal-planner-recipe-actions');
+  const groceryAction = recipeActions.getByRole('button', { name: 'Add to Grocery List' });
+  const removeAction = recipeActions.getByRole('button', { name: 'Remove Tomato Soup from the planner' });
+  const desktopInfo = (await recipeInfo.boundingBox())!;
+  const desktopActions = (await recipeActions.boundingBox())!;
+  expect(desktopActions.x).toBeGreaterThan(desktopInfo.x + desktopInfo.width);
+  await expect(groceryAction.locator('.icon-button-label')).toBeVisible();
+  await expect(groceryAction.locator('svg')).toBeHidden();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileImage = (await recipeImage.boundingBox())!;
+  const mobileActions = (await recipeActions.boundingBox())!;
+  expect(mobileActions.x).toBeCloseTo(mobileImage.x, 0);
+  expect(mobileActions.y).toBeGreaterThan(mobileImage.y + mobileImage.height);
+  await expect(groceryAction.locator('.icon-button-label')).toBeHidden();
+  await expect(groceryAction.locator('svg')).toBeVisible();
+  await expect(removeAction.locator('.icon-button-label')).toBeHidden();
+  await expect(removeAction.locator('svg')).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 720 });
+
   const groceryButtons = saturday.getByRole('button', { name: 'Add to Grocery List' });
   await groceryButtons.first().click();
   await page.getByRole('button', { name: 'Confirm' }).click();

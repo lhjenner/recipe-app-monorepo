@@ -38,9 +38,11 @@
 }
 
 .meal-planner-recipe-item {
-  display: flex;
+  display: grid;
+  grid-template-areas: "image info actions";
+  grid-template-columns: 56px minmax(0, 1fr) auto;
   min-width: 0;
-  align-items: flex-start;
+  align-items: start;
   gap: 10px;
   padding: 8px;
   border: 1px solid var(--color-border-subtle);
@@ -49,6 +51,7 @@
 }
 
 .meal-planner-recipe-image {
+  grid-area: image;
   display: grid;
   width: 56px;
   height: 56px;
@@ -69,6 +72,7 @@
 }
 
 .meal-planner-recipe-info {
+  grid-area: info;
   display: grid;
   min-width: 0;
   gap: 4px;
@@ -99,9 +103,11 @@
 }
 
 .meal-planner-recipe-actions {
+  grid-area: actions;
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+  flex-direction: column;
+  justify-self: end;
+  align-items: flex-end;
   gap: 6px;
 }
 
@@ -220,6 +226,20 @@
 }
 
 @media (max-width: 700px) {
+  .meal-planner-recipe-item {
+    grid-template-areas:
+      "image info"
+      "actions actions";
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+
+  .meal-planner-recipe-actions {
+    flex-direction: row;
+    justify-self: start;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
   .meal-planner-clear-week-control {
     align-items: stretch;
   }

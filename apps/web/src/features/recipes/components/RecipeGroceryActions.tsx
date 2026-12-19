@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import ModalContainer from '../../../shared/components/ModalContainer';
+import { ShoppingBasket } from '../../../shared/components/icons';
 import { toTitleCase } from '../../../shared/utils/titleCase';
 import { useRecipeGroceryActions } from '../hooks/useRecipeGroceryActions';
 
@@ -8,6 +9,7 @@ interface RecipeGroceryActionsProps {
   hasOutstandingAddition?: boolean;
   onChanged?: () => void;
   mealPlanRecipeOccurrenceId?: string;
+  responsiveIconButtons?: boolean;
 }
 
 function RecipeGroceryActions({
@@ -15,6 +17,7 @@ function RecipeGroceryActions({
   hasOutstandingAddition = false,
   onChanged,
   mealPlanRecipeOccurrenceId,
+  responsiveIconButtons = false,
 }: RecipeGroceryActionsProps) {
   const {
     isOpen,
@@ -41,8 +44,17 @@ function RecipeGroceryActions({
   return (
     <>
       <div className="recipe-grocery-actions">
-        <button className="btn btn-primary" type="button" onClick={() => openReview()} disabled={locked}>
-          Add to Grocery List
+        <button
+          className={`btn btn-primary${responsiveIconButtons ? ' btn-responsive-icon' : ''}`}
+          type="button"
+          aria-label={responsiveIconButtons ? 'Add to Grocery List' : undefined}
+          onClick={() => openReview()}
+          disabled={locked}
+        >
+          {responsiveIconButtons && <ShoppingBasket aria-hidden="true" />}
+          {responsiveIconButtons
+            ? <span className="icon-button-label">Add to Grocery List</span>
+            : 'Add to Grocery List'}
         </button>
         {hasOutstandingAddition && (
           <button className="btn btn-danger-secondary" type="button" onClick={() => openReview('remove')} disabled={locked}>
