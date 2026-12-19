@@ -1,0 +1,226 @@
+.meal-planner-clear-week-control {
+  display: flex;
+  align-items: end;
+}
+
+.meal-planner-clear-match {
+  display: inline-block;
+  margin-top: 4px;
+}
+
+.meal-planner-card-content > h3 {
+  margin-top: 12px;
+}
+
+.meal-planner-empty,
+.meal-planner-card-content li,
+.meal-planner-card-content p {
+  overflow-wrap: anywhere;
+}
+
+.meal-planner-empty-dinner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.meal-planner-empty-dinner p {
+  margin: 0;
+}
+
+.meal-planner-recipe-list {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.meal-planner-recipe-item {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+  background: var(--color-surface);
+}
+
+.meal-planner-recipe-image {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--color-muted-surface);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+.meal-planner-recipe-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.meal-planner-recipe-info {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.meal-planner-recipe-info > strong,
+.meal-planner-recipe-info > span {
+  overflow-wrap: anywhere;
+}
+
+.meal-planner-archive,
+.meal-planner-unavailable {
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+.meal-planner-archive {
+  color: var(--color-warning);
+}
+
+.meal-planner-unavailable,
+.meal-planner-grocery-unavailable {
+  color: var(--color-danger);
+}
+
+.meal-planner-grocery-unavailable {
+  font-size: var(--font-size-sm);
+}
+
+.meal-planner-recipe-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.meal-planner-recipe-actions .recipe-grocery-actions {
+  flex-direction: row;
+  align-items: center;
+}
+
+.meal-planner-recipe-actions .recipe-grocery-actions > p {
+  flex-basis: 100%;
+}
+
+.meal-planner-note {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.meal-planner-note h3,
+.meal-planner-note p {
+  margin: 0;
+}
+
+.meal-planner-note label,
+.meal-planner-recipe-search {
+  display: grid;
+  gap: 4px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.meal-planner-note textarea,
+.meal-planner-recipe-search input {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.meal-planner-note textarea {
+  min-height: 84px;
+  resize: vertical;
+  font-weight: var(--font-weight-regular);
+}
+
+.meal-planner-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.meal-planner-picker-dialog {
+  width: min(calc(100vw - 32px), 520px);
+  max-height: min(80vh, 720px);
+  padding: 20px;
+  overflow: auto;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 16px 40px var(--color-card-shadow);
+}
+
+.meal-planner-picker-dialog::backdrop {
+  background: var(--color-overlay);
+}
+
+.meal-planner-picker-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.meal-planner-picker-dialog h2 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+.meal-planner-recipe-results {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meal-planner-recipe-result {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.meal-planner-recipe-result:hover,
+.meal-planner-recipe-result:focus-visible {
+  border-color: var(--color-input-border);
+  background: var(--color-muted-surface);
+}
+
+@media (max-width: 700px) {
+  .meal-planner-clear-week-control {
+    align-items: stretch;
+  }
+
+  .meal-planner-clear-week-control > .meal-planner-clear-week {
+    width: 100%;
+  }
+}

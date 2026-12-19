@@ -1,0 +1,73 @@
+import { useState } from 'react';
+import { toTitleCase } from '../../../shared/utils/titleCase';
+import RecipeGroceryActions from '../../recipes/components/RecipeGroceryActions';
+import MealPlanRecipeImage from './MealPlanRecipeImage';
+import type { MealPlanDay } from '../services/mealPlannerApi';
+
+type Occurrence = MealPlanDay['occurrences'][number];
+
+interface Props {
+  occurrence: Occurrence;
+  date: string;
+  version: number | null;
+  onRemove: (date: string, occurrenceId: string, version: number | null) => Promise<void>;
+}
+
+export default function MealPlanRecipeItem({ occurrence, date, version, onRemove }: Props) {
+  const [removing, setRemoving] = useState(false);
+  const [error, setError] = useState('');
+  const name = toTitleCase(occurrence.name);
+  const groceryUnavailable = occurrence.isArchived || !occurrence.isAvailable;
+
+  async function remove() {
+    setRemoving(true);
+    setError('');
+    try {
+      await onRemove(date, occurrence.id, version);
+    } catch (caught: unknown) {
+      setError(caught instanceof Error ? caught.message : 'Could not remove this recipe. Please try again.');
+    } finally {
+      setRemoving(false);
+    }
+  }
+
+  return (
+    <li className="meal-planner-recipe-item">
+      <MealPlanRecipeImage
+        recipeId={occurrence.recipeId}
+        name={name}
+        isAvailable={occurrence.isAvailable}
+      />
+      <div className="meal-planner-recipe-info">
+        <strong>{name}</strong>
+        {occurrence.isArchived && <span className="meal-planner-archive">Archived</span>}
+        {!occurrence.isAvailable && <span className="meal-planner-unavailable">Unavailable</span>}
+        {groceryUnavailable && (
+          <span className="meal-planner-grocery-unavailable">
+            {occurrence.isArchived
+              ? 'Restore this recipe before adding it to the Grocery List.'
+              : 'This recipe is unavailable for Grocery List addition.'}
+          </span>
+        )}
+        <div className="meal-planner-recipe-actions">
+          {!groceryUnavailable && (
+            <RecipeGroceryActions
+              recipeId={occurrence.recipeId}
+              mealPlanRecipeOccurrenceId={occurrence.id}
+            />
+          )}
+          <button
+            type="button"
+            className="btn btn-danger-secondary"
+            aria-label={`Remove ${name} from the planner`}
+            onClick={() => void remove()}
+            disabled={removing}
+          >
+            {removing ? 'Removing…' : 'Remove'}
+          </button>
+        </div>
+        {error && <p role="alert">{error}</p>}
+      </div>
+    </li>
+  );
+}

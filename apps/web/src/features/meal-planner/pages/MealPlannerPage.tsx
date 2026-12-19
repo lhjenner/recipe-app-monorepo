@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import PageTitle from '../../../shared/components/PageTitle';
 import { useIsMobile } from '../../../shared/hooks/useIsMobile';
+import MealPlannerClearWeek from '../components/MealPlannerClearWeek';
 import MealPlannerDayCard from '../components/MealPlannerDayCard';
+import { useMealPlannerDayActions } from '../hooks/useMealPlannerDayActions';
 import {
   addCalendarDays,
   formatCalendarDate,
@@ -31,10 +33,16 @@ function MealPlannerPage() {
   const [today, setToday] = useState(getAucklandToday);
   const [preference, setPreference] = useState<MealPlannerPreference | null>(null);
   const [selectedStart, setSelectedStart] = useState<string | null>(null);
+  const selectedStartRef = useRef(selectedStart);
   const [range, setRange] = useState<MealPlannerRange | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [expansionOverrides, setExpansionOverrides] = useState<Record<string, boolean>>({});
+  const dayActions = useMealPlannerDayActions(selectedStart, setRange, setError);
+
+  useEffect(() => {
+    selectedStartRef.current = selectedStart;
+  }, [selectedStart]);
 
   useEffect(() => {
     let active = true;
@@ -44,6 +52,7 @@ function MealPlannerPage() {
         if (!active) return;
         setPreference(saved);
         const start = getWeekStart(getAucklandToday(), saved.weekStart);
+        selectedStartRef.current = start;
         setSelectedStart(start);
       } catch {
         if (active) setError('Could not load your meal planner preference.');
@@ -146,7 +155,12 @@ function MealPlannerPage() {
 
   function selectWeek(start: string) {
     setError('');
+    selectedStartRef.current = start;
     setSelectedStart(start);
+  }
+
+  function updateSelectedRange(nextRange: MealPlannerRange) {
+    if (nextRange.from === selectedStartRef.current) setRange(nextRange);
   }
 
   return (
@@ -193,6 +207,11 @@ function MealPlannerPage() {
                       onClick={() => selectWeek(currentStart)}>Today</button>
                   )}
                 </div>
+                <MealPlannerClearWeek
+                  key={selectedStart}
+                  start={selectedStart}
+                  onRangeChanged={updateSelectedRange}
+                />
               </div>
               <div className="meal-planner-grid">
                 {dates.map((date, index) => {
@@ -207,7 +226,10 @@ function MealPlannerPage() {
                       key={date} day={day} weekdayLabel={getWeekdayLabel(date)}
                       isToday={date === today} expanded={expanded}
                       controlName={`the ${getWeekdayLabel(date)} card`}
-                      onToggle={() => isMobile ? toggleCard(date) : toggleRow(row)} />
+                      onToggle={() => isMobile ? toggleCard(date) : toggleRow(row)}
+                      onAddRecipe={dayActions.addRecipe}
+                      onRemoveRecipe={dayActions.removeRecipe}
+                      onSaveNote={dayActions.saveNote} />
                   );
                 })}
               </div>

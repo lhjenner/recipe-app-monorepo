@@ -7,9 +7,15 @@ interface RecipeGroceryActionsProps {
   recipeId: string;
   hasOutstandingAddition?: boolean;
   onChanged?: () => void;
+  mealPlanRecipeOccurrenceId?: string;
 }
 
-function RecipeGroceryActions({ recipeId, hasOutstandingAddition = false, onChanged }: RecipeGroceryActionsProps) {
+function RecipeGroceryActions({
+  recipeId,
+  hasOutstandingAddition = false,
+  onChanged,
+  mealPlanRecipeOccurrenceId,
+}: RecipeGroceryActionsProps) {
   const {
     isOpen,
     preview,
@@ -27,7 +33,7 @@ function RecipeGroceryActions({ recipeId, hasOutstandingAddition = false, onChan
     removeRecipe,
     retryCommand,
     closeReview,
-  } = useRecipeGroceryActions(recipeId, onChanged);
+  } = useRecipeGroceryActions(recipeId, onChanged, mealPlanRecipeOccurrenceId);
   const isRemoval = mode === 'remove';
   const isRepeat = !isRemoval && preview?.hasOutstandingAddition;
   const showConfirmationActions = Boolean(preview && !isLoading);

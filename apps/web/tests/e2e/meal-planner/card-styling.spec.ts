@@ -24,8 +24,8 @@ test('shows distinct card borders in both themes and layouts', async ({ page }) 
   const today = cards.filter({ has: page.locator('time[datetime="2026-12-19"]') });
   const otherDay = cards.filter({ has: page.locator('time[datetime="2026-12-20"]') });
   const weekStart = page.getByLabel('Week starts on');
-  const todayHeader = today.getByRole('button');
-  const otherHeader = otherDay.getByRole('button');
+  const todayHeader = today.locator('.meal-planner-card-header');
+  const otherHeader = otherDay.locator('.meal-planner-card-header');
 
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 900 });

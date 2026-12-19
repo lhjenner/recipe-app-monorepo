@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import MealPlannerPage from '../../../src/features/meal-planner/pages/MealPlannerPage';
 import {
@@ -7,36 +7,130 @@ import {
   getSevenDates,
   getWeekStart,
 } from '../../../src/features/meal-planner/models/mealPlannerDates';
+import type { MealPlanDay, MealPlannerRange } from '../../../src/features/meal-planner/services/mealPlannerApi';
 
 const mocks = vi.hoisted(() => ({
   getMealPlannerPreference: vi.fn(),
   getMealPlannerRange: vi.fn(),
   updateMealPlannerPreference: vi.fn(),
+  addMealPlanRecipe: vi.fn(),
+  removeMealPlanRecipe: vi.fn(),
+  updateMealPlanNote: vi.fn(),
+  getMealPlannerClearPreview: vi.fn(),
+  clearMealPlannerWeek: vi.fn(),
 }));
 
-vi.mock('../../../src/features/meal-planner/services/mealPlannerApi', () => ({
+vi.mock('../../../src/features/meal-planner/services/mealPlannerApi', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../../src/features/meal-planner/services/mealPlannerApi')>(),
   getMealPlannerPreference: mocks.getMealPlannerPreference,
   getMealPlannerRange: mocks.getMealPlannerRange,
   updateMealPlannerPreference: mocks.updateMealPlannerPreference,
+  addMealPlanRecipe: mocks.addMealPlanRecipe,
+  removeMealPlanRecipe: mocks.removeMealPlanRecipe,
+  updateMealPlanNote: mocks.updateMealPlanNote,
+  getMealPlannerClearPreview: mocks.getMealPlannerClearPreview,
+  clearMealPlannerWeek: mocks.clearMealPlannerWeek,
 }));
 
 vi.mock('../../../src/shared/hooks/useIsMobile', () => ({
   useIsMobile: () => false,
 }));
 
-beforeEach(() => {
-  vi.clearAllMocks();
-  mocks.getMealPlannerPreference.mockResolvedValue({ weekStart: 'saturday', version: 1 });
-  mocks.getMealPlannerRange.mockImplementation(async (from: string, to: string) => ({
+vi.mock('../../../src/features/recipes/hooks/useRecipeData', () => ({
+  useRecipeList: () => ({
+    data: {
+      items: [{ id: '019a0000-0000-7000-8000-000000000001', name: 'tomato soup' }],
+      totalCount: 1,
+    },
+    isLoading: false,
+    error: null,
+    reload: vi.fn(),
+  }),
+  useRecipe: (id: string | null) => ({
+    data: id ? { image: null } : null,
+    isLoading: false,
+    error: null,
+    reload: vi.fn(),
+  }),
+  useRecipeImage: () => ({ url: null, isLoading: false, error: null, reload: vi.fn() }),
+}));
+
+const recipeId = '019a0000-0000-7000-8000-000000000001';
+const storedDays = new Map<string, MealPlanDay>();
+let occurrenceSequence = 0;
+
+function emptyDay(date: string): MealPlanDay {
+  return { id: null, date, note: null, version: null, occurrences: [] };
+}
+
+function makeRange(from: string, to: string): MealPlannerRange {
+  return {
     from,
     to,
-    days: getSevenDates(from).map((date) => ({
-      id: null,
-      date,
-      note: null,
-      version: null,
-      occurrences: [],
-    })),
+    days: getSevenDates(from).map((date) => storedDays.get(date) ?? emptyDay(date)),
+  };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  storedDays.clear();
+  occurrenceSequence = 0;
+  mocks.getMealPlannerPreference.mockResolvedValue({ weekStart: 'saturday', version: 1 });
+  mocks.getMealPlannerRange.mockImplementation(async (from: string, to: string) => makeRange(from, to));
+  mocks.addMealPlanRecipe.mockImplementation(async (date: string, selectedRecipeId: string) => {
+    const previous = storedDays.get(date) ?? emptyDay(date);
+    const updated = {
+      ...previous,
+      id: previous.id ?? '019a0000-0000-7000-8000-000000000010',
+      version: (previous.version ?? 0) + 1,
+      occurrences: [...previous.occurrences, {
+        id: `019a0000-0000-7000-8000-${String(++occurrenceSequence).padStart(12, '0')}`,
+        recipeId: selectedRecipeId,
+        name: 'tomato soup',
+        isArchived: false,
+        isAvailable: true,
+        position: previous.occurrences.length,
+      }],
+    };
+    storedDays.set(date, updated);
+    return updated;
+  });
+  mocks.removeMealPlanRecipe.mockImplementation(async (date: string, occurrenceId: string) => {
+    const previous = storedDays.get(date) ?? emptyDay(date);
+    const updated = {
+      ...previous,
+      version: (previous.version ?? 0) + 1,
+      occurrences: previous.occurrences.filter((item) => item.id !== occurrenceId),
+    };
+    storedDays.set(date, updated);
+    return updated;
+  });
+  mocks.updateMealPlanNote.mockImplementation(async (date: string, note: string | null) => {
+    const previous = storedDays.get(date) ?? emptyDay(date);
+    const updated = {
+      ...previous,
+      id: previous.id ?? '019a0000-0000-7000-8000-000000000010',
+      version: (previous.version ?? 0) + 1,
+      note: note?.trim() ? note : null,
+    };
+    storedDays.set(date, updated);
+    return updated;
+  });
+  mocks.getMealPlannerClearPreview.mockImplementation(async (start: string, end: string) => ({
+    start,
+    end,
+    plan: makeRange(start, end),
+    groceryListVersion: 4,
+    groceryMatches: [{
+      occurrenceId: '019a0000-0000-7000-8000-000000000011',
+      recipeId,
+      recipeName: 'tomato soup',
+      outstandingContributionCount: 2,
+    }],
+  }));
+  mocks.clearMealPlannerWeek.mockImplementation(async (preview: { start: string; end: string }) => ({
+    ...makeRange(preview.start, preview.end),
+    days: getSevenDates(preview.start).map(emptyDay),
   }));
 });
 
@@ -58,4 +152,117 @@ test('shows a Week range label and offers Today off the current week', async () 
   fireEvent.click(screen.getByRole('button', { name: 'Today' }));
   await waitFor(() => expect(rangeSelector).toHaveValue(currentStart));
   expect(screen.queryByRole('button', { name: 'Today' })).not.toBeInTheDocument();
+});
+
+test('adds repeated recipe occurrences independently and restores them on reload', async () => {
+  const page = render(<MealPlannerPage />);
+  const start = getWeekStart(getAucklandToday(), 'saturday');
+  const saturday = await screen.findByRole('article', { name: new RegExp(start) });
+
+  for (let index = 0; index < 2; index += 1) {
+    fireEvent.click(within(saturday).getByRole('button', {
+      name: index === 0 ? 'Add dinner recipe' : 'Add another recipe',
+    }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tomato Soup' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  }
+
+  expect(storedDays.get(start)?.occurrences).toHaveLength(2);
+  expect(new Set(storedDays.get(start)?.occurrences.map((item) => item.id)).size).toBe(2);
+  expect(mocks.addMealPlanRecipe).toHaveBeenNthCalledWith(2, start, recipeId, 1);
+  page.unmount();
+  render(<MealPlannerPage />);
+  expect(await screen.findAllByText('Tomato Soup')).toHaveLength(2);
+});
+
+test('preserves long note text after a failed save and allows retry', async () => {
+  mocks.updateMealPlanNote.mockRejectedValueOnce(new Error('Write rejected.'));
+  render(<MealPlannerPage />);
+  const start = getWeekStart(getAucklandToday(), 'saturday');
+  const saturday = await screen.findByRole('article', { name: new RegExp(start) });
+  fireEvent.click(within(saturday).getByRole('button', { name: 'Add note' }));
+  const longNote = 'Keep this note. '.repeat(180);
+  const textbox = screen.getByRole('textbox', { name: 'Note' });
+  fireEvent.change(textbox, { target: { value: longNote } });
+  expect(textbox).not.toHaveAttribute('maxlength');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Write rejected.');
+  expect(screen.getByRole('textbox', { name: 'Note' })).toHaveValue(longNote);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+  await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Note' })).not.toBeInTheDocument());
+  const noteSection = within(saturday).getByRole('region', { name: 'Day note' });
+  expect(noteSection.querySelector('p')?.textContent).toBe(longNote);
+
+  fireEvent.click(within(saturday).getByRole('button', { name: 'Edit note' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Note' }), { target: { value: 'Edited note' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+  await waitFor(() => expect(within(noteSection).getByText('Edited note')).toBeInTheDocument());
+  fireEvent.click(within(noteSection).getByRole('button', { name: 'Remove note' }));
+  await waitFor(() => expect(within(noteSection).getByText('No note')).toBeInTheDocument());
+});
+
+test('keeps archived and unavailable occurrences visible and removable', async () => {
+  const date = getWeekStart(getAucklandToday(), 'saturday');
+  storedDays.set(date, {
+    ...emptyDay(date),
+    id: '019a0000-0000-7000-8000-000000000010',
+    version: 2,
+    occurrences: [
+      {
+        id: '019a0000-0000-7000-8000-000000000011',
+        recipeId,
+        name: 'tomato soup',
+        isArchived: true,
+        isAvailable: true,
+        position: 0,
+      },
+      {
+        id: '019a0000-0000-7000-8000-000000000012',
+        recipeId: '019a0000-0000-7000-8000-000000000013',
+        name: 'missing stew',
+        isArchived: false,
+        isAvailable: false,
+        position: 1,
+      },
+    ],
+  });
+  render(<MealPlannerPage />);
+  await screen.findByText('Archived');
+  expect(screen.getByText('Unavailable')).toBeVisible();
+  expect(screen.getByText('Restore this recipe before adding it to the Grocery List.')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Add to Grocery List' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Tomato Soup from the planner' }));
+  await waitFor(() => expect(mocks.removeMealPlanRecipe).toHaveBeenCalledWith(date, expect.any(String), 2));
+});
+
+test('cancel leaves the week unchanged and confirmed clear removes linked contributions', async () => {
+  render(<MealPlannerPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Clear week' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Clear selected week?' });
+  expect(within(dialog).getByText(/Tomato Soup \(2 contributions\)/)).toBeVisible();
+  expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  expect(mocks.clearMealPlannerWeek).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Clear week' }));
+  const reopened = await screen.findByRole('dialog', { name: 'Clear selected week?' });
+  fireEvent.click(within(reopened).getByRole('button', { name: 'Clear week and remove contributions' }));
+  await waitFor(() => expect(mocks.clearMealPlannerWeek).toHaveBeenCalledOnce());
+  expect(mocks.clearMealPlannerWeek).toHaveBeenCalledWith(
+    expect.objectContaining({ groceryListVersion: 4 }),
+    true,
+  );
+});
+
+test('clears planner content while leaving attributed grocery contributions in place', async () => {
+  render(<MealPlannerPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Clear week' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Clear selected week?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Clear week only' }));
+
+  await waitFor(() => expect(mocks.clearMealPlannerWeek).toHaveBeenCalledOnce());
+  expect(mocks.clearMealPlannerWeek).toHaveBeenCalledWith(expect.anything(), false);
 });

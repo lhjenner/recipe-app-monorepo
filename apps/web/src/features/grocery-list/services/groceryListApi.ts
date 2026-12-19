@@ -152,6 +152,7 @@ export interface GroceryRecipeAddCommand {
   expectedRecipeVersion: number;
   expectedIngredientFingerprint: string;
   confirmRepeat: boolean;
+  mealPlanRecipeOccurrenceId?: string;
 }
 
 export interface GroceryRecipeRemovalCommand {
