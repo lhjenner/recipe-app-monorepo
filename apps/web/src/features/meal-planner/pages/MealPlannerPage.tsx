@@ -34,8 +34,7 @@ function MealPlannerPage() {
   const [range, setRange] = useState<MealPlannerRange | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set());
-  const [expandedCards, setExpandedCards] = useState<Set<string>>(new Set());
+  const [expansionOverrides, setExpansionOverrides] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let active = true;
@@ -59,8 +58,6 @@ function MealPlannerPage() {
   useEffect(() => {
     if (!selectedStart) return;
     let active = true;
-    setLoading(true);
-    setError('');
     const dates = getSevenDates(selectedStart);
     void getMealPlannerRange(dates[0], dates[6]).then((nextRange) => {
       if (active) setRange(nextRange);
@@ -86,33 +83,17 @@ function MealPlannerPage() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!selectedStart) return;
-    if (isMobile) {
-      const dates = getSevenDates(selectedStart);
-      const todayIndex = dates.indexOf(today);
-      setExpandedCards(new Set(dates.slice(todayIndex + 1)));
-      return;
-    }
-    const dates = getSevenDates(selectedStart);
-    const todayIndex = dates.indexOf(today);
-    if (todayIndex === -1) {
-      setExpandedRows(new Set([0, 1, 2]));
-    } else if (todayIndex >= 3 && todayIndex <= 5) {
-      setExpandedRows(new Set([1, 2]));
-    } else if (todayIndex >= 6) {
-      setExpandedRows(new Set([2]));
-    } else {
-      setExpandedRows(new Set([0, 1, 2]));
-    }
-  }, [isMobile, selectedStart, today]);
-
   const dates = useMemo(() => selectedStart ? getSevenDates(selectedStart) : [], [selectedStart]);
   const currentStart = preference ? getWeekStart(today, preference.weekStart) : null;
   const isCurrent = selectedStart !== null && selectedStart === currentStart;
+  const viewKey = `${selectedStart}:${today}:${isMobile ? 'mobile' : 'desktop'}`;
   const rangeLabel = selectedStart
     ? `${formatCalendarDate(selectedStart)} - ${formatCalendarDate(addCalendarDays(selectedStart, 6))}${isCurrent ? ' (Current)' : ''}`
     : '';
+  const isRangeLoading = selectedStart !== null
+    && range?.from !== selectedStart
+    && error.length === 0;
+  const visibleRange = range?.from === selectedStart ? range : null;
 
   async function changeWeekStart(weekStart: MealPlannerWeekday) {
     if (!preference) return;
@@ -138,20 +119,37 @@ function MealPlannerPage() {
     return [...options].sort();
   }, [preference, selectedStart, today]);
 
+  function isRowExpanded(row: number): boolean {
+    const key = `${viewKey}:row:${row}`;
+    if (expansionOverrides[key] !== undefined) return expansionOverrides[key];
+    if (!isCurrent) return true;
+    const todayIndex = dates.indexOf(today);
+    const todayRow = Math.floor(todayIndex / 3);
+    return todayIndex === -1 || row >= todayRow;
+  }
+
+  function isCardExpanded(date: string, index: number): boolean {
+    const key = `${viewKey}:card:${date}`;
+    if (expansionOverrides[key] !== undefined) return expansionOverrides[key];
+    if (!isCurrent) return true;
+    const todayIndex = dates.indexOf(today);
+    return todayIndex === -1 || index >= todayIndex;
+  }
+
   function toggleRow(row: number) {
-    setExpandedRows((previous) => {
-      const next = new Set(previous);
-      if (next.has(row)) next.delete(row); else next.add(row);
-      return next;
-    });
+    const key = `${viewKey}:row:${row}`;
+    setExpansionOverrides((previous) => ({ ...previous, [key]: !isRowExpanded(row) }));
   }
 
   function toggleCard(date: string) {
-    setExpandedCards((previous) => {
-      const next = new Set(previous);
-      if (next.has(date)) next.delete(date); else next.add(date);
-      return next;
-    });
+    const index = dates.indexOf(date);
+    const key = `${viewKey}:card:${date}`;
+    setExpansionOverrides((previous) => ({ ...previous, [key]: !isCardExpanded(date, index) }));
+  }
+
+  function selectWeek(start: string) {
+    setError('');
+    setSelectedStart(start);
   }
 
   return (
@@ -161,7 +159,7 @@ function MealPlannerPage() {
         <section className="app-page meal-planner-page" aria-labelledby="meal-planner-heading">
           <h1 id="meal-planner-heading">Meal Planner</h1>
           {error && <p role="alert" className="meal-planner-error">{error}</p>}
-          {loading && <p role="status">Loading meal planner…</p>}
+          {(loading || isRangeLoading) && <p role="status">Loading meal planner…</p>}
           {preference && selectedStart && (
             <>
               <div className="meal-planner-controls">
@@ -176,11 +174,11 @@ function MealPlannerPage() {
                 </div>
                 <div className="meal-planner-range-control">
                   <button type="button" className="btn btn-secondary" aria-label="Previous week"
-                    onClick={() => setSelectedStart(addCalendarDays(selectedStart, -7))}>Previous</button>
+                    onClick={() => selectWeek(addCalendarDays(selectedStart, -7))}>Previous</button>
                   <div className="meal-planner-field">
                     <label htmlFor="week-range">Week range</label>
                     <select id="week-range" className="dropdown" value={selectedStart}
-                      onChange={(event) => setSelectedStart(event.target.value)}>
+                      onChange={(event) => selectWeek(event.target.value)}>
                       {rangeOptions.map((option) => {
                         const end = addCalendarDays(option, 6);
                         const optionCurrent = option === currentStart;
@@ -191,16 +189,18 @@ function MealPlannerPage() {
                     </select>
                   </div>
                   <button type="button" className="btn btn-secondary" aria-label="Next week"
-                    onClick={() => setSelectedStart(addCalendarDays(selectedStart, 7))}>Next</button>
+                    onClick={() => selectWeek(addCalendarDays(selectedStart, 7))}>Next</button>
                 </div>
               </div>
               <p className="meal-planner-selected-range" role="status">{rangeLabel}</p>
               <div className="meal-planner-grid">
                 {dates.map((date, index) => {
-                  const day = range?.days.find((candidate) => candidate.date === date);
+                  const day = visibleRange?.days.find((candidate) => candidate.date === date);
                   if (!day) return null;
                   const row = Math.floor(index / 3);
-                  const expanded = isMobile ? expandedCards.has(date) : expandedRows.has(row);
+                  const expanded = isMobile
+                    ? isCardExpanded(date, index)
+                    : isRowExpanded(row);
                   return (
                     <MealPlannerDayCard
                       key={date} day={day} weekdayLabel={getWeekdayLabel(date)}
