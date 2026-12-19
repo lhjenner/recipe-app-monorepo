@@ -18,7 +18,7 @@ test('restores search and page from the URL and returns from a GUID detail route
     details: { [recipeId]: recipeDetail },
     listResponse: () => ({
       status: 200,
-      body: { items: [{ id: recipeId, name: 'Tofu bowl' }], totalCount: 26, page: 2, pageSize: 25 },
+      body: { items: [{ id: recipeId, name: 'Tofu bowl', imageUrl: null }], totalCount: 26, page: 2, pageSize: 25 },
     }),
   });
   await page.goto('/recipes?search=tofu&page=2');
@@ -45,13 +45,13 @@ test('debounces changed searches, resets to page one, and ignores a late stale r
         await new Promise((resolve) => setTimeout(resolve, 500));
         return {
           status: 200,
-          body: { items: [{ id: recipeId, name: 'Tofu bowl' }], totalCount: 1, page: 1, pageSize: 25 },
+          body: { items: [{ id: recipeId, name: 'Tofu bowl', imageUrl: null }], totalCount: 1, page: 1, pageSize: 25 },
         };
       }
       if (search === 'pasta') {
         return {
           status: 200,
-          body: { items: [{ id: secondRecipeId, name: 'Pasta bake' }], totalCount: 1, page: 1, pageSize: 25 },
+          body: { items: [{ id: secondRecipeId, name: 'Pasta bake', imageUrl: null }], totalCount: 1, page: 1, pageSize: 25 },
         };
       }
       return {
@@ -98,7 +98,7 @@ test('rejects malformed GUID summary data instead of treating it as an empty lis
   await mockRecipeApi(page, {
     listResponse: () => ({
       status: 200,
-      body: { items: [{ id: 'legacy-id', name: 'Invalid' }], totalCount: 1, page: 1, pageSize: 25 },
+      body: { items: [{ id: 'legacy-id', name: 'Invalid', imageUrl: null }], totalCount: 1, page: 1, pageSize: 25 },
     }),
   });
   await page.goto('/recipes');

@@ -12,4 +12,6 @@ public sealed class RecipeListQuery
 
     [MaxLength(200)]
     public string? Search { get; init; }
+
+    public string? Tag { get; init; }
 }

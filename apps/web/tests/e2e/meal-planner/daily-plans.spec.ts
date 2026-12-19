@@ -181,6 +181,10 @@ async function installApiMocks(page: Page, options: MockOptions = {}) {
 
   await page.route('**/api/recipes**', async (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname === '/api/recipes/authoring-options') {
+      await route.fulfill({ json: { tags: ['Quick', 'Vegetarian'], units: [], sources: [] } });
+      return;
+    }
     if (url.pathname === '/api/recipes') {
       const currentPage = Number(url.searchParams.get('page') ?? '1');
       const items = currentPage === 1
@@ -189,10 +193,12 @@ async function installApiMocks(page: Page, options: MockOptions = {}) {
             ? recipeId
             : `019a0000-0000-7000-8000-${String(index + 100).padStart(12, '0')}`,
           name: index === 0 ? 'tomato soup' : `recipe ${index + 1}`,
+          imageUrl: null,
         }))
         : [{
           id: '019a0000-0000-7000-8000-000000000126',
           name: 'recipe 26',
+          imageUrl: null,
         }];
       await route.fulfill({ json: {
         items,
@@ -298,7 +304,9 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   await expect(saturday).toBeVisible();
 
   await saturday.getByRole('button', { name: 'Add dinner recipe' }).click();
-  const picker = page.getByRole('dialog', { name: 'Add a dinner recipe' });
+  const picker = page.getByRole('dialog', { name: 'Add a recipe' });
+  await expect(picker.getByRole('combobox', { name: 'Tags' })).toBeVisible();
+  await expect(picker.getByRole('button', { name: 'Cancel' })).toHaveClass(/btn-danger-secondary/);
   await expect(picker.getByRole('button', { name: 'Recipe 25' })).toBeVisible();
   await expect(picker.getByRole('button', { name: 'Recipe 26' })).toHaveCount(0);
   await picker.evaluate((dialog) => { dialog.scrollTop = dialog.scrollHeight; });

@@ -7,6 +7,7 @@ export const secondRecipeId = '019a0000-0000-7000-8000-000000000002';
 export interface RecipeSummary {
   id: string;
   name: string;
+  imageUrl?: string | null;
 }
 
 export interface RecipeDetail {
@@ -115,7 +116,7 @@ export async function mockRecipeApi(
   page: Page,
   options: RecipeApiMockOptions = {},
 ): Promise<RecipeApiMock> {
-  const summaries = options.summaries ?? [{ id: recipeId, name: recipeDetail.name }];
+  const summaries = options.summaries ?? [{ id: recipeId, name: recipeDetail.name, imageUrl: null }];
   const details = options.details ?? { [recipeId]: recipeDetail };
   const mock: RecipeApiMock = { listRequests: [], imageRequests: [] };
 
@@ -178,7 +179,8 @@ export async function mockRecipeApi(
       status: 200,
       contentType: 'application/json',
       json: {
-        items: matched.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
+        items: matched.slice((pageNumber - 1) * pageSize, pageNumber * pageSize)
+          .map((item) => ({ ...item, imageUrl: item.imageUrl ?? null })),
         totalCount: matched.length,
         page: pageNumber,
         pageSize,

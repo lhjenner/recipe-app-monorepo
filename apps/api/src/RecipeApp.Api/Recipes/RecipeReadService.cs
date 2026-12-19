@@ -19,13 +19,21 @@ public sealed class RecipeReadService(
         var search = query.Search?.Trim();
         if (!string.IsNullOrEmpty(search))
         {
-            var pattern = $"%{search.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+            var pattern = $"%{EscapeLikePattern(search)}%";
             recipesQuery = recipesQuery.Where(recipe =>
                 EF.Functions.ILike(recipe.Name, pattern, "\\")
                 || recipe.Steps.Any(step => step.Items.Any(item =>
                     item.Kind == RecipeStepItemKind.Ingredient
                     && item.Ingredient != null
                     && EF.Functions.ILike(item.Ingredient.Name, pattern, "\\"))));
+        }
+
+        var tag = query.Tag?.Trim();
+        if (!string.IsNullOrEmpty(tag))
+        {
+            var pattern = EscapeLikePattern(tag);
+            recipesQuery = recipesQuery.Where(recipe =>
+                recipe.Tags.Any(item => EF.Functions.ILike(item.Text, pattern, "\\")));
         }
 
         var totalCount = await recipesQuery.CountAsync(cancellationToken);
@@ -40,11 +48,23 @@ public sealed class RecipeReadService(
             .ThenBy(recipe => recipe.Id)
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
-            .Select(recipe => new RecipeSummaryResponse(recipe.Id, recipe.Name))
+            .Select(recipe => new
+            {
+                recipe.Id,
+                recipe.Name,
+                HasImage = recipe.Image != null
+            })
             .ToListAsync(cancellationToken);
 
-        return new RecipeListResponse(recipes, totalCount, query.Page, query.PageSize);
+        var summaries = recipes.Select(recipe => new RecipeSummaryResponse(
+            recipe.Id,
+            recipe.Name,
+            recipe.HasImage ? $"/api/recipes/{recipe.Id:D}/image" : null)).ToArray();
+        return new RecipeListResponse(summaries, totalCount, query.Page, query.PageSize);
     }
+
+    private static string EscapeLikePattern(string value) =>
+        value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 
     public async Task<RecipeDetailResponse?> GetByIdAsync(
         Guid id,

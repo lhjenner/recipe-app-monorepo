@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   getMealPlannerClearPreview: vi.fn(),
   clearMealPlannerWeek: vi.fn(),
   getRecipeList: vi.fn(),
+  getRecipeAuthoringOptions: vi.fn(),
 }));
 
 vi.mock('../../../src/features/meal-planner/services/mealPlannerApi', async (importOriginal) => ({
@@ -45,12 +46,18 @@ vi.mock('../../../src/features/recipes/hooks/useRecipeData', () => ({
     error: null,
     reload: vi.fn(),
   }),
-  useRecipeImage: () => ({ url: null, isLoading: false, error: null, reload: vi.fn() }),
+  useRecipeImage: (imageUrl: string | null) => ({
+    url: imageUrl ? `blob:${imageUrl}` : null,
+    isLoading: false,
+    error: null,
+    reload: vi.fn(),
+  }),
 }));
 
 vi.mock('../../../src/features/recipes/services/recipesApi', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../../src/features/recipes/services/recipesApi')>(),
   getRecipeList: mocks.getRecipeList,
+  getRecipeAuthoringOptions: mocks.getRecipeAuthoringOptions,
 }));
 
 const recipeId = '019a0000-0000-7000-8000-000000000001';
@@ -139,11 +146,12 @@ beforeEach(() => {
   mocks.getMealPlannerPreference.mockResolvedValue({ weekStart: 'saturday', version: 1 });
   mocks.getMealPlannerRange.mockImplementation(async (from: string, to: string) => makeRange(from, to));
   mocks.getRecipeList.mockResolvedValue({
-    items: [{ id: recipeId, name: 'tomato soup' }],
+    items: [{ id: recipeId, name: 'tomato soup', imageUrl: null }],
     totalCount: 1,
     page: 1,
     pageSize: 25,
   });
+  mocks.getRecipeAuthoringOptions.mockResolvedValue({ tags: ['quick', 'vegetarian'], units: [], sources: [] });
   mocks.addMealPlanRecipe.mockImplementation(async (date: string, selectedRecipeId: string) => {
     const previous = storedDays.get(date) ?? emptyDay(date);
     const updated = {
@@ -247,11 +255,13 @@ test('loads active recipes in 25-item pages without requiring a search', async (
   const firstPage = Array.from({ length: 25 }, (_, index) => ({
     id: `019a0000-0000-7000-8000-${String(index + 1).padStart(12, '0')}`,
     name: `recipe ${index + 1}`,
+    imageUrl: index === 0 ? `/api/recipes/${recipeId}/image` : null,
   }));
   mocks.getRecipeList.mockImplementation(async ({ page }: { page: number }) => ({
     items: page === 1 ? firstPage : [{
       id: '019a0000-0000-7000-8000-000000000026',
       name: 'recipe 26',
+      imageUrl: null,
     }],
     totalCount: 26,
     page,
@@ -264,11 +274,15 @@ test('loads active recipes in 25-item pages without requiring a search', async (
   fireEvent.click(within(saturday).getByRole('button', { name: 'Add dinner recipe' }));
 
   expect(await screen.findByRole('button', { name: 'Recipe 25' })).toBeVisible();
+  expect(screen.getByRole('dialog', { name: 'Add a recipe' })).toBeVisible();
   expect(screen.getByRole('searchbox', { name: 'Search active recipes' })).toHaveValue('');
+  expect(screen.getByRole('combobox', { name: 'Tags' })).toHaveValue('');
   expect(mocks.getRecipeList).toHaveBeenCalledWith(
-    { search: '', page: 1, pageSize: 25 },
+    { search: '', tag: '', page: 1, pageSize: 25 },
     expect.any(AbortSignal),
   );
+  expect(screen.getByRole('button', { name: 'Recipe 1' }).querySelector('img'))
+    .toHaveAttribute('src', `blob:/api/recipes/${recipeId}/image`);
   expect(screen.queryByRole('button', { name: /Load more recipes/i })).not.toBeInTheDocument();
   const observer = MockIntersectionObserver.instances.find((instance) => instance.root instanceof HTMLDialogElement);
   expect(observer).toBeDefined();
@@ -276,10 +290,26 @@ test('loads active recipes in 25-item pages without requiring a search', async (
 
   expect(await screen.findByRole('button', { name: 'Recipe 26' })).toBeVisible();
   expect(mocks.getRecipeList).toHaveBeenLastCalledWith(
-    { search: '', page: 2, pageSize: 25 },
+    { search: '', tag: '', page: 2, pageSize: 25 },
     expect.any(AbortSignal),
   );
   expect(screen.getByRole('status')).toHaveTextContent('Showing all 26 active recipes.');
+});
+
+test('filters all recipe pages by one selected tag', async () => {
+  renderMealPlanner();
+  const saturday = await screen.findByRole('article', {
+    name: new RegExp(getWeekStart(getAucklandToday(), 'saturday')),
+  });
+  fireEvent.click(within(saturday).getByRole('button', { name: 'Add dinner recipe' }));
+
+  const tagFilter = await screen.findByRole('combobox', { name: 'Tags' });
+  fireEvent.change(tagFilter, { target: { value: 'vegetarian' } });
+
+  await waitFor(() => expect(mocks.getRecipeList).toHaveBeenLastCalledWith(
+    { search: '', tag: 'vegetarian', page: 1, pageSize: 25 },
+    expect.any(AbortSignal),
+  ));
 });
 
 test('preserves long note text after a failed save and allows retry', async () => {
