@@ -145,6 +145,11 @@
   margin: 0;
 }
 
+.meal-planner-note > .meal-planner-empty {
+  font-style: italic;
+  text-align: center;
+}
+
 .meal-planner-note label,
 .meal-planner-recipe-search {
   display: grid;

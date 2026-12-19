@@ -27,6 +27,7 @@ test('shows distinct card borders in both themes and layouts', async ({ page }) 
   const emptyDinner = today.locator('.meal-planner-empty-dinner');
   const noDinner = emptyDinner.getByText('No dinner planned');
   const addDinner = emptyDinner.getByRole('button', { name: 'Add dinner recipe' });
+  const noNote = today.locator('.meal-planner-note > .meal-planner-empty');
   const todayHeader = today.locator('.meal-planner-card-header');
   const otherHeader = otherDay.locator('.meal-planner-card-header');
 
@@ -37,6 +38,8 @@ test('shows distinct card borders in both themes and layouts', async ({ page }) 
     const addDinnerBox = (await addDinner.boundingBox())!;
     await expect(noDinner).toHaveCSS('font-style', 'italic');
     await expect(noDinner).toHaveCSS('text-align', 'center');
+    await expect(noNote).toHaveCSS('font-style', 'italic');
+    await expect(noNote).toHaveCSS('text-align', 'center');
     expect(addDinnerBox.y).toBeGreaterThan(noDinnerBox.y);
     expect(addDinnerBox.x).toBeCloseTo(emptyDinnerBox.x, 0);
     expect(addDinnerBox.width).toBeCloseTo(emptyDinnerBox.width, 0);
