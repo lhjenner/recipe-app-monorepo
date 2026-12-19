@@ -72,4 +72,20 @@ test('shows distinct card borders in both themes and layouts', async ({ page }) 
   await todayHeader.focus();
   await page.keyboard.press('Space');
   await expect(todayHeader).toHaveAttribute('aria-expanded', 'true');
+
+  const rangeControl = page.locator('.meal-planner-range-control');
+  const clearWeek = page.getByRole('button', { name: 'Clear week' });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const desktopRange = (await rangeControl.boundingBox())!;
+  const desktopWeekStart = (await weekStart.boundingBox())!;
+  const desktopClearWeek = (await clearWeek.boundingBox())!;
+  expect(desktopRange.x + desktopRange.width).toBeLessThan(desktopWeekStart.x);
+  expect(desktopWeekStart.x + desktopWeekStart.width).toBeLessThan(desktopClearWeek.x);
+
+  await page.setViewportSize({ width: 320, height: 900 });
+  const mobileWeekStart = (await weekStart.boundingBox())!;
+  const mobileClearWeek = (await clearWeek.boundingBox())!;
+  const mobileWeekRange = (await page.getByLabel('Week range').boundingBox())!;
+  expect(mobileWeekStart.y).toBe(mobileClearWeek.y);
+  expect(mobileWeekRange.y).toBeGreaterThan(mobileWeekStart.y);
 });

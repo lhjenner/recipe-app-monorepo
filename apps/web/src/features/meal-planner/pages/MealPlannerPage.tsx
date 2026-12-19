@@ -174,15 +174,6 @@ function MealPlannerPage() {
           {preference && selectedStart && (
             <>
               <div className="meal-planner-controls">
-                <div className="meal-planner-field">
-                  <label htmlFor="week-start">Week starts on</label>
-                  <select id="week-start" className="dropdown" value={preference.weekStart}
-                    onChange={(event) => void changeWeekStart(event.target.value as MealPlannerWeekday)}>
-                    {WEEKDAYS.map((weekday) => <option key={weekday} value={weekday}>
-                      {weekday.charAt(0).toUpperCase() + weekday.slice(1)}
-                    </option>)}
-                  </select>
-                </div>
                 <div className={`meal-planner-range-control${!isCurrent ? ' has-today' : ''}`}>
                   <button type="button" className="btn btn-secondary meal-planner-previous-week"
                     aria-label="Previous week"
@@ -207,11 +198,22 @@ function MealPlannerPage() {
                       onClick={() => selectWeek(currentStart)}>Today</button>
                   )}
                 </div>
-                <MealPlannerClearWeek
-                  key={selectedStart}
-                  start={selectedStart}
-                  onRangeChanged={updateSelectedRange}
-                />
+                <div className="meal-planner-week-settings">
+                  <div className="meal-planner-field">
+                    <label htmlFor="week-start">Week starts on</label>
+                    <select id="week-start" className="dropdown" value={preference.weekStart}
+                      onChange={(event) => void changeWeekStart(event.target.value as MealPlannerWeekday)}>
+                      {WEEKDAYS.map((weekday) => <option key={weekday} value={weekday}>
+                        {weekday.charAt(0).toUpperCase() + weekday.slice(1)}
+                      </option>)}
+                    </select>
+                  </div>
+                  <MealPlannerClearWeek
+                    key={selectedStart}
+                    start={selectedStart}
+                    onRangeChanged={updateSelectedRange}
+                  />
+                </div>
               </div>
               <div className="meal-planner-grid">
                 {dates.map((date, index) => {
