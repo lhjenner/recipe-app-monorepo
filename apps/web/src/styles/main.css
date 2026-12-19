@@ -21,6 +21,7 @@
 @import '../features/recipes/styles/recipe-nutrition.css';
 @import '../features/grocery-list/styles/grocery-list.css';
 @import '../features/grocery-list/styles/grocery-history.css';
+@import '../features/meal-planner/styles/meal-planner.css';
 
 *,
 *::before,

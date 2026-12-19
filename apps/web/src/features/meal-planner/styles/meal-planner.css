@@ -1,0 +1,117 @@
+.meal-planner-controls,
+.meal-planner-range-control,
+.meal-planner-field {
+  display: flex;
+  gap: 12px;
+}
+
+.meal-planner-controls {
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.meal-planner-field {
+  flex-direction: column;
+  gap: 4px;
+}
+
+.meal-planner-range-control {
+  align-items: end;
+}
+
+.meal-planner-range-control .dropdown {
+  min-width: 260px;
+}
+
+.meal-planner-selected-range {
+  margin: 8px 0 16px;
+  font-weight: 700;
+}
+
+.meal-planner-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.meal-planner-card {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+.meal-planner-card.is-today {
+  border: 2px solid var(--color-primary);
+  background: var(--color-info-surface);
+}
+
+.meal-planner-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+}
+
+.meal-planner-weekday {
+  display: block;
+  font-weight: 700;
+}
+
+.meal-planner-chevron {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  place-items: center;
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.meal-planner-chevron svg.is-expanded {
+  transform: rotate(90deg);
+}
+
+.meal-planner-card-content {
+  padding: 0 12px 12px;
+}
+
+.meal-planner-empty,
+.meal-planner-card-content li,
+.meal-planner-card-content p {
+  overflow-wrap: anywhere;
+}
+
+.meal-planner-note-indicator,
+.meal-planner-archive,
+.meal-planner-unavailable {
+  display: inline-block;
+  margin: 0 12px 8px;
+  font-weight: 700;
+}
+
+.meal-planner-error {
+  color: var(--color-danger);
+}
+
+@media (max-width: 700px) {
+  .meal-planner-controls,
+  .meal-planner-range-control {
+    align-items: stretch;
+  }
+  .meal-planner-controls,
+  .meal-planner-range-control {
+    flex-direction: column;
+  }
+  .meal-planner-range-control .dropdown {
+    min-width: 0;
+    width: 100%;
+  }
+  .meal-planner-grid {
+    grid-template-columns: 1fr;
+  }
+}
