@@ -31,6 +31,11 @@ public sealed class RecipeListSteps(ApiAuthContext context)
         context.Response = await context.Client.GetAsync(
             $"/api/recipes?search={Uri.EscapeDataString(search)}");
 
+    [When("I filter recipes by tag {string}")]
+    public async Task FilterByTagAsync(string tag) =>
+        context.Response = await context.Client.GetAsync(
+            $"/api/recipes?tag={Uri.EscapeDataString(tag)}");
+
     [When("I search recipes for a 201 character query")]
     public Task SearchLongQueryAsync() => SearchAsync(new string('x', 201));
 
@@ -47,9 +52,48 @@ public sealed class RecipeListSteps(ApiAuthContext context)
         SeedCurrentUserRecipesAsync(table.Rows
             .Select(row => (Name: row["name"], Archived: false)));
 
+    [Given("the user owns active recipes tagged:")]
+    public async Task SeedTaggedRecipesAsync(Table table)
+    {
+        await using var scope = context.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var owner = await db.Users.AsNoTracking().SingleAsync(user =>
+            user.Email == context.Email.Trim().ToLowerInvariant());
+        var recipes = table.Rows.Select(row =>
+        {
+            var recipe = CreateRecipe(owner.Id, row["name"], archived: false);
+            recipe.Tags.Add(new RecipeTag { Position = 0, Text = row["tag"] });
+            return recipe;
+        });
+        db.Recipes.AddRange(recipes);
+        await db.SaveChangesAsync();
+    }
+
     [Given("the user owns one active recipe named {string}")]
     public Task SeedActiveRecipeAsync(string name) =>
         SeedCurrentUserRecipesAsync([(name, false)]);
+
+    [Given("the active recipe named {string} has an image")]
+    public async Task SeedRecipeImageAsync(string name)
+    {
+        await using var scope = context.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var owner = await db.Users.AsNoTracking().SingleAsync(user =>
+            user.Email == context.Email.Trim().ToLowerInvariant());
+        var recipe = await db.Recipes.SingleAsync(item =>
+            item.OwnerUserId == owner.Id && item.Name == name && !item.IsArchived);
+        recipe.Image = new RecipeImage
+        {
+            RecipeId = recipe.Id,
+            ObjectKey = $"recipe-images/{recipe.Id:D}.png",
+            ContentType = "image/png",
+            ByteSize = 1,
+            Width = 1,
+            Height = 1,
+            Sha256 = new string('a', 64)
+        };
+        await db.SaveChangesAsync();
+    }
 
     [Given("the user owns one archived recipe named {string}")]
     public Task SeedArchivedRecipeAsync(string name) =>
@@ -142,7 +186,8 @@ public sealed class RecipeListSteps(ApiAuthContext context)
         foreach (var item in result.GetProperty("items").EnumerateArray())
         {
             item.EnumerateObject().Select(property => property.Name)
-                .Should().BeEquivalentTo("id", "name");
+                .Should().BeEquivalentTo("id", "name", "imageUrl");
+            item.GetProperty("imageUrl").ValueKind.Should().Be(JsonValueKind.Null);
             Guid.TryParse(item.GetProperty("id").GetString(), out var id).Should().BeTrue();
             id.Version.Should().Be(7);
         }
@@ -165,6 +210,16 @@ public sealed class RecipeListSteps(ApiAuthContext context)
         document.RootElement.GetProperty("items").EnumerateArray()
             .Select(item => item.GetProperty("name").GetString())
             .Should().BeEquivalentTo(expectedNames.Split(','));
+    }
+
+    [Then("recipe summary {string} has its authenticated image URL")]
+    public async Task AssertImageUrlAsync(string name)
+    {
+        using var document = await ReadResponseAsync();
+        var item = document.RootElement.GetProperty("items").EnumerateArray()
+            .Single(candidate => candidate.GetProperty("name").GetString() == name);
+        var id = item.GetProperty("id").GetString();
+        item.GetProperty("imageUrl").GetString().Should().Be($"/api/recipes/{id}/image");
     }
 
     private async Task SeedCurrentUserRecipesAsync(IEnumerable<(string Name, bool Archived)> recipes)

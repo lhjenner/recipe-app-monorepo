@@ -7,11 +7,22 @@ export function isRecipeId(value: string): boolean {
   return recipeIdSchema.safeParse(value).success;
 }
 
+const recipeSummarySchema = z.object({
+  id: recipeIdSchema,
+  name: z.string(),
+  imageUrl: z.string().nullable(),
+}).superRefine((recipe, context) => {
+  if (recipe.imageUrl && recipe.imageUrl !== `/api/recipes/${recipe.id}/image`) {
+    context.addIssue({
+      code: 'custom',
+      path: ['imageUrl'],
+      message: 'Recipe image URL must be its authenticated application endpoint.',
+    });
+  }
+});
+
 const recipeListSchema = z.object({
-  items: z.array(z.object({
-    id: recipeIdSchema,
-    name: z.string(),
-  })),
+  items: z.array(recipeSummarySchema),
   totalCount: z.number().int().nonnegative(),
   page: z.number().int().positive(),
   pageSize: z.number().int().positive(),
@@ -170,7 +181,7 @@ export async function getJson<T>(
 }
 
 export function getRecipeList(
-  parameters: { search: string; page: number; pageSize: number },
+  parameters: { search: string; tag?: string; page: number; pageSize: number },
   signal?: AbortSignal,
 ): Promise<RecipeList> {
   const query = new URLSearchParams({
@@ -179,6 +190,9 @@ export function getRecipeList(
   });
   if (parameters.search.trim()) {
     query.set('search', parameters.search.trim());
+  }
+  if (parameters.tag?.trim()) {
+    query.set('tag', parameters.tag.trim());
   }
   return getJson(`/api/recipes?${query}`, recipeListSchema, signal);
 }

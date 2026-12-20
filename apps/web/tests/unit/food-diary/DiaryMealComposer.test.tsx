@@ -137,6 +137,7 @@ test('surfaces a later catalogue-page failure without publishing an incomplete l
       items: Array.from({ length: 100 }, (_, index) => ({
         id: `019a0000-0000-7000-8000-${String(index + 1).padStart(12, '0')}`,
         name: `Recipe ${index + 1}`,
+        imageUrl: null,
       })),
       totalCount: 101, page: 1, pageSize: 100,
     })
@@ -172,7 +173,11 @@ test.each([
 ] as const)(
   'requires and clears an entered $kind amount with basis $basis',
   async ({ kind, basis }) => {
-    const food = { id: '019a0000-0000-7000-8000-000000000004', name: 'Sample Food' };
+    const food = {
+      id: '019a0000-0000-7000-8000-000000000004',
+      name: 'Sample Food',
+      imageUrl: null,
+    };
     vi.mocked(getIngredientList).mockResolvedValue({
       items: [{ ...food, categoryName: null, excludeFromGroceryList: false, archived: false, stores: [] }],
       totalCount: 1, page: 1, pageSize: 100,

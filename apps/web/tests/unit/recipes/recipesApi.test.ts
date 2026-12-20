@@ -86,7 +86,7 @@ const nutritionSettings = {
 
 test('requests and validates a paged Recipe list', async () => {
   const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-    items: [{ id: recipeId, name: 'Tofu bowl' }],
+    items: [{ id: recipeId, name: 'Tofu bowl', imageUrl: `/api/recipes/${recipeId}/image` }],
     totalCount: 1,
     page: 2,
     pageSize: 25,
@@ -94,10 +94,13 @@ test('requests and validates a paged Recipe list', async () => {
   vi.stubGlobal('fetch', fetchMock);
   const controller = new AbortController();
 
-  const list = await getRecipeList({ search: ' tofu ', page: 2, pageSize: 25 }, controller.signal);
+  const list = await getRecipeList(
+    { search: ' tofu ', tag: ' quick ', page: 2, pageSize: 25 },
+    controller.signal,
+  );
 
   expect(fetchMock).toHaveBeenCalledWith(
-    '/api/recipes?page=2&pageSize=25&search=tofu',
+    '/api/recipes?page=2&pageSize=25&search=tofu&tag=quick',
     expect.objectContaining({ credentials: 'same-origin', signal: controller.signal }),
   );
   expect(list.items[0]?.id).toBe(recipeId);
@@ -105,8 +108,9 @@ test('requests and validates a paged Recipe list', async () => {
 });
 
 test.each([
-  [{ id: 'legacy-id', name: 'Not a GUID' }],
-  [{ id: recipeId, name: 7 }],
+  [{ id: 'legacy-id', name: 'Not a GUID', imageUrl: null }],
+  [{ id: recipeId, name: 7, imageUrl: null }],
+  [{ id: recipeId, name: 'Tofu bowl', imageUrl: 'https://example.test/image.png' }],
 ])('rejects invalid Recipe list response data', async (item) => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
     items: [item],

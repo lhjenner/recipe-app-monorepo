@@ -1,0 +1,499 @@
+import { expect, test, type Page, type Route } from '@playwright/test';
+import { mockAuthApi } from '../support/mockAuthApi.ts';
+
+const start = '2026-12-19';
+const end = '2026-12-25';
+const recipeId = '019a0000-0000-7000-8000-000000000001';
+
+interface SeedOccurrence {
+  id: string;
+  recipeId: string;
+  name: string;
+  isArchived: boolean;
+  isAvailable: boolean;
+  position: number;
+}
+
+interface SeedDay {
+  date: string;
+  note?: string | null;
+  occurrences?: SeedOccurrence[];
+}
+
+interface MockOptions {
+  seedDays?: SeedDay[];
+  groceryOccurrenceIds?: string[];
+  failFirstNoteWrite?: boolean;
+}
+
+function datesBetween(from: string, to: string): string[] {
+  const dates: string[] = [];
+  const current = new Date(`${from}T00:00:00Z`);
+  const last = new Date(`${to}T00:00:00Z`);
+  while (current <= last) {
+    dates.push(current.toISOString().slice(0, 10));
+    current.setUTCDate(current.getUTCDate() + 1);
+  }
+  return dates;
+}
+
+function emptyDay(date: string): {
+  id: string | null;
+  date: string;
+  note: string | null;
+  version: number | null;
+  occurrences: SeedOccurrence[];
+} {
+  return { id: null, date, note: null, version: null, occurrences: [] as SeedOccurrence[] };
+}
+
+function problem(status: number, title: string) {
+  return {
+    status,
+    contentType: 'application/problem+json',
+    body: JSON.stringify({ status, title }),
+  };
+}
+
+async function installApiMocks(page: Page, options: MockOptions = {}) {
+  const days = new Map<string, ReturnType<typeof emptyDay>>((options.seedDays ?? []).map((day) => [day.date, {
+    id: '019a0000-0000-7000-8000-000000000020',
+    date: day.date,
+    note: day.note ?? null,
+    version: 1,
+    occurrences: day.occurrences ?? [],
+  }]));
+  const groceryOccurrenceIds = [...(options.groceryOccurrenceIds ?? [])];
+  const clearRequests: Record<string, unknown>[] = [];
+  let occurrenceSequence = 30;
+  let groceryListVersion = groceryOccurrenceIds.length;
+  let failNoteWrite = options.failFirstNoteWrite ?? false;
+
+  function getRange(from: string, to: string) {
+    return {
+      from,
+      to,
+      days: datesBetween(from, to).map((date) => days.get(date) ?? emptyDay(date)),
+    };
+  }
+
+  await page.route('**/api/meal-planner**', async (route: Route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    if (path.endsWith('/preference')) {
+      await route.fulfill({ json: { weekStart: 'saturday', version: 0 } });
+      return;
+    }
+    if (path.endsWith('/clear-preview')) {
+      const from = url.searchParams.get('start') ?? start;
+      const to = url.searchParams.get('end') ?? end;
+      const matches = getRange(from, to).days.flatMap((day) => day.occurrences)
+        .filter((occurrence) => groceryOccurrenceIds.includes(occurrence.id))
+        .map((occurrence) => ({
+          occurrenceId: occurrence.id,
+          recipeId: occurrence.recipeId,
+          recipeName: occurrence.name,
+          outstandingContributionCount: 1,
+        }));
+      await route.fulfill({ json: {
+        start: from,
+        end: to,
+        plan: getRange(from, to),
+        groceryListVersion,
+        groceryMatches: matches,
+      } });
+      return;
+    }
+    if (path === '/api/meal-planner' && route.request().method() === 'GET') {
+      await route.fulfill({ json: getRange(
+        url.searchParams.get('from') ?? start,
+        url.searchParams.get('to') ?? end,
+      ) });
+      return;
+    }
+    const recipeDay = path.match(/\/days\/(\d{4}-\d{2}-\d{2})\/recipes$/);
+    if (recipeDay && route.request().method() === 'POST') {
+      const date = recipeDay[1]!;
+      const body = route.request().postDataJSON() as { recipeId: string };
+      const previous = days.get(date) ?? emptyDay(date);
+      const occurrence: SeedOccurrence = {
+        id: `019a0000-0000-7000-8000-${String(++occurrenceSequence).padStart(12, '0')}`,
+        recipeId: body.recipeId,
+        name: 'tomato soup',
+        isArchived: false,
+        isAvailable: true,
+        position: previous.occurrences.length,
+      };
+      const updated = {
+        ...previous,
+        id: previous.id ?? '019a0000-0000-7000-8000-000000000020',
+        version: (previous.version ?? 0) + 1,
+        occurrences: [...previous.occurrences, occurrence],
+      };
+      days.set(date, updated);
+      await route.fulfill({ json: updated });
+      return;
+    }
+    if (recipeDay && route.request().method() === 'DELETE') {
+      const date = recipeDay[1]!;
+      const body = route.request().postDataJSON() as { occurrenceId: string };
+      const previous = days.get(date) ?? emptyDay(date);
+      const updated = {
+        ...previous,
+        version: (previous.version ?? 0) + 1,
+        occurrences: previous.occurrences.filter((item) => item.id !== body.occurrenceId),
+      };
+      days.set(date, updated);
+      await route.fulfill({ json: updated });
+      return;
+    }
+    const noteDay = path.match(/\/days\/(\d{4}-\d{2}-\d{2})\/note$/);
+    if (noteDay && route.request().method() === 'PUT') {
+      if (failNoteWrite) {
+        failNoteWrite = false;
+        await route.fulfill(problem(500, 'The note could not be saved.'));
+        return;
+      }
+      const date = noteDay[1]!;
+      const body = route.request().postDataJSON() as { note: string | null };
+      const previous = days.get(date) ?? emptyDay(date);
+      const updated = {
+        ...previous,
+        id: previous.id ?? '019a0000-0000-7000-8000-000000000020',
+        version: (previous.version ?? 0) + 1,
+        note: body.note,
+      };
+      days.set(date, updated);
+      await route.fulfill({ json: updated });
+      return;
+    }
+    if (path === '/api/meal-planner/clear' && route.request().method() === 'POST') {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      clearRequests.push(body);
+      for (const date of datesBetween(start, end)) {
+        days.set(date, { ...emptyDay(date), id: '019a0000-0000-7000-8000-000000000020', version: 2 });
+      }
+      await route.fulfill({ json: getRange(start, end) });
+      return;
+    }
+    await route.fulfill({ status: 404 });
+  });
+
+  await page.route('**/api/recipes**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/recipes/authoring-options') {
+      await route.fulfill({ json: { tags: ['Quick', 'Vegetarian'], units: [], sources: [] } });
+      return;
+    }
+    if (url.pathname === '/api/recipes') {
+      const currentPage = Number(url.searchParams.get('page') ?? '1');
+      const items = currentPage === 1
+        ? Array.from({ length: 25 }, (_, index) => ({
+          id: index === 0
+            ? recipeId
+            : `019a0000-0000-7000-8000-${String(index + 100).padStart(12, '0')}`,
+          name: index === 0 ? 'tomato soup' : `recipe ${index + 1}`,
+          imageUrl: null,
+        }))
+        : [{
+          id: '019a0000-0000-7000-8000-000000000126',
+          name: 'recipe 26',
+          imageUrl: null,
+        }];
+      await route.fulfill({ json: {
+        items,
+        totalCount: 26,
+        page: currentPage,
+        pageSize: 25,
+      } });
+      return;
+    }
+    await route.fulfill({ json: {
+      id: recipeId,
+      name: 'tomato soup',
+      sourceText: null,
+      sourceUrl: null,
+      servingsText: null,
+      prepTimeText: null,
+      cookTimeText: null,
+      dateAddedAtUtc: null,
+      tags: [],
+      steps: [],
+      image: null,
+    } });
+  });
+
+  await page.route('**/api/grocery-list/recipes/**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/preview')) {
+      await route.fulfill({ json: {
+        recipeId,
+        recipeName: 'tomato soup',
+        recipeVersion: 1,
+        ingredientFingerprint: 'A'.repeat(64),
+        groceryListId: null,
+        listVersion: groceryListVersion,
+        hasOutstandingAddition: groceryListVersion > 0,
+        included: [{
+          recipeStepId: '019a0000-0000-7000-8000-000000000021',
+          stepPosition: 0,
+          recipeStepItemId: '019a0000-0000-7000-8000-000000000022',
+          itemPosition: 0,
+          ingredientId: '019a0000-0000-7000-8000-000000000023',
+          ingredientName: 'tomato',
+          ingredientIsArchived: false,
+          originalNameText: 'tomato',
+          originalAmountText: '1',
+          originalUnitText: 'item',
+          originalNotesText: null,
+          interpretationStatus: 'known',
+          interpretedAmount: 1,
+          dimension: 'count',
+          canonicalUnit: 'item',
+          countLabel: 'item',
+          unresolvedReason: null,
+        }],
+        excluded: [],
+      } });
+      return;
+    }
+    const body = route.request().postDataJSON() as { mealPlanRecipeOccurrenceId: string };
+    groceryOccurrenceIds.push(body.mealPlanRecipeOccurrenceId);
+    groceryListVersion += 1;
+    await route.fulfill({
+      status: 201,
+      json: {
+        commandId: '019a0000-0000-7000-8000-000000000024',
+        resultListVersion: groceryListVersion,
+        resultIds: [],
+      },
+    });
+  });
+
+  await mockAuthApi(page, { hasSession: true });
+  return { groceryOccurrenceIds, clearRequests, days };
+}
+
+test('adds repeated dinners, attributes grocery demand, and preserves a failed note edit', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
+  const archived = {
+    id: '019a0000-0000-7000-8000-000000000025',
+    recipeId,
+    name: 'old soup',
+    isArchived: true,
+    isAvailable: true,
+    position: 0,
+  };
+  const unavailable = {
+    id: '019a0000-0000-7000-8000-000000000026',
+    recipeId: '019a0000-0000-7000-8000-000000000027',
+    name: 'missing stew',
+    isArchived: false,
+    isAvailable: false,
+    position: 0,
+  };
+  const mocks = await installApiMocks(page, {
+    seedDays: [
+      { date: '2026-12-21', occurrences: [archived] },
+      { date: '2026-12-22', occurrences: [unavailable] },
+    ],
+    failFirstNoteWrite: true,
+  });
+  await page.goto('/meal-planner');
+  const saturday = page.getByRole('article').filter({ has: page.locator(`time[datetime="${start}"]`) });
+  await expect(saturday).toBeVisible();
+
+  await saturday.getByRole('button', { name: 'Add dinner recipe' }).click();
+  const picker = page.getByRole('dialog', { name: 'Add a recipe' });
+  await expect(picker.getByRole('combobox', { name: 'Tags' })).toBeVisible();
+  await expect(picker.getByRole('button', { name: 'Cancel' })).toHaveClass(/btn-danger-secondary/);
+  await expect(picker.getByRole('button', { name: 'Recipe 25' })).toBeVisible();
+  await expect(picker.getByRole('button', { name: 'Recipe 25' })
+    .locator('.recipe-image-placeholder--compact')).toBeVisible();
+  await expect(picker.getByRole('button', { name: 'Recipe 26' })).toHaveCount(0);
+  await page.setViewportSize({ width: 512, height: 768 });
+  const pickerHeading = picker.getByRole('heading', { name: 'Add a recipe' });
+  const cancelButton = picker.getByRole('button', { name: 'Cancel' });
+  const stickyControls = [
+    pickerHeading,
+    cancelButton,
+    picker.getByRole('searchbox', { name: 'Search active recipes' }),
+    picker.getByRole('combobox', { name: 'Tags' }),
+  ];
+  const stickyHeader = picker.locator('.meal-planner-picker-sticky-header');
+  const headingBox = (await pickerHeading.boundingBox())!;
+  const cancelBox = (await cancelButton.boundingBox())!;
+  expect(cancelBox.y + cancelBox.height / 2)
+    .toBeCloseTo(headingBox.y + headingBox.height / 2, 0);
+  const stickyPositions = await Promise.all(stickyControls.map(async (control) =>
+    (await control.boundingBox())!.y));
+  await picker.hover();
+  await page.mouse.wheel(0, 1800);
+  await expect(picker.getByRole('button', { name: 'Recipe 26' })).toBeVisible();
+  const dialogTop = (await picker.boundingBox())!.y;
+  expect((await stickyHeader.boundingBox())!.y).toBeCloseTo(dialogTop + 1, 0);
+  for (const [index, control] of stickyControls.entries()) {
+    await expect(control).toBeVisible();
+    expect((await control.boundingBox())!.y).toBeCloseTo(stickyPositions[index]!, 0);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByRole('button', { name: 'Tomato Soup', exact: true }).click();
+  await saturday.getByRole('button', { name: 'Add another recipe' }).click();
+  await page.getByRole('button', { name: 'Tomato Soup', exact: true }).click();
+  await expect(saturday.getByText('Tomato Soup', { exact: true })).toHaveCount(2);
+
+  const firstRecipe = saturday.locator('.meal-planner-recipe-item').first();
+  const recipeImage = firstRecipe.locator('.meal-planner-recipe-image');
+  await expect(recipeImage.locator('.recipe-image-placeholder--compact')).toBeVisible();
+  const recipeInfo = firstRecipe.locator('.meal-planner-recipe-info');
+  const recipeImageLink = firstRecipe.getByRole('link', { name: 'View Tomato Soup recipe' });
+  const recipeNameLink = recipeInfo.getByRole('link', { name: 'Tomato Soup', exact: true });
+  const recipeActions = firstRecipe.locator('.meal-planner-recipe-actions');
+  const groceryAction = recipeActions.getByRole('button', { name: 'Add to Grocery List' });
+  const removeAction = recipeActions.getByRole('button', { name: 'Remove Tomato Soup from the planner' });
+  const desktopImage = (await recipeImage.boundingBox())!;
+  const desktopInfo = (await recipeInfo.boundingBox())!;
+  const desktopActions = (await recipeActions.boundingBox())!;
+  const desktopGroceryAction = (await groceryAction.boundingBox())!;
+  const desktopRemoveAction = (await removeAction.boundingBox())!;
+  const desktopActionGap = await recipeActions.evaluate((element) =>
+    Number.parseFloat(getComputedStyle(element).columnGap));
+  await expect(recipeImageLink).toHaveAttribute('href', `/recipes/${recipeId}`);
+  await expect(recipeNameLink).toHaveAttribute('href', `/recipes/${recipeId}`);
+  expect(desktopActions.x).toBeCloseTo(desktopImage.x, 0);
+  expect(desktopGroceryAction.y).toBeCloseTo(desktopRemoveAction.y, 0);
+  expect(desktopGroceryAction.width).toBeCloseTo(desktopRemoveAction.width, 0);
+  expect(desktopGroceryAction.x).toBeCloseTo(desktopActions.x, 0);
+  expect(desktopRemoveAction.x + desktopRemoveAction.width)
+    .toBeCloseTo(desktopActions.x + desktopActions.width, 0);
+  expect(desktopGroceryAction.width * 2 + desktopActionGap).toBeCloseTo(desktopActions.width, 0);
+  expect(desktopActions.y).toBeGreaterThan(
+    Math.max(desktopImage.y + desktopImage.height, desktopInfo.y + desktopInfo.height),
+  );
+  await expect(groceryAction.locator('.icon-button-label')).toBeVisible();
+  await expect(groceryAction.locator('svg')).toBeHidden();
+  const cardContent = saturday.locator('.meal-planner-card-content');
+  const addAnotherButton = saturday.getByRole('button', { name: 'Add another recipe' });
+  const desktopContentWidth = await cardContent.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  });
+  const desktopAddAnotherRecipe = (await addAnotherButton.boundingBox())!;
+  expect(desktopAddAnotherRecipe.width).toBeCloseTo(desktopContentWidth, 0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileImage = (await recipeImage.boundingBox())!;
+  const mobileActions = (await recipeActions.boundingBox())!;
+  expect(mobileActions.x).toBeCloseTo(mobileImage.x, 0);
+  expect(mobileActions.y).toBeGreaterThan(mobileImage.y + mobileImage.height);
+  const mobileContentWidth = await cardContent.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  });
+  const mobileAddAnotherRecipe = (await addAnotherButton.boundingBox())!;
+  expect(mobileAddAnotherRecipe.width).toBeCloseTo(mobileContentWidth, 0);
+  await expect(groceryAction.locator('.icon-button-label')).toBeHidden();
+  await expect(groceryAction.locator('svg')).toBeVisible();
+  await expect(removeAction.locator('.icon-button-label')).toBeHidden();
+  await expect(removeAction.locator('svg')).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  const groceryButtons = saturday.getByRole('button', { name: 'Add to Grocery List' });
+  await groceryButtons.first().click();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByRole('link', { name: 'View Grocery List' })).toBeVisible();
+  expect(mocks.groceryOccurrenceIds).toHaveLength(1);
+  expect(mocks.groceryOccurrenceIds[0]).toBe(
+    mocks.days.get(start)?.occurrences[0]?.id,
+  );
+
+  await saturday.getByRole('button', { name: 'Add note' }).click();
+  const note = 'Keep this note even when the save fails.';
+  await saturday.getByRole('textbox', { name: 'Note' }).fill(note);
+  await saturday.getByRole('button', { name: 'Save note' }).click();
+  await expect(saturday.getByRole('alert')).toContainText('request failed');
+  await expect(saturday.getByRole('textbox', { name: 'Note' })).toHaveValue(note);
+  await saturday.getByRole('button', { name: 'Save note' }).click();
+  await expect(saturday.getByText(note)).toBeVisible();
+  const dayNote = saturday.getByRole('region', { name: 'Day note' });
+  const editNote = dayNote.getByRole('button', { name: 'Edit note' });
+  const removeNote = dayNote.getByRole('button', { name: 'Remove note' });
+  const desktopNoteActions = (await dayNote.locator('.meal-planner-note-actions').boundingBox())!;
+  const desktopEditNote = (await editNote.boundingBox())!;
+  const desktopRemoveNote = (await removeNote.boundingBox())!;
+  expect(desktopEditNote.y).toBeCloseTo(desktopRemoveNote.y, 0);
+  expect(desktopRemoveNote.x).toBeGreaterThan(desktopEditNote.x);
+  expect(desktopEditNote.width).toBeCloseTo(desktopRemoveNote.width, 0);
+  expect(desktopEditNote.x).toBeCloseTo(desktopNoteActions.x, 0);
+  expect(desktopRemoveNote.x + desktopRemoveNote.width)
+    .toBeCloseTo(desktopNoteActions.x + desktopNoteActions.width, 0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileEditNote = (await editNote.boundingBox())!;
+  const mobileRemoveNote = (await removeNote.boundingBox())!;
+  const mobileNoteActions = (await dayNote.locator('.meal-planner-note-actions').boundingBox())!;
+  expect(mobileEditNote.y).toBeCloseTo(mobileRemoveNote.y, 0);
+  expect(mobileRemoveNote.x).toBeGreaterThan(mobileEditNote.x);
+  expect(mobileEditNote.width).toBeCloseTo(mobileRemoveNote.width, 0);
+  expect(mobileEditNote.x).toBeCloseTo(mobileNoteActions.x, 0);
+  expect(mobileRemoveNote.x + mobileRemoveNote.width)
+    .toBeCloseTo(mobileNoteActions.x + mobileNoteActions.width, 0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  const monday = page.getByRole('article').filter({ has: page.locator('time[datetime="2026-12-21"]') });
+  await expect(monday.getByText('Archived')).toBeVisible();
+  await expect(monday.getByText('Restore this recipe before adding it to the Grocery List.')).toBeVisible();
+  const tuesday = page.getByRole('article').filter({ has: page.locator('time[datetime="2026-12-22"]') });
+  await expect(tuesday.getByText('Unavailable', { exact: true })).toBeVisible();
+  await expect(tuesday.locator('.meal-planner-recipe-image-link')).toHaveCount(0);
+  await expect(tuesday.locator('.meal-planner-recipe-name')).toHaveCount(0);
+  await expect(saturday.locator('[aria-label="Has note"]')).toHaveCount(0);
+  await saturday.getByRole('button', { name: 'Collapse the Saturday card' }).click();
+  await expect(saturday.locator('[aria-label="Has note"]')).toBeVisible();
+  await saturday.getByRole('button', { name: 'Expand the Saturday card' }).click();
+  await recipeImageLink.click();
+  await expect(page).toHaveURL(new RegExp(`/recipes/${recipeId}$`));
+  await expect(page.getByRole('heading', { name: 'Tomato Soup' })).toBeVisible();
+});
+
+test('cancels week clear safely and offers occurrence-attributed Grocery List removal', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
+  const occurrence: SeedOccurrence = {
+    id: '019a0000-0000-7000-8000-000000000031',
+    recipeId,
+    name: 'tomato soup',
+    isArchived: false,
+    isAvailable: true,
+    position: 0,
+  };
+  const mocks = await installApiMocks(page, {
+    seedDays: [
+      { date: start, note: 'Shopping list note', occurrences: [occurrence] },
+      { date: '2026-12-26', note: 'Outside the selected week' },
+    ],
+    groceryOccurrenceIds: [occurrence.id],
+  });
+  await page.goto('/meal-planner');
+
+  await page.getByRole('button', { name: 'Clear week' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Clear selected week?' });
+  await expect(dialog).toContainText('Tomato Soup (1 contributions)');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  expect(mocks.clearRequests).toHaveLength(0);
+
+  await page.getByRole('button', { name: 'Clear week' }).click();
+  const reopened = page.getByRole('dialog', { name: 'Clear selected week?' });
+  await reopened.getByRole('button', { name: 'Clear week and remove contributions' }).click();
+  await expect(reopened).not.toBeVisible();
+  expect(mocks.clearRequests).toHaveLength(1);
+  expect(mocks.clearRequests[0]).toMatchObject({
+    start,
+    end,
+    removeGroceryContributions: true,
+    expectedGroceryListVersion: 1,
+  });
+  expect(mocks.clearRequests[0]?.expectedDays).toHaveLength(7);
+  expect(mocks.clearRequests[0]?.expectedDays).toContainEqual({ date: start, version: 1 });
+  expect(mocks.days.get('2026-12-26')?.note).toBe('Outside the selected week');
+  await expect(page.getByText('Shopping list note')).toHaveCount(0);
+});

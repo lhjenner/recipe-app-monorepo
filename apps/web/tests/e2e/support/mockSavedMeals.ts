@@ -133,7 +133,7 @@ export async function mockSavedMeals(page: Page, initial: SavedMeal[] = []) {
     const items = ingredient
       ? state.ingredientAvailable ? [{ id: savedIngredientId, name: 'Oats', categoryName: null,
         excludeFromGroceryList: false, archived: false, stores: [] }] : []
-      : [{ id: savedRecipeId, name: 'Soup' }];
+      : [{ id: savedRecipeId, name: 'Soup', imageUrl: null }];
     await route.fulfill({ json: { items, totalCount: items.length, page: 1, pageSize: 100 } });
   });
   return state;

@@ -2,7 +2,8 @@ namespace RecipeApp.Api.Recipes;
 
 public sealed record RecipeSummaryResponse(
     Guid Id,
-    string Name);
+    string Name,
+    string? ImageUrl);
 
 public sealed record RecipeListResponse(
     IReadOnlyList<RecipeSummaryResponse> Items,

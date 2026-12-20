@@ -16,6 +16,13 @@ Feature: Recipe list API
     When I request recipe page 2 with page size 25
     Then the recipe list contains 2 items, 27 total, on page 2
 
+  Scenario: Recipe summaries include authenticated image URLs
+    Given a logged in user
+    And the user owns one active recipe named "Photo Bowl"
+    And the active recipe named "Photo Bowl" has an image
+    When I request the default recipe list
+    Then recipe summary "Photo Bowl" has its authenticated image URL
+
   Scenario: Recipe search trims input and treats wildcard characters literally
     Given a logged in user
     And the user owns recipes:
@@ -42,6 +49,16 @@ Feature: Recipe list API
     And the user owns one active recipe named "Tofu Soup"
     When I search recipes for "TOFU"
     Then the recipe list contains the names "Miso Bowl,Tofu Soup"
+
+  Scenario: Recipe tag filter is case-insensitive and exact
+    Given a logged in user
+    And the user owns active recipes tagged:
+      | name            | tag        |
+      | Green Bowl      | Vegetarian |
+      | Vegetable Soup  | Vegetable  |
+      | Tofu Salad      | vegetarian |
+    When I filter recipes by tag "vegetarian"
+    Then the recipe list contains the names "Green Bowl,Tofu Salad"
 
   Scenario: Recipe list includes only the current owner's active recipes
     Given a logged in user

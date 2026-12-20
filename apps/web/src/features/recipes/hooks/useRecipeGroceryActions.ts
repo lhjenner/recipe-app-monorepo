@@ -13,7 +13,11 @@ type PendingCommand =
   | { kind: 'add'; command: GroceryRecipeAddCommand }
   | { kind: 'remove'; command: GroceryRecipeRemovalCommand };
 
-export function useRecipeGroceryActions(recipeId: string, onChanged?: () => void) {
+export function useRecipeGroceryActions(
+  recipeId: string,
+  onChanged?: () => void,
+  mealPlanRecipeOccurrenceId?: string,
+) {
   const [isOpen, setIsOpen] = useState(false);
   const [preview, setPreview] = useState<GroceryRecipePreview | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -100,6 +104,7 @@ export function useRecipeGroceryActions(recipeId: string, onChanged?: () => void
         expectedRecipeVersion: preview.recipeVersion,
         expectedIngredientFingerprint: preview.ingredientFingerprint,
         confirmRepeat: preview.hasOutstandingAddition,
+        ...(mealPlanRecipeOccurrenceId ? { mealPlanRecipeOccurrenceId } : {}),
       },
     });
   }

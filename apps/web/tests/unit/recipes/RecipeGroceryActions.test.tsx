@@ -71,13 +71,31 @@ beforeEach(() => {
   });
 });
 
-function renderActions(hasOutstandingAddition = false) {
+function renderActions(hasOutstandingAddition = false, mealPlanRecipeOccurrenceId?: string) {
   return render(
     <MemoryRouter>
-      <RecipeGroceryActions recipeId={preview.recipeId} hasOutstandingAddition={hasOutstandingAddition} />
+      <RecipeGroceryActions
+        recipeId={preview.recipeId}
+        hasOutstandingAddition={hasOutstandingAddition}
+        mealPlanRecipeOccurrenceId={mealPlanRecipeOccurrenceId}
+      />
     </MemoryRouter>,
   );
 }
+
+test('attributes a planner recipe addition to its occurrence', async () => {
+  const occurrenceId = '019a0000-0000-7000-8000-000000000007';
+  renderActions(false, occurrenceId);
+  fireEvent.click(screen.getByRole('button', { name: 'Add to Grocery List' }));
+  await screen.findByText('Tomato');
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }));
+
+  await waitFor(() => expect(addMock).toHaveBeenCalledOnce());
+  expect(addMock.mock.calls[0]?.[1]).toMatchObject({
+    mealPlanRecipeOccurrenceId: occurrenceId,
+    confirmRepeat: false,
+  });
+});
 
 test('reviews eligible, archived, excluded and unresolved items before adding with reviewed versions', async () => {
   renderActions();

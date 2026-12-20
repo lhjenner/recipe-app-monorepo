@@ -26,6 +26,19 @@ const rangeSchema = z.object({
   days: z.array(daySchema),
 });
 
+const clearPreviewSchema = z.object({
+  start: z.iso.date(),
+  end: z.iso.date(),
+  plan: rangeSchema,
+  groceryListVersion: z.number().int().nonnegative().nullable(),
+  groceryMatches: z.array(z.object({
+    occurrenceId: z.uuid(),
+    recipeId: z.uuid(),
+    recipeName: z.string(),
+    outstandingContributionCount: z.number().int().nonnegative(),
+  })),
+});
+
 const preferenceSchema = z.object({
   weekStart: weekdaySchema,
   version: z.number().int().nonnegative(),
@@ -33,20 +46,39 @@ const preferenceSchema = z.object({
 
 export type MealPlanDay = z.infer<typeof daySchema>;
 export type MealPlannerRange = z.infer<typeof rangeSchema>;
+export type MealPlannerClearPreview = z.infer<typeof clearPreviewSchema>;
 export type MealPlannerPreference = z.infer<typeof preferenceSchema>;
+
+export class MealPlannerApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'MealPlannerApiError';
+    this.status = status;
+  }
+}
 
 async function readJson<T>(path: string, schema: z.ZodType<T>, init: RequestInit = {}): Promise<T> {
   const response = await apiFetch(path, { method: init.method ?? 'GET', ...init });
   if (!response.ok) {
-    throw new Error(response.status === 409
+    throw new MealPlannerApiError(response.status === 409
       ? 'The planner changed in another session. Refresh and try again.'
-      : 'The meal planner request failed. Please try again.');
+      : 'The meal planner request failed. Please try again.', response.status);
   }
   const parsed = schema.safeParse(await response.json() as unknown);
   if (!parsed.success) {
-    throw new Error('The server returned an invalid meal planner response.');
+    throw new MealPlannerApiError('The server returned an invalid meal planner response.', response.status);
   }
   return parsed.data;
+}
+
+function writeJson<T>(path: string, method: 'POST' | 'PUT' | 'DELETE', body: unknown, schema: z.ZodType<T>) {
+  return readJson(path, schema, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
 }
 
 export function getMealPlannerPreference(): Promise<MealPlannerPreference> {
@@ -63,5 +95,48 @@ export function updateMealPlannerPreference(weekStart: z.infer<typeof weekdaySch
 
 export function getMealPlannerRange(from: string, to: string): Promise<MealPlannerRange> {
   return readJson(`/api/meal-planner?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, rangeSchema);
+}
+
+export function addMealPlanRecipe(date: string, recipeId: string, expectedVersion: number | null) {
+  return writeJson(`/api/meal-planner/days/${encodeURIComponent(date)}/recipes`, 'POST', {
+    recipeId,
+    expectedVersion,
+  }, daySchema);
+}
+
+export function removeMealPlanRecipe(
+  date: string,
+  occurrenceId: string,
+  expectedVersion: number | null,
+) {
+  return writeJson(`/api/meal-planner/days/${encodeURIComponent(date)}/recipes`, 'DELETE', {
+    occurrenceId,
+    expectedVersion,
+  }, daySchema);
+}
+
+export function updateMealPlanNote(date: string, note: string | null, expectedVersion: number | null) {
+  return writeJson(`/api/meal-planner/days/${encodeURIComponent(date)}/note`, 'PUT', {
+    note,
+    expectedVersion,
+  }, daySchema);
+}
+
+export function getMealPlannerClearPreview(start: string, end: string): Promise<MealPlannerClearPreview> {
+  const query = new URLSearchParams({ start, end });
+  return readJson(`/api/meal-planner/clear-preview?${query}`, clearPreviewSchema);
+}
+
+export function clearMealPlannerWeek(
+  preview: MealPlannerClearPreview,
+  removeGroceryContributions: boolean,
+) {
+  return writeJson('/api/meal-planner/clear', 'POST', {
+    start: preview.start,
+    end: preview.end,
+    expectedDays: preview.plan.days.map(({ date, version }) => ({ date, version })),
+    removeGroceryContributions,
+    expectedGroceryListVersion: removeGroceryContributions ? preview.groceryListVersion : null,
+  }, rangeSchema);
 }
 

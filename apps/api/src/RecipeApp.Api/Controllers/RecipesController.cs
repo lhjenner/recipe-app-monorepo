@@ -14,7 +14,7 @@ public sealed class RecipesController(
 {
     [HttpGet]
     [EndpointSummary("List recipes")]
-    [EndpointDescription("Returns a page of the authenticated user's active recipes, with name search.")]
+    [EndpointDescription("Returns a page of the authenticated user's active recipes, filtered by name, ingredient, or tag.")]
     [ProducesResponseType<RecipeListResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<RecipeListResponse>> GetList(

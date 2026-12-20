@@ -10,6 +10,7 @@ import { useRecipeStepCompletion } from '../hooks/useRecipeStepCompletion';
 import RecipeGroceryActions from '../components/RecipeGroceryActions';
 import { useRecipeGroceryStatus } from '../hooks/useRecipeGroceryStatus';
 import RecipeNutritionSettingsPanel from '../components/RecipeNutritionSettingsPanel';
+import RecipeImagePlaceholder from '../components/RecipeImagePlaceholder';
 
 function RecipeImage({
   recipeName,
@@ -143,14 +144,7 @@ function RecipeDetailPage() {
                   />
                 ) : (
                   <div className="recipe-image-frame" style={{ aspectRatio: '5 / 4' }}>
-                    <div className="recipe-image-placeholder" role="img" aria-label="No recipe image">
-                      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                        <rect x="3" y="3" width="18" height="18" rx="2" />
-                        <circle cx="8" cy="8" r="1.5" />
-                        <path d="m3 17 6-6 4 4 3-3 5 5" />
-                      </svg>
-                      <span>No recipe image</span>
-                    </div>
+                    <RecipeImagePlaceholder />
                   </div>
                 )}
               </div>

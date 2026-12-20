@@ -14,23 +14,26 @@ public sealed class RecipeListQueryTests
         query.Page.Should().Be(1);
         query.PageSize.Should().Be(25);
         query.Search.Should().BeNull();
+        query.Tag.Should().BeNull();
         Validate(query).Should().BeEmpty();
     }
 
     [Theory]
-    [InlineData(1, 1, null)]
-    [InlineData(3, 100, null)]
-    [InlineData(1, 25, "")]
+    [InlineData(1, 1, null, null)]
+    [InlineData(3, 100, null, "quick")]
+    [InlineData(1, 25, "", "")]
     public void Query_validation_accepts_values_within_contract_bounds(
         int page,
         int pageSize,
-        string? search)
+        string? search,
+        string? tag)
     {
         var query = new RecipeListQuery
         {
             Page = page == 0 ? 1 : page,
             PageSize = pageSize == 0 ? 25 : pageSize,
-            Search = search
+            Search = search,
+            Tag = tag
         };
 
         Validate(query).Should().BeEmpty();

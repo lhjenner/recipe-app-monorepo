@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import PageTitle from '../../../shared/components/PageTitle';
 import { useIsMobile } from '../../../shared/hooks/useIsMobile';
+import MealPlannerClearWeek from '../components/MealPlannerClearWeek';
 import MealPlannerDayCard from '../components/MealPlannerDayCard';
+import { useMealPlannerDayActions } from '../hooks/useMealPlannerDayActions';
 import {
   addCalendarDays,
   formatCalendarDate,
@@ -31,10 +33,16 @@ function MealPlannerPage() {
   const [today, setToday] = useState(getAucklandToday);
   const [preference, setPreference] = useState<MealPlannerPreference | null>(null);
   const [selectedStart, setSelectedStart] = useState<string | null>(null);
+  const selectedStartRef = useRef(selectedStart);
   const [range, setRange] = useState<MealPlannerRange | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [expansionOverrides, setExpansionOverrides] = useState<Record<string, boolean>>({});
+  const dayActions = useMealPlannerDayActions(selectedStart, setRange, setError);
+
+  useEffect(() => {
+    selectedStartRef.current = selectedStart;
+  }, [selectedStart]);
 
   useEffect(() => {
     let active = true;
@@ -44,6 +52,7 @@ function MealPlannerPage() {
         if (!active) return;
         setPreference(saved);
         const start = getWeekStart(getAucklandToday(), saved.weekStart);
+        selectedStartRef.current = start;
         setSelectedStart(start);
       } catch {
         if (active) setError('Could not load your meal planner preference.');
@@ -87,9 +96,6 @@ function MealPlannerPage() {
   const currentStart = preference ? getWeekStart(today, preference.weekStart) : null;
   const isCurrent = selectedStart !== null && selectedStart === currentStart;
   const viewKey = `${selectedStart}:${today}:${isMobile ? 'mobile' : 'desktop'}`;
-  const rangeLabel = selectedStart
-    ? `${formatCalendarDate(selectedStart)} - ${formatCalendarDate(addCalendarDays(selectedStart, 6))}${isCurrent ? ' (Current)' : ''}`
-    : '';
   const isRangeLoading = selectedStart !== null
     && range?.from !== selectedStart
     && error.length === 0;
@@ -149,7 +155,12 @@ function MealPlannerPage() {
 
   function selectWeek(start: string) {
     setError('');
+    selectedStartRef.current = start;
     setSelectedStart(start);
+  }
+
+  function updateSelectedRange(nextRange: MealPlannerRange) {
+    if (nextRange.from === selectedStartRef.current) setRange(nextRange);
   }
 
   return (
@@ -163,17 +174,9 @@ function MealPlannerPage() {
           {preference && selectedStart && (
             <>
               <div className="meal-planner-controls">
-                <div className="meal-planner-field">
-                  <label htmlFor="week-start">Week starts on</label>
-                  <select id="week-start" className="dropdown" value={preference.weekStart}
-                    onChange={(event) => void changeWeekStart(event.target.value as MealPlannerWeekday)}>
-                    {WEEKDAYS.map((weekday) => <option key={weekday} value={weekday}>
-                      {weekday.charAt(0).toUpperCase() + weekday.slice(1)}
-                    </option>)}
-                  </select>
-                </div>
-                <div className="meal-planner-range-control">
-                  <button type="button" className="btn btn-secondary" aria-label="Previous week"
+                <div className={`meal-planner-range-control${!isCurrent ? ' has-today' : ''}`}>
+                  <button type="button" className="btn btn-secondary meal-planner-previous-week"
+                    aria-label="Previous week"
                     onClick={() => selectWeek(addCalendarDays(selectedStart, -7))}>Previous</button>
                   <div className="meal-planner-field">
                     <label htmlFor="week-range">Week range</label>
@@ -188,11 +191,30 @@ function MealPlannerPage() {
                       })}
                     </select>
                   </div>
-                  <button type="button" className="btn btn-secondary" aria-label="Next week"
+                  <button type="button" className="btn btn-secondary meal-planner-next-week" aria-label="Next week"
                     onClick={() => selectWeek(addCalendarDays(selectedStart, 7))}>Next</button>
+                  {!isCurrent && currentStart && (
+                    <button type="button" className="btn btn-secondary meal-planner-today"
+                      onClick={() => selectWeek(currentStart)}>Today</button>
+                  )}
+                </div>
+                <div className="meal-planner-week-settings">
+                  <div className="meal-planner-field">
+                    <label htmlFor="week-start">Week starts on</label>
+                    <select id="week-start" className="dropdown" value={preference.weekStart}
+                      onChange={(event) => void changeWeekStart(event.target.value as MealPlannerWeekday)}>
+                      {WEEKDAYS.map((weekday) => <option key={weekday} value={weekday}>
+                        {weekday.charAt(0).toUpperCase() + weekday.slice(1)}
+                      </option>)}
+                    </select>
+                  </div>
+                  <MealPlannerClearWeek
+                    key={selectedStart}
+                    start={selectedStart}
+                    onRangeChanged={updateSelectedRange}
+                  />
                 </div>
               </div>
-              <p className="meal-planner-selected-range" role="status">{rangeLabel}</p>
               <div className="meal-planner-grid">
                 {dates.map((date, index) => {
                   const day = visibleRange?.days.find((candidate) => candidate.date === date);
@@ -206,7 +228,10 @@ function MealPlannerPage() {
                       key={date} day={day} weekdayLabel={getWeekdayLabel(date)}
                       isToday={date === today} expanded={expanded}
                       controlName={`the ${getWeekdayLabel(date)} card`}
-                      onToggle={() => isMobile ? toggleCard(date) : toggleRow(row)} />
+                      onToggle={() => isMobile ? toggleCard(date) : toggleRow(row)}
+                      onAddRecipe={dayActions.addRecipe}
+                      onRemoveRecipe={dayActions.removeRecipe}
+                      onSaveNote={dayActions.saveNote} />
                   );
                 })}
               </div>
