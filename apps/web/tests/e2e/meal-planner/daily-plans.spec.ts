@@ -311,8 +311,32 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   await expect(picker.getByRole('button', { name: 'Recipe 25' })
     .locator('.recipe-image-placeholder--compact')).toBeVisible();
   await expect(picker.getByRole('button', { name: 'Recipe 26' })).toHaveCount(0);
-  await picker.evaluate((dialog) => { dialog.scrollTop = dialog.scrollHeight; });
+  await page.setViewportSize({ width: 512, height: 768 });
+  const pickerHeading = picker.getByRole('heading', { name: 'Add a recipe' });
+  const cancelButton = picker.getByRole('button', { name: 'Cancel' });
+  const stickyControls = [
+    pickerHeading,
+    cancelButton,
+    picker.getByRole('searchbox', { name: 'Search active recipes' }),
+    picker.getByRole('combobox', { name: 'Tags' }),
+  ];
+  const stickyHeader = picker.locator('.meal-planner-picker-sticky-header');
+  const headingBox = (await pickerHeading.boundingBox())!;
+  const cancelBox = (await cancelButton.boundingBox())!;
+  expect(cancelBox.y + cancelBox.height / 2)
+    .toBeCloseTo(headingBox.y + headingBox.height / 2, 0);
+  const stickyPositions = await Promise.all(stickyControls.map(async (control) =>
+    (await control.boundingBox())!.y));
+  await picker.hover();
+  await page.mouse.wheel(0, 1800);
   await expect(picker.getByRole('button', { name: 'Recipe 26' })).toBeVisible();
+  const dialogTop = (await picker.boundingBox())!.y;
+  expect((await stickyHeader.boundingBox())!.y).toBeCloseTo(dialogTop + 1, 0);
+  for (const [index, control] of stickyControls.entries()) {
+    await expect(control).toBeVisible();
+    expect((await control.boundingBox())!.y).toBeCloseTo(stickyPositions[index]!, 0);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole('button', { name: 'Tomato Soup', exact: true }).click();
   await saturday.getByRole('button', { name: 'Add another recipe' }).click();
   await page.getByRole('button', { name: 'Tomato Soup', exact: true }).click();

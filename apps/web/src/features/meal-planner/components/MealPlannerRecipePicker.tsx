@@ -143,34 +143,36 @@ export default function MealPlannerRecipePicker({ onSelect, onClose }: Props) {
       locked={addingId !== null}
       onClose={onClose}
     >
-      <header>
-        <h2 id="meal-planner-recipe-picker-heading">Add a recipe</h2>
-        <button className="btn btn-danger-secondary" type="button" onClick={onClose} disabled={addingId !== null}>
-          Cancel
-        </button>
-      </header>
-      <div className="meal-planner-recipe-filters">
-        <label className="meal-planner-recipe-search">
-          <span>Search active recipes</span>
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => changeFilters(event.currentTarget.value, tag)}
-            aria-label="Search active recipes"
-          />
-        </label>
-        <label className="meal-planner-recipe-tag-filter">
-          <span>Tags</span>
-          <select
-            value={tag}
-            onChange={(event) => changeFilters(search, event.currentTarget.value)}
-            disabled={tagsLoading || tagsError !== '' || addingId !== null}
-            aria-label="Tags"
-          >
-            <option value="">All tags</option>
-            {tags.map((option) => <option key={option} value={option}>{option}</option>)}
-          </select>
-        </label>
+      <div className="meal-planner-picker-sticky-header">
+        <header>
+          <h2 id="meal-planner-recipe-picker-heading">Add a recipe</h2>
+          <button className="btn btn-danger-secondary" type="button" onClick={onClose} disabled={addingId !== null}>
+            Cancel
+          </button>
+        </header>
+        <div className="meal-planner-recipe-filters">
+          <label className="meal-planner-recipe-search">
+            <span>Search active recipes</span>
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => changeFilters(event.currentTarget.value, tag)}
+              aria-label="Search active recipes"
+            />
+          </label>
+          <label className="meal-planner-recipe-tag-filter">
+            <span>Tags</span>
+            <select
+              value={tag}
+              onChange={(event) => changeFilters(search, event.currentTarget.value)}
+              disabled={tagsLoading || tagsError !== '' || addingId !== null}
+              aria-label="Tags"
+            >
+              <option value="">All tags</option>
+              {tags.map((option) => <option key={option} value={option}>{option}</option>)}
+            </select>
+          </label>
+        </div>
       </div>
       {loadError && (
         <div role="alert">
