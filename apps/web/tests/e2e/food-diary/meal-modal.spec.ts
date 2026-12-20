@@ -81,7 +81,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
         name: `${kind} ${index + 1}`,
         ...(kind === 'Ingredient' ? {
           categoryName: null, excludeFromGroceryList: false, archived: false, stores: [],
-        } : {}),
+        } : { imageUrl: null }),
       }));
       await route.fulfill({ json: {
         items: items.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
