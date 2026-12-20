@@ -26,9 +26,11 @@ public sealed class MealPlannerPersistenceModelTests
 
         var occurrence = _db.Model.FindEntityType(typeof(MealPlanRecipeOccurrence))!;
         occurrence.GetIndexes()
-            .Single(index => index.GetDatabaseName() == "IX_MealPlanRecipeOccurrences_Day_Position")
+            .Single(index => index.GetDatabaseName() == "IX_MealPlanRecipeOccurrences_Day_MealType_Position")
             .IsUnique.Should().BeTrue();
         occurrence.FindProperty(nameof(MealPlanRecipeOccurrence.LastKnownRecipeName))!
+            .IsNullable.Should().BeFalse();
+        occurrence.FindProperty(nameof(MealPlanRecipeOccurrence.MealType))!
             .IsNullable.Should().BeFalse();
         occurrence.GetForeignKeys()
             .Single(key => key.PrincipalEntityType.ClrType == typeof(MealPlanDay))

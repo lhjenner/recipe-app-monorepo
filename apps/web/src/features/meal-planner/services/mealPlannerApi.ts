@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { apiFetch } from '../../../shared/services/apiClient.js';
 
 const weekdaySchema = z.enum(['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']);
+const mealTypeSchema = z.enum(['lunch', 'dinner']);
 
 const occurrenceSchema = z.object({
   id: z.uuid(),
@@ -9,6 +10,7 @@ const occurrenceSchema = z.object({
   name: z.string(),
   isArchived: z.boolean(),
   isAvailable: z.boolean(),
+  mealType: mealTypeSchema,
   position: z.number().int(),
 });
 
@@ -45,6 +47,7 @@ const preferenceSchema = z.object({
 });
 
 export type MealPlanDay = z.infer<typeof daySchema>;
+export type MealPlanMealType = z.infer<typeof mealTypeSchema>;
 export type MealPlannerRange = z.infer<typeof rangeSchema>;
 export type MealPlannerClearPreview = z.infer<typeof clearPreviewSchema>;
 export type MealPlannerPreference = z.infer<typeof preferenceSchema>;
@@ -97,9 +100,15 @@ export function getMealPlannerRange(from: string, to: string): Promise<MealPlann
   return readJson(`/api/meal-planner?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, rangeSchema);
 }
 
-export function addMealPlanRecipe(date: string, recipeId: string, expectedVersion: number | null) {
+export function addMealPlanRecipe(
+  date: string,
+  recipeId: string,
+  mealType: MealPlanMealType,
+  expectedVersion: number | null,
+) {
   return writeJson(`/api/meal-planner/days/${encodeURIComponent(date)}/recipes`, 'POST', {
     recipeId,
+    mealType,
     expectedVersion,
   }, daySchema);
 }
@@ -120,6 +129,36 @@ export function updateMealPlanNote(date: string, note: string | null, expectedVe
     note,
     expectedVersion,
   }, daySchema);
+}
+
+export function moveMealPlanRecipe(
+  occurrenceId: string,
+  targetDate: string,
+  targetMealType: MealPlanMealType,
+  sourceVersion: number | null,
+  targetVersion: number | null,
+) {
+  return writeJson('/api/meal-planner/moves/recipes', 'POST', {
+    occurrenceId,
+    targetDate,
+    targetMealType,
+    sourceVersion,
+    targetVersion,
+  }, rangeSchema);
+}
+
+export function swapMealPlanRecipes(
+  sourceOccurrenceId: string,
+  targetOccurrenceId: string,
+  sourceVersion: number | null,
+  targetVersion: number | null,
+) {
+  return writeJson('/api/meal-planner/swaps/recipes', 'POST', {
+    sourceOccurrenceId,
+    targetOccurrenceId,
+    sourceVersion,
+    targetVersion,
+  }, rangeSchema);
 }
 
 export function getMealPlannerClearPreview(start: string, end: string): Promise<MealPlannerClearPreview> {

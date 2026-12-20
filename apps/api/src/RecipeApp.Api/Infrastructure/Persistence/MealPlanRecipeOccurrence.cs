@@ -7,6 +7,7 @@ public sealed class MealPlanRecipeOccurrence
     public Guid DayId { get; set; }
     public Guid RecipeId { get; set; }
     public required string LastKnownRecipeName { get; set; }
+    public MealPlanMealType MealType { get; set; } = MealPlanMealType.Dinner;
     public int Position { get; set; }
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }

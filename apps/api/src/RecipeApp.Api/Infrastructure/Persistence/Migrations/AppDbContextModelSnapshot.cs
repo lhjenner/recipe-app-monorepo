@@ -966,6 +966,9 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("MealType")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("OwnerUserId")
                         .HasColumnType("uuid");
 
@@ -983,9 +986,9 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                     b.HasAlternateKey("Id", "OwnerUserId")
                         .HasName("AK_MealPlanRecipeOccurrences_Id_OwnerUserId");
 
-                    b.HasIndex("DayId", "OwnerUserId", "Position")
+                    b.HasIndex("DayId", "OwnerUserId", "MealType", "Position")
                         .IsUnique()
-                        .HasDatabaseName("IX_MealPlanRecipeOccurrences_Day_Position");
+                        .HasDatabaseName("IX_MealPlanRecipeOccurrences_Day_MealType_Position");
 
                     b.ToTable("MealPlanRecipeOccurrences", (string)null);
                 });

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { DragEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Trash2 } from '../../../shared/components/icons';
 import { toTitleCase } from '../../../shared/utils/titleCase';
@@ -13,9 +14,18 @@ interface Props {
   date: string;
   version: number | null;
   onRemove: (date: string, occurrenceId: string, version: number | null) => Promise<void>;
+  onDragStart: (event: DragEvent<HTMLLIElement>) => void;
+  onDropOnRecipe: (event: DragEvent<HTMLLIElement>) => void;
 }
 
-export default function MealPlanRecipeItem({ occurrence, date, version, onRemove }: Props) {
+export default function MealPlanRecipeItem({
+  occurrence,
+  date,
+  version,
+  onRemove,
+  onDragStart,
+  onDropOnRecipe,
+}: Props) {
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState('');
   const name = toTitleCase(occurrence.name);
@@ -34,7 +44,13 @@ export default function MealPlanRecipeItem({ occurrence, date, version, onRemove
   }
 
   return (
-    <li className="meal-planner-recipe-item">
+    <li
+      className="meal-planner-recipe-item"
+      draggable
+      onDragStart={onDragStart}
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={onDropOnRecipe}
+    >
       {occurrence.isAvailable ? (
         <Link
           className="meal-planner-recipe-image-link"

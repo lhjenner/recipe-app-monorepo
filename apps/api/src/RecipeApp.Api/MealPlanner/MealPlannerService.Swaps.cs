@@ -77,14 +77,18 @@ public sealed partial class MealPlannerService
             var targetDay = target.Day!;
             var sourcePosition = source.Position;
             var targetPosition = target.Position;
+            var sourceMealType = source.MealType;
+            var targetMealType = target.MealType;
             source.Position = -1;
             target.Position = -2;
             await db.SaveChangesAsync(cancellationToken);
 
             source.DayId = targetDay.Id;
             source.Position = targetPosition;
+            source.MealType = targetMealType;
             target.DayId = sourceDay.Id;
             target.Position = sourcePosition;
+            target.MealType = sourceMealType;
             source.UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
             target.UpdatedAtUtc = source.UpdatedAtUtc;
             TouchDay(sourceDay, source.UpdatedAtUtc);
@@ -214,14 +218,21 @@ public sealed partial class MealPlannerService
         MealPlanDay destination,
         DateTime now)
     {
-        for (var index = 0; index < occurrences.Count; index++)
+        foreach (var mealType in new[] { MealPlanMealType.Lunch, MealPlanMealType.Dinner })
         {
-            var occurrence = occurrences[index];
-            occurrence.DayId = destination.Id;
-            occurrence.Day = destination;
-            occurrence.Position = index;
-            occurrence.UpdatedAtUtc = now;
-            destination.Occurrences.Add(occurrence);
+            var mealOccurrences = occurrences
+                .Where(item => item.MealType == mealType)
+                .OrderBy(item => item.Position)
+                .ToArray();
+            for (var index = 0; index < mealOccurrences.Length; index++)
+            {
+                var occurrence = mealOccurrences[index];
+                occurrence.DayId = destination.Id;
+                occurrence.Day = destination;
+                occurrence.Position = index;
+                occurrence.UpdatedAtUtc = now;
+                destination.Occurrences.Add(occurrence);
+            }
         }
     }
 }

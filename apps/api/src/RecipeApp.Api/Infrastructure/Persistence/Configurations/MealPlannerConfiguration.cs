@@ -52,10 +52,11 @@ public sealed class MealPlanRecipeOccurrenceConfiguration : IEntityTypeConfigura
         occurrence.HasKey(entity => entity.Id);
         occurrence.Property(entity => entity.Id).ValueGeneratedNever();
         occurrence.Property(entity => entity.LastKnownRecipeName).IsRequired().HasColumnType("text");
+        occurrence.Property(entity => entity.MealType).IsRequired();
         occurrence.Property(entity => entity.Position).IsRequired();
-        occurrence.HasIndex(entity => new { entity.DayId, entity.OwnerUserId, entity.Position })
+        occurrence.HasIndex(entity => new { entity.DayId, entity.OwnerUserId, entity.MealType, entity.Position })
             .IsUnique()
-            .HasDatabaseName("IX_MealPlanRecipeOccurrences_Day_Position");
+            .HasDatabaseName("IX_MealPlanRecipeOccurrences_Day_MealType_Position");
         occurrence.HasAlternateKey(entity => new { entity.Id, entity.OwnerUserId })
             .HasName("AK_MealPlanRecipeOccurrences_Id_OwnerUserId");
         occurrence.HasOne(entity => entity.Day)

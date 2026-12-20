@@ -231,7 +231,9 @@ function MealPlannerPage() {
                       onToggle={() => isMobile ? toggleCard(date) : toggleRow(row)}
                       onAddRecipe={dayActions.addRecipe}
                       onRemoveRecipe={dayActions.removeRecipe}
-                      onSaveNote={dayActions.saveNote} />
+                      onSaveNote={dayActions.saveNote}
+                      onMoveRecipe={dayActions.moveRecipe}
+                      onSwapRecipes={dayActions.swapRecipes} />
                   );
                 })}
               </div>
