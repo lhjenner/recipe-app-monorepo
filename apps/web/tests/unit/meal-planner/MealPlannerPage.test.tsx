@@ -425,11 +425,13 @@ test('highlights recipe occurrences and empty meals but not occupied meal backgr
   const dataTransfer = {
     setData: (type: string, value: string) => data.set(type, value),
     getData: (type: string) => data.get(type) ?? '',
+    setDragImage: vi.fn(),
     effectAllowed: 'all',
     dropEffect: 'none',
   };
 
   fireEvent.dragStart(sourceHandle, { dataTransfer });
+  expect(dataTransfer.setDragImage).toHaveBeenCalledWith(sourceItem, expect.any(Number), expect.any(Number));
   fireEvent.dragOver(sourceItem, { dataTransfer });
   expect(sourceItem).not.toHaveAttribute('data-drop-indicator');
   fireEvent.dragOver(targetItem, { dataTransfer });

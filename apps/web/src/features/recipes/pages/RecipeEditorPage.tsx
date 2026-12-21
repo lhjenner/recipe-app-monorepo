@@ -6,6 +6,7 @@ import ConfirmDialog from '../../../shared/components/ConfirmDialog';
 import IconButton from '../../../shared/components/IconButton';
 import { GripVertical, Plus, Trash2 } from '../../../shared/components/icons';
 import { useIsMobile } from '../../../shared/hooks/useIsMobile';
+import { setContainerDragImage } from '../../../shared/hooks/useDragContainerPreview';
 import LookupTypeahead from '../../ingredients/components/LookupTypeahead';
 import { getIngredientList, type LookupValue } from '../../ingredients/services/ingredientsApi';
 import { toTitleCase } from '../../../shared/utils/titleCase';
@@ -15,7 +16,6 @@ import {
 } from '../../../shared/utils/recipeIngredientReturn';
 import AutoExpandingInstructions from '../components/AutoExpandingInstructions';
 import RecipeItemActions from '../components/RecipeItemActions';
-import RecipeDragPreview from '../components/RecipeDragPreview';
 import { useRecipePointerDrag } from '../hooks/useRecipePointerDrag';
 import { getRecipeDropTarget, useRecipeDropFeedback, type RecipeDrag, type RecipeDropTarget } from '../hooks/useRecipeDropFeedback';
 import { moveItem, moveItemToStep, reorderSteps } from '../recipeAuthoringOrdering';
@@ -442,6 +442,7 @@ function RecipeEditorPage() {
 
   function startStepDrag(event: DragEvent<HTMLButtonElement>, stepPosition: number) {
     const payload = { kind: 'step' as const, stepPosition };
+    setContainerDragImage(event, '.recipe-authoring-step-container');
     setCompleted(null);
     updateTarget(null);
     setDragging(payload);
@@ -452,6 +453,7 @@ function RecipeEditorPage() {
   function startItemDrag(event: DragEvent<HTMLButtonElement>, stepPosition: number, itemPosition: number) {
     event.stopPropagation();
     const payload = { kind: 'item' as const, stepPosition, itemPosition };
+    setContainerDragImage(event, '.recipe-authoring-item');
     setCompleted(null);
     updateTarget(null);
     setDragging(payload);
@@ -537,7 +539,6 @@ function RecipeEditorPage() {
         onPointerDown={(event) => pointerDrag.start(
           event,
           { kind: 'item', stepPosition, itemPosition },
-          toTitleCase(form.steps[stepPosition].items[itemPosition].text) || `Item ${itemIndex + 1}`,
         )}
         onPointerMove={pointerDrag.move}
         onPointerUp={pointerDrag.end}
@@ -833,7 +834,6 @@ function RecipeEditorPage() {
 
   return (
     <>
-      {pointerDrag.preview && <RecipeDragPreview {...pointerDrag.preview} />}
       <PageTitle title={isEdit ? 'Edit Recipe' : 'Add Recipe'} />
       <main className="app-main">
         <section className="app-page recipe-authoring" aria-labelledby="recipe-authoring-heading">
@@ -1050,7 +1050,6 @@ function RecipeEditorPage() {
                         onPointerDown={(event) => pointerDrag.start(
                           event,
                           { kind: 'step', stepPosition: step.position },
-                          `Step ${stepIndex + 1}`,
                         )}
                         onPointerMove={pointerDrag.move}
                         onPointerUp={pointerDrag.end}

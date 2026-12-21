@@ -1,4 +1,5 @@
 import { useEffect, useRef, type PointerEvent } from 'react';
+import { useDragContainerPreview } from '../../../shared/hooks/useDragContainerPreview';
 import type { MealPlanDay } from '../services/mealPlannerApi';
 import type { useMealPlannerDayActions } from './useMealPlannerDayActions';
 import type { useMealPlannerDropFeedback } from './useMealPlannerDropFeedback';
@@ -13,6 +14,7 @@ type Gesture = {
   y: number;
   moved: boolean;
   container: HTMLElement;
+  previewSource: HTMLElement | null;
 } & ({ kind: 'recipe'; occurrenceId: string } | { kind: 'note' });
 
 export function useMealPlannerTouchDrag(
@@ -23,9 +25,11 @@ export function useMealPlannerTouchDrag(
 ) {
   const gesture = useRef<Gesture | null>(null);
   const frame = useRef<number | null>(null);
+  const preview = useDragContainerPreview();
 
   function finish() {
     gesture.current = null;
+    preview.finish();
     if (frame.current !== null) window.cancelAnimationFrame(frame.current);
     frame.current = null;
     feedback.finish();
@@ -40,7 +44,8 @@ export function useMealPlannerTouchDrag(
     const handle = event.target instanceof Element
       ? event.target.closest<HTMLElement>('[data-planner-drag="recipe"], [data-planner-drag="note"]')
       : null;
-    const occurrenceId = handle?.closest<HTMLElement>('[data-meal-drop-recipe]')?.dataset.mealDropRecipe;
+    const recipe = handle?.closest<HTMLElement>('[data-meal-drop-recipe]') ?? null;
+    const occurrenceId = recipe?.dataset.mealDropRecipe;
     const item = handle?.dataset.plannerDrag === 'recipe' && occurrenceId
       ? { kind: 'recipe' as const, occurrenceId }
       : handle?.dataset.plannerDrag === 'note' ? { kind: 'note' as const } : null;
@@ -61,6 +66,7 @@ export function useMealPlannerTouchDrag(
       y: event.clientY,
       moved: false,
       container: event.currentTarget,
+      previewSource: item.kind === 'recipe' ? recipe : null,
     };
     feedback.startPointer({ ...item, date });
     let previousTime: number | null = null;
@@ -86,8 +92,15 @@ export function useMealPlannerTouchDrag(
     event.preventDefault();
     active.x = event.clientX;
     active.y = event.clientY;
-    active.moved ||= Math.hypot(active.x - active.startX, active.y - active.startY) > 5;
-    if (active.moved) feedback.updateTarget(document.elementFromPoint(active.x, active.y), active.container);
+    const moved = Math.hypot(active.x - active.startX, active.y - active.startY) > 5;
+    if (!active.moved && moved && active.previewSource) {
+      preview.start(active.previewSource, active.startX, active.startY);
+    }
+    active.moved ||= moved;
+    if (active.moved) {
+      preview.move(active.x, active.y);
+      feedback.updateTarget(document.elementFromPoint(active.x, active.y), active.container);
+    }
   }
 
   function end(event: PointerEvent<HTMLElement>) {

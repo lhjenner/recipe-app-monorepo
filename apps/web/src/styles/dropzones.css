@@ -34,6 +34,15 @@
   cursor: grabbing;
 }
 
+.drag-container-preview {
+  position: fixed;
+  z-index: 1000;
+  border-radius: 6px;
+  background: var(--color-surface);
+  opacity: 0.65;
+  pointer-events: none;
+}
+
 .drop-zone[data-drop-indicator],
 .drop-zone-container[data-drop-indicator] > .drop-zone {
   border-color: var(--color-link);

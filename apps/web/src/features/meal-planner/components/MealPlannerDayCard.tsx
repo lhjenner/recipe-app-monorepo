@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { DragEvent } from 'react';
 import { ChevronRight } from '../../../shared/components/icons';
+import { setContainerDragImage } from '../../../shared/hooks/useDragContainerPreview';
 import MealPlanNote from './MealPlanNote';
 import MealPlanRecipeItem from './MealPlanRecipeItem';
 import MealPlannerRecipePicker from './MealPlannerRecipePicker';
@@ -115,6 +116,7 @@ export default function MealPlannerDayCard({
     event: DragEvent<HTMLButtonElement>,
     occurrenceId: string,
   ) {
+    setContainerDragImage(event, '[data-meal-drop-recipe]');
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('application/x-meal-planner-occurrence', JSON.stringify({
       kind: 'recipe',

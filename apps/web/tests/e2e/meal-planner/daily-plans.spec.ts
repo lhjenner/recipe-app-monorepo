@@ -306,6 +306,13 @@ test('highlights valid planner drop targets while dragging', async ({ page }) =>
     ],
   });
   await page.goto('/meal-planner');
+  await page.evaluate(() => {
+    const original = DataTransfer.prototype.setDragImage;
+    DataTransfer.prototype.setDragImage = function (element, x, y) {
+      document.documentElement.dataset.testDragImage = element.className;
+      original.call(this, element, x, y);
+    };
+  });
   const source = page.getByRole('article').filter({ has: page.locator(`time[datetime="${start}"]`) });
   const target = page.getByRole('article').filter({ has: page.locator('time[datetime="2026-12-20"]') });
   await expect(source).toBeVisible();
@@ -352,6 +359,7 @@ test('highlights valid planner drop targets while dragging', async ({ page }) =>
     sourceRecipeBox!,
     { x: targetRecipeBox!.x + targetRecipeBox!.width - 6, y: targetRecipeBox!.y + 3, width: 3, height: 3 },
   );
+  await expect(page.locator('html')).toHaveAttribute('data-test-drag-image', /meal-planner-recipe-item/);
   await expect(targetRecipe).toHaveAttribute('data-drop-indicator', 'target');
   await expect(targetRecipe).toHaveCSS('box-shadow', /inset/);
   const targetLunch = target.getByRole('region', { name: 'Lunch' });
@@ -418,14 +426,23 @@ test('moves a planned recipe with its mobile touch handle and cancels safely', a
   const lunch = day.getByRole('region', { name: 'Lunch' });
   await expect(handle).toBeVisible();
   const handleBox = (await handle.boundingBox())!;
+  const recipeBox = (await day.getByRole('listitem').filter({ hasText: 'Tomato Soup' }).boundingBox())!;
   const lunchBox = (await lunch.boundingBox())!;
   const from = { x: handleBox.x + handleBox.width / 2, y: handleBox.y + handleBox.height / 2 };
   const to = { x: lunchBox.x + lunchBox.width / 2, y: lunchBox.y + lunchBox.height / 2 };
 
   await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
   await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+  const preview = page.getByTestId('drag-container-preview');
+  await expect(preview.locator('.meal-planner-recipe-item')).toContainText('Tomato Soup');
+  await expect(preview).toHaveAttribute('aria-hidden', 'true');
+  await expect(preview).toHaveCSS('opacity', '0.65');
+  const previewBox = (await preview.locator('.meal-planner-recipe-item').boundingBox())!;
+  expect(previewBox.width).toBeCloseTo(recipeBox.width, 0);
+  expect(previewBox.height).toBeCloseTo(recipeBox.height, 0);
   await expect(lunch).toHaveAttribute('data-drop-indicator', 'target');
   await client.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+  await expect(preview).toHaveCount(0);
   await expect(lunch).not.toHaveAttribute('data-drop-indicator');
   expect(requests).toHaveLength(0);
 
