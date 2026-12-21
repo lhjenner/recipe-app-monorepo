@@ -268,9 +268,7 @@ export default function MealPlannerDayCard({
         title={`Drag ${weekdayLabel} day`}
         onDragStart={startDayDrag}
         onClick={(event) => event.stopPropagation()}
-      >
-        ⋮⋮
-      </button>
+      />
       <button
         type="button"
         className="meal-planner-card-header"

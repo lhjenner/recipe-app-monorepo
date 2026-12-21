@@ -576,17 +576,32 @@ test('drag handles show an outline for keyboard focus but not mouse hover', asyn
     page.getByRole('button', { name: 'Drag Step 1' }),
     page.getByRole('button', { name: 'Drag item 1 in Step 1' }),
   ];
+  for (const handle of handles) {
+    expect(await handle.evaluate((element) => getComputedStyle(element, '::before').content)).toBe('"⋮⋮"');
+    await expect(handle.locator('svg')).toHaveCount(0);
+  }
+  const headerBackground = await handles[0].evaluate((element) => getComputedStyle(element).backgroundColor);
+  const headerColor = await handles[0].evaluate((element) => getComputedStyle(element).color);
+  await expect(handles[1]).toHaveCSS('background-color', headerColor);
+  await expect(handles[1]).toHaveCSS('color', headerBackground);
+  await expect(handles[1]).toHaveCSS('border-top-color', headerBackground);
+  await handles[0].hover();
+  const hoverBackground = await handles[0].evaluate((element) => getComputedStyle(element).backgroundColor);
 
   for (const handle of handles) {
     await handle.hover();
     await expect(handle).toHaveCSS('outline-style', 'none');
   }
+  await expect(handles[1]).toHaveCSS('background-color', headerColor);
+  await expect(handles[1]).toHaveCSS('color', hoverBackground);
+  await expect(handles[1]).toHaveCSS('border-top-color', hoverBackground);
 
   await page.keyboard.press('Tab');
   for (const handle of handles) {
     await handle.focus();
     await expect(handle).toHaveCSS('outline-style', 'solid');
   }
+  await expect(handles[1]).toHaveCSS('background-color', headerColor);
 });
 
 for (const width of [320, 375, 700, 1280]) {

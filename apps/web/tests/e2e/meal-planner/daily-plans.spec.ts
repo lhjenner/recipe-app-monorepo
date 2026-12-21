@@ -450,7 +450,8 @@ test('highlights valid planner drop targets while dragging', async ({ page }) =>
   await expect(target).not.toHaveAttribute('data-drop-indicator');
 
   const noteHandle = await source.getByRole('button', { name: 'Drag day note' }).boundingBox();
-  await expect(source.getByRole('button', { name: 'Drag day note' })).toHaveText('⋮⋮');
+  expect(await source.getByRole('button', { name: 'Drag day note' })
+    .evaluate((element) => getComputedStyle(element, '::before').content)).toBe('"⋮⋮"');
   const targetNote = target.getByRole('region', { name: 'Day note' });
   const noteBox = await targetNote.boundingBox();
   expect(noteHandle).not.toBeNull();
@@ -796,6 +797,16 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   const groceryAction = recipeActions.getByRole('button', { name: 'Add to Grocery List' });
   const removeAction = recipeActions.getByRole('button', { name: 'Remove Tomato Soup from the planner' });
   const recipeHandle = firstRecipe.getByRole('button', { name: 'Drag Tomato Soup recipe' });
+  const dayHandle = saturday.getByRole('button', { name: 'Drag Saturday day' });
+  await expect(recipeHandle).toHaveCSS('background-color', await dayHandle.evaluate(
+    (element) => getComputedStyle(element).color,
+  ));
+  await expect(recipeHandle).toHaveCSS('color', await dayHandle.evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  ));
+  await expect(recipeHandle).toHaveCSS('border-top-color', await dayHandle.evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  ));
   const desktopRecipe = (await firstRecipe.boundingBox())!;
   const desktopHandle = (await recipeHandle.boundingBox())!;
   const desktopImage = (await recipeImage.boundingBox())!;
@@ -895,9 +906,11 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   expect(desktopNoteHandle.height).toBeGreaterThanOrEqual(44);
   expect(desktopNoteHandle.x + desktopNoteHandle.width).toBeCloseTo(desktopNote.x + desktopNote.width - 8, 0);
   expect(desktopNoteHandle.y).toBeCloseTo(desktopNote.y + 13, 0);
-  await expect(noteHandle).toHaveCSS('background-color', await recipeHandle.evaluate(
-    (element) => getComputedStyle(element).backgroundColor,
-  ));
+  for (const property of ['background-color', 'color', 'border-top-color']) {
+    await expect(noteHandle).toHaveCSS(property, await recipeHandle.evaluate(
+      (element, name) => getComputedStyle(element).getPropertyValue(name), property,
+    ));
+  }
   const editNote = dayNote.getByRole('button', { name: 'Edit note' });
   const removeNote = dayNote.getByRole('button', { name: 'Remove note' });
   const desktopNoteActions = (await dayNote.locator('.meal-planner-note-actions').boundingBox())!;

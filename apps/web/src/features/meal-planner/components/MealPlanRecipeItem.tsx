@@ -52,15 +52,13 @@ export default function MealPlanRecipeItem({
     >
       <button
         type="button"
-        className="drag-handle meal-planner-recipe-drag-handle"
+        className="drag-handle drag-handle-outline meal-planner-recipe-drag-handle"
         data-planner-drag="recipe"
         draggable
         aria-label={`Drag ${name} recipe`}
         title={`Drag ${name} recipe`}
         onDragStart={onDragStart}
-      >
-        ⋮⋮
-      </button>
+      />
       {occurrence.isAvailable ? (
         <Link
           className="meal-planner-recipe-image-link"

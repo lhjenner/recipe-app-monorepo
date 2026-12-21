@@ -4,7 +4,7 @@ import type { AppShellOutletContext } from '../../../app/AppShell';
 import PageTitle from '../../../shared/components/PageTitle';
 import ConfirmDialog from '../../../shared/components/ConfirmDialog';
 import IconButton from '../../../shared/components/IconButton';
-import { GripVertical, Plus, Trash2 } from '../../../shared/components/icons';
+import { Plus, Trash2 } from '../../../shared/components/icons';
 import { useIsMobile } from '../../../shared/hooks/useIsMobile';
 import { setContainerDragImage } from '../../../shared/hooks/useDragContainerPreview';
 import LookupTypeahead from '../../ingredients/components/LookupTypeahead';
@@ -530,7 +530,7 @@ function RecipeEditorPage() {
     return (
       <button
         type="button"
-        className="drag-handle recipe-authoring-drag-handle"
+        className="drag-handle drag-handle-outline recipe-authoring-drag-handle"
         draggable={!isMobile}
         aria-label={`Drag item ${itemIndex + 1} in Step ${stepIndex + 1}`}
         title={`Drag item ${itemIndex + 1} in Step ${stepIndex + 1}`}
@@ -561,9 +561,7 @@ function RecipeEditorPage() {
             moveItemToAdjacentStep(stepPosition, itemPosition, stepPosition + 1);
           }
         }}
-      >
-        <GripVertical aria-hidden="true" />
-      </button>
+      />
     );
   }
 
@@ -1064,7 +1062,7 @@ function RecipeEditorPage() {
                             moveStep(step.position, step.position + 1);
                           }
                         }}
-                      >⋮⋮</button>
+                      />
                       <details className="recipe-authoring-step drop-zone" open>
                         <summary className="accordion-header"><span>Step {stepIndex + 1}</span></summary>
                         <div className="recipe-authoring-step-body">

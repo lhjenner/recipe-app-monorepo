@@ -35,7 +35,7 @@ test('shows distinct card borders in both themes and layouts', async ({ page }) 
 
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 900 });
-    await expect(dayHandle).toHaveText('⋮⋮');
+    expect(await dayHandle.evaluate((element) => getComputedStyle(element, '::before').content)).toBe('"⋮⋮"');
     const handleBox = (await dayHandle.boundingBox())!;
     const headerBox = (await todayHeader.boundingBox())!;
     const weekdayBox = (await today.getByText('Saturday').boundingBox())!;

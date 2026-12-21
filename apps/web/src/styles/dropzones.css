@@ -13,10 +13,14 @@
   user-select: none;
 }
 
-.drag-handle svg {
-  width: 20px;
-  height: 20px;
-  stroke-width: 2.5;
+.drag-handle::before {
+  content: '\22ee\22ee';
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-md);
+  font-style: normal;
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-body);
+  letter-spacing: normal;
 }
 
 .drag-handle:hover,
@@ -32,6 +36,17 @@
 
 .drag-handle:active {
   cursor: grabbing;
+}
+
+.drag-handle-outline {
+  background: var(--color-surface);
+  color: var(--color-primary);
+}
+
+.drag-handle-outline:hover,
+.drag-handle-outline:focus-visible {
+  background: var(--color-surface);
+  color: var(--color-primary-hover);
 }
 
 .drag-container-preview {
