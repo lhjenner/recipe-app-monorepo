@@ -1,13 +1,15 @@
 import { useState } from 'react';
+import type { DragEvent } from 'react';
 
 interface Props {
   date: string;
   note: string | null;
   version: number | null;
   onSave: (date: string, note: string | null, version: number | null) => Promise<void>;
+  onDragStart?: (event: DragEvent<HTMLButtonElement>) => void;
 }
 
-export default function MealPlanNote({ date, note, version, onSave }: Props) {
+export default function MealPlanNote({ date, note, version, onSave, onDragStart }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(note ?? '');
   const [saving, setSaving] = useState(false);
@@ -29,8 +31,19 @@ export default function MealPlanNote({ date, note, version, onSave }: Props) {
 
   if (!editing) {
     return (
-      <section className="meal-planner-note" aria-label="Day note">
+      <section className="meal-planner-note drop-zone" data-meal-drop-note={date} aria-label="Day note">
         <h3>Note</h3>
+        <button
+          type="button"
+          className="meal-planner-note-drag-handle"
+          data-planner-drag="note"
+          draggable
+          aria-label="Drag day note"
+          title="Drag day note"
+          onDragStart={onDragStart}
+        >
+          Drag note
+        </button>
         {note ? <p>{note}</p> : <p className="meal-planner-empty">No note</p>}
         {note ? (
           <div className="meal-planner-note-actions">

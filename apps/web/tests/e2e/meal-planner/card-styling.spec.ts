@@ -31,9 +31,19 @@ test('shows distinct card borders in both themes and layouts', async ({ page }) 
   const noNote = today.locator('.meal-planner-note > .meal-planner-empty');
   const todayHeader = today.locator('.meal-planner-card-header');
   const otherHeader = otherDay.locator('.meal-planner-card-header');
+  const dayHandle = today.getByRole('button', { name: 'Drag Saturday day' });
 
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 900 });
+    await expect(dayHandle).toHaveText('⋮⋮');
+    const handleBox = (await dayHandle.boundingBox())!;
+    const headerBox = (await todayHeader.boundingBox())!;
+    const weekdayBox = (await today.getByText('Saturday').boundingBox())!;
+    expect(handleBox.width).toBe(44);
+    expect(handleBox.height).toBeGreaterThanOrEqual(44);
+    expect(handleBox.y).toBeGreaterThanOrEqual(headerBox.y);
+    expect(handleBox.y + handleBox.height).toBeLessThanOrEqual(headerBox.y + headerBox.height);
+    expect(handleBox.x + handleBox.width).toBeLessThanOrEqual(weekdayBox.x);
     const emptyDinnerBox = (await emptyDinner.boundingBox())!;
     const noDinnerBox = (await noDinner.boundingBox())!;
     const addDinnerBox = (await addDinner.boundingBox())!;
@@ -72,6 +82,8 @@ test('shows distinct card borders in both themes and layouts', async ({ page }) 
     }
   }
 
+  await dayHandle.click();
+  await expect(todayHeader).toHaveAttribute('aria-expanded', 'true');
   await today.getByText('Saturday').click();
   await expect(todayHeader).toHaveAttribute('aria-expanded', 'false');
   await expect(otherHeader).toHaveAttribute('aria-expanded', 'false');

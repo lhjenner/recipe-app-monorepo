@@ -4,6 +4,7 @@ import { useIsMobile } from '../../../shared/hooks/useIsMobile';
 import MealPlannerClearWeek from '../components/MealPlannerClearWeek';
 import MealPlannerDayCard from '../components/MealPlannerDayCard';
 import { useMealPlannerDayActions } from '../hooks/useMealPlannerDayActions';
+import { useMealPlannerDropFeedback } from '../hooks/useMealPlannerDropFeedback';
 import {
   addCalendarDays,
   formatCalendarDate,
@@ -39,6 +40,7 @@ function MealPlannerPage() {
   const [loading, setLoading] = useState(true);
   const [expansionOverrides, setExpansionOverrides] = useState<Record<string, boolean>>({});
   const dayActions = useMealPlannerDayActions(selectedStart, setRange, setError);
+  const dropFeedback = useMealPlannerDropFeedback();
 
   useEffect(() => {
     selectedStartRef.current = selectedStart;
@@ -215,7 +217,14 @@ function MealPlannerPage() {
                   />
                 </div>
               </div>
-              <div className="meal-planner-grid">
+              <div
+                className="meal-planner-grid"
+                onDragStart={dropFeedback.start}
+                onDragOverCapture={dropFeedback.over}
+                onDragLeave={dropFeedback.leave}
+                onDropCapture={dropFeedback.clearHighlight}
+                onDragEnd={dropFeedback.finish}
+              >
                 {dates.map((date, index) => {
                   const day = visibleRange?.days.find((candidate) => candidate.date === date);
                   if (!day) return null;
@@ -233,7 +242,9 @@ function MealPlannerPage() {
                       onRemoveRecipe={dayActions.removeRecipe}
                       onSaveNote={dayActions.saveNote}
                       onMoveRecipe={dayActions.moveRecipe}
-                      onSwapRecipes={dayActions.swapRecipes} />
+                      onSwapRecipes={dayActions.swapRecipes}
+                      onSwapDays={dayActions.swapDays}
+                      onSwapNotes={dayActions.swapNotes} />
                   );
                 })}
               </div>

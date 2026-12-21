@@ -111,7 +111,8 @@ public sealed partial class MealPlannerService
             occurrence.DayId = targetDay.Id;
             occurrence.Day = targetDay;
             occurrence.MealType = request.TargetMealType;
-            occurrence.Position = 0;
+            occurrence.Position = targetDay.Occurrences
+                .Count(item => item.MealType == request.TargetMealType);
             occurrence.UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
             targetDay.Occurrences.Add(occurrence);
             await db.SaveChangesAsync(cancellationToken);

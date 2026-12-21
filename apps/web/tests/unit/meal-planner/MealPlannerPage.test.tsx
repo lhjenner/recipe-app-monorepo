@@ -17,6 +17,10 @@ const mocks = vi.hoisted(() => ({
   addMealPlanRecipe: vi.fn(),
   removeMealPlanRecipe: vi.fn(),
   updateMealPlanNote: vi.fn(),
+  moveMealPlanRecipe: vi.fn(),
+  swapMealPlanRecipes: vi.fn(),
+  swapMealPlanDays: vi.fn(),
+  swapMealPlanNotes: vi.fn(),
   getMealPlannerClearPreview: vi.fn(),
   clearMealPlannerWeek: vi.fn(),
   getRecipeList: vi.fn(),
@@ -31,6 +35,10 @@ vi.mock('../../../src/features/meal-planner/services/mealPlannerApi', async (imp
   addMealPlanRecipe: mocks.addMealPlanRecipe,
   removeMealPlanRecipe: mocks.removeMealPlanRecipe,
   updateMealPlanNote: mocks.updateMealPlanNote,
+  moveMealPlanRecipe: mocks.moveMealPlanRecipe,
+  swapMealPlanRecipes: mocks.swapMealPlanRecipes,
+  swapMealPlanDays: mocks.swapMealPlanDays,
+  swapMealPlanNotes: mocks.swapMealPlanNotes,
   getMealPlannerClearPreview: mocks.getMealPlannerClearPreview,
   clearMealPlannerWeek: mocks.clearMealPlannerWeek,
 }));
@@ -196,6 +204,110 @@ beforeEach(() => {
     storedDays.set(date, updated);
     return updated;
   });
+  mocks.moveMealPlanRecipe.mockImplementation(async (
+    occurrenceId: string,
+    targetDate: string,
+  ) => {
+    let sourceDate: string | null = null;
+    let movedOccurrence: MealPlanDay['occurrences'][number] | null = null;
+    for (const [date, day] of storedDays) {
+      const occurrence = day.occurrences.find((item) => item.id === occurrenceId);
+      if (occurrence) {
+        sourceDate = date;
+        movedOccurrence = occurrence;
+        storedDays.set(date, {
+          ...day,
+          version: (day.version ?? 0) + 1,
+          occurrences: day.occurrences.filter((item) => item.id !== occurrenceId),
+        });
+      }
+    }
+    if (!sourceDate || !movedOccurrence) {
+      const start = getWeekStart(getAucklandToday(), 'saturday');
+      return makeRange(start, addCalendarDays(start, 6));
+    }
+    const target = storedDays.get(targetDate) ?? emptyDay(targetDate);
+    const updatedTarget = {
+      ...target,
+      id: target.id ?? '019a0000-0000-7000-8000-000000000010',
+      version: (target.version ?? 0) + 1,
+      occurrences: [...target.occurrences, movedOccurrence],
+    };
+    storedDays.set(targetDate, updatedTarget);
+    const start = getWeekStart(getAucklandToday(), 'saturday');
+    return makeRange(start, addCalendarDays(start, 6));
+  });
+  mocks.swapMealPlanRecipes.mockImplementation(async (
+    sourceOccurrenceId: string,
+    targetOccurrenceId: string,
+  ) => {
+    let sourceDayDate: string | null = null;
+    let targetDayDate: string | null = null;
+    let sourceOccurrence: MealPlanDay['occurrences'][number] | null = null;
+    let targetOccurrence: MealPlanDay['occurrences'][number] | null = null;
+    for (const [date, day] of storedDays) {
+      const source = day.occurrences.find((item) => item.id === sourceOccurrenceId);
+      const target = day.occurrences.find((item) => item.id === targetOccurrenceId);
+      if (source) {
+        sourceDayDate = date;
+        sourceOccurrence = source;
+      }
+      if (target) {
+        targetDayDate = date;
+        targetOccurrence = target;
+      }
+    }
+    if (sourceDayDate && targetDayDate && sourceOccurrence && targetOccurrence) {
+      const sourceDay = storedDays.get(sourceDayDate)!;
+      const targetDay = storedDays.get(targetDayDate)!;
+      storedDays.set(sourceDayDate, {
+        ...sourceDay,
+        occurrences: sourceDay.occurrences.map((item) =>
+          item.id === sourceOccurrenceId ? targetOccurrence! : item),
+      });
+      storedDays.set(targetDayDate, {
+        ...targetDay,
+        occurrences: targetDay.occurrences.map((item) =>
+          item.id === targetOccurrenceId ? sourceOccurrence! : item),
+      });
+    }
+    const start = getWeekStart(getAucklandToday(), 'saturday');
+    return makeRange(start, addCalendarDays(start, 6));
+  });
+  mocks.swapMealPlanDays.mockImplementation(async (sourceDate: string, targetDate: string) => {
+    const source = storedDays.get(sourceDate) ?? emptyDay(sourceDate);
+    const target = storedDays.get(targetDate) ?? emptyDay(targetDate);
+    storedDays.set(sourceDate, {
+      ...source,
+      note: target.note,
+      occurrences: target.occurrences,
+      version: (source.version ?? 0) + 1,
+    });
+    storedDays.set(targetDate, {
+      ...target,
+      note: source.note,
+      occurrences: source.occurrences,
+      version: (target.version ?? 0) + 1,
+    });
+    const start = getWeekStart(getAucklandToday(), 'saturday');
+    return makeRange(start, addCalendarDays(start, 6));
+  });
+  mocks.swapMealPlanNotes.mockImplementation(async (sourceDate: string, targetDate: string) => {
+    const source = storedDays.get(sourceDate) ?? emptyDay(sourceDate);
+    const target = storedDays.get(targetDate) ?? emptyDay(targetDate);
+    storedDays.set(sourceDate, {
+      ...source,
+      note: target.note,
+      version: (source.version ?? 0) + 1,
+    });
+    storedDays.set(targetDate, {
+      ...target,
+      note: source.note,
+      version: (target.version ?? 0) + 1,
+    });
+    const start = getWeekStart(getAucklandToday(), 'saturday');
+    return makeRange(start, addCalendarDays(start, 6));
+  });
   mocks.getMealPlannerClearPreview.mockImplementation(async (start: string, end: string) => ({
     start,
     end,
@@ -232,6 +344,102 @@ test('shows a Week range label and offers Today off the current week', async () 
   fireEvent.click(screen.getByRole('button', { name: 'Today' }));
   await waitFor(() => expect(rangeSelector).toHaveValue(currentStart));
   expect(screen.queryByRole('button', { name: 'Today' })).not.toBeInTheDocument();
+});
+
+test('highlights only valid day, note, and recipe drop targets and clears feedback', async () => {
+  const start = getWeekStart(getAucklandToday(), 'saturday');
+  const next = addCalendarDays(start, 1);
+  const occurrence = {
+    id: '019a0000-0000-7000-8000-000000000011',
+    recipeId,
+    name: 'tomato soup',
+    isArchived: false,
+    isAvailable: true,
+    mealType: 'dinner' as const,
+    position: 0,
+  };
+  storedDays.set(start, { ...emptyDay(start), version: 1, note: 'Source note', occurrences: [occurrence] });
+  storedDays.set(next, { ...emptyDay(next), version: 2, note: 'Target note' });
+  renderMealPlanner();
+  const source = await screen.findByRole('article', { name: new RegExp(start) });
+  const target = screen.getByRole('article', { name: new RegExp(next) });
+  const data = new Map<string, string>();
+  const dataTransfer = {
+    setData: (type: string, value: string) => data.set(type, value),
+    getData: (type: string) => data.get(type) ?? '',
+    effectAllowed: 'all',
+    dropEffect: 'none',
+  };
+
+  const dayHandle = within(source).getByRole('button', { name: 'Drag Saturday day' });
+  fireEvent.dragStart(dayHandle, { dataTransfer });
+  fireEvent.dragOver(within(target).getByRole('heading', { name: 'Dinner' }), { dataTransfer });
+  expect(target).toHaveAttribute('data-drop-indicator', 'target');
+  fireEvent.drop(within(target).getByRole('heading', { name: 'Dinner' }), { dataTransfer });
+  await waitFor(() => expect(mocks.swapMealPlanDays).toHaveBeenCalledWith(start, next, 1, 2));
+  expect(target).not.toHaveAttribute('data-drop-indicator');
+  fireEvent.dragEnd(dayHandle, { dataTransfer });
+
+  const noteHandle = within(source).getByRole('button', { name: 'Drag day note' });
+  fireEvent.dragStart(noteHandle, { dataTransfer });
+  const targetNote = within(target).getByRole('region', { name: 'Day note' });
+  fireEvent.dragOver(targetNote, { dataTransfer });
+  expect(targetNote).toHaveAttribute('data-drop-indicator', 'target');
+  fireEvent.dragEnd(noteHandle, { dataTransfer });
+  expect(targetNote).not.toHaveAttribute('data-drop-indicator');
+  data.clear();
+  fireEvent.dragStart(noteHandle, { dataTransfer });
+  fireEvent.dragOver(targetNote, { dataTransfer });
+  fireEvent.drop(targetNote, { dataTransfer });
+  await waitFor(() => expect(mocks.swapMealPlanNotes).toHaveBeenCalledWith(start, next, 2, 3));
+  expect(targetNote).not.toHaveAttribute('data-drop-indicator');
+});
+
+test('highlights recipe occurrences and empty meals but not occupied meal backgrounds', async () => {
+  const start = getWeekStart(getAucklandToday(), 'saturday');
+  const next = addCalendarDays(start, 1);
+  const occurrence = {
+    id: '019a0000-0000-7000-8000-000000000011',
+    recipeId,
+    name: 'tomato soup',
+    isArchived: false,
+    isAvailable: true,
+    mealType: 'dinner' as const,
+    position: 0,
+  };
+  storedDays.set(start, { ...emptyDay(start), version: 1, occurrences: [occurrence] });
+  storedDays.set(next, {
+    ...emptyDay(next),
+    version: 2,
+    occurrences: [{ ...occurrence, id: '019a0000-0000-7000-8000-000000000012' }],
+  });
+  renderMealPlanner();
+  const source = await screen.findByRole('article', { name: new RegExp(start) });
+  const target = screen.getByRole('article', { name: new RegExp(next) });
+  const sourceItem = within(source).getByText('Tomato Soup').closest('li')!;
+  const targetItem = within(target).getByText('Tomato Soup').closest('li')!;
+  const emptyLunch = within(target).getByRole('region', { name: 'Lunch' });
+  const occupiedDinner = within(target).getByRole('region', { name: 'Dinner' });
+  const data = new Map<string, string>();
+  const dataTransfer = {
+    setData: (type: string, value: string) => data.set(type, value),
+    getData: (type: string) => data.get(type) ?? '',
+    effectAllowed: 'all',
+    dropEffect: 'none',
+  };
+
+  fireEvent.dragStart(sourceItem, { dataTransfer });
+  fireEvent.dragOver(targetItem, { dataTransfer });
+  expect(targetItem).toHaveAttribute('data-drop-indicator', 'target');
+  fireEvent.dragOver(within(occupiedDinner).getByRole('heading', { name: 'Dinner' }), { dataTransfer });
+  expect(targetItem).not.toHaveAttribute('data-drop-indicator');
+  expect(occupiedDinner).not.toHaveAttribute('data-drop-indicator');
+  fireEvent.dragOver(emptyLunch, { dataTransfer });
+  expect(emptyLunch).toHaveAttribute('data-drop-indicator', 'target');
+  fireEvent.drop(emptyLunch, { dataTransfer });
+  await waitFor(() => expect(mocks.moveMealPlanRecipe)
+    .toHaveBeenCalledWith(occurrence.id, next, 'lunch', 1, 2));
+  expect(emptyLunch).not.toHaveAttribute('data-drop-indicator');
 });
 
 test('adds repeated recipe occurrences independently and restores them on reload', async () => {

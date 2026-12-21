@@ -161,6 +161,34 @@ export function swapMealPlanRecipes(
   }, rangeSchema);
 }
 
+export function swapMealPlanDays(
+  sourceDate: string,
+  targetDate: string,
+  sourceVersion: number | null,
+  targetVersion: number | null,
+) {
+  return writeJson('/api/meal-planner/swaps/days', 'POST', {
+    sourceDate,
+    targetDate,
+    sourceVersion,
+    targetVersion,
+  }, rangeSchema);
+}
+
+export function swapMealPlanNotes(
+  sourceDate: string,
+  targetDate: string,
+  sourceVersion: number | null,
+  targetVersion: number | null,
+) {
+  return writeJson('/api/meal-planner/swaps/notes', 'POST', {
+    sourceDate,
+    targetDate,
+    sourceVersion,
+    targetVersion,
+  }, rangeSchema);
+}
+
 export function getMealPlannerClearPreview(start: string, end: string): Promise<MealPlannerClearPreview> {
   const query = new URLSearchParams({ start, end });
   return readJson(`/api/meal-planner/clear-preview?${query}`, clearPreviewSchema);

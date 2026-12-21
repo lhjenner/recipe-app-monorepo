@@ -78,6 +78,8 @@
 }
 
 .meal-planner-card {
+  position: relative;
+  isolation: isolate;
   min-width: 0;
   border: 1px solid var(--color-input-border);
   border-radius: 8px;
@@ -96,6 +98,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 12px;
+  padding-left: 56px;
   border: 0;
   border-radius: 6px 6px 0 0;
   background-color: var(--color-primary);
@@ -120,6 +123,27 @@
 
 .meal-planner-card-content {
   padding: 0 12px 12px;
+}
+
+.meal-planner-note-drag-handle {
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: grab;
+}
+
+.meal-planner-day-drag-handle {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  left: 8px;
+}
+
+.meal-planner-note-drag-handle {
+  width: fit-content;
+  padding: 0;
 }
 
 .meal-planner-note-indicator {

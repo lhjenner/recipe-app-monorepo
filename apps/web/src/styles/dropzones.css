@@ -1,0 +1,79 @@
+.drag-handle {
+  width: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--color-primary);
+  border-radius: 8px;
+  background: var(--color-primary);
+  color: var(--color-surface);
+  cursor: grab;
+  user-select: none;
+}
+
+.drag-handle svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.5;
+}
+
+.drag-handle:hover,
+.drag-handle:focus-visible {
+  border-color: var(--color-primary-hover);
+  background: var(--color-primary-hover);
+}
+
+.drag-handle:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
+.drop-zone[data-drop-indicator],
+.drop-zone-container[data-drop-indicator] > .drop-zone {
+  border-color: var(--color-link);
+  background: color-mix(in srgb, var(--color-link) 15%, var(--color-surface));
+}
+
+.drop-zone[data-drop-indicator='target'],
+.drop-zone-container[data-drop-indicator] > .drop-zone {
+  box-shadow: inset 0 0 0 2px var(--color-link);
+}
+
+.drop-zone[data-drop-indicator='before'] {
+  box-shadow: inset 0 2px 0 var(--color-link);
+}
+
+.drop-zone[data-drop-indicator='after'] {
+  box-shadow: inset 0 -2px 0 var(--color-link);
+}
+
+.drop-zone[data-drop-complete],
+.drop-zone-container[data-drop-complete] > .drop-zone {
+  animation: recipe-drop-confirm 1.4s ease-out;
+}
+
+@keyframes recipe-drop-confirm {
+  0%, 35% {
+    background: color-mix(in srgb, var(--color-link) 20%, var(--color-surface));
+    box-shadow: 0 0 0 3px var(--color-link);
+  }
+  100% {
+    background: var(--color-surface);
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drop-zone[data-drop-complete],
+  .drop-zone-container[data-drop-complete] > .drop-zone {
+    animation: none;
+    background: color-mix(in srgb, var(--color-link) 20%, var(--color-surface));
+    box-shadow: 0 0 0 3px var(--color-link);
+  }
+}

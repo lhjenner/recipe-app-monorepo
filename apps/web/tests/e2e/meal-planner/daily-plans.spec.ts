@@ -280,6 +280,88 @@ async function installApiMocks(page: Page, options: MockOptions = {}) {
   return { groceryOccurrenceIds, clearRequests, days };
 }
 
+test('highlights valid planner drop targets while dragging', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1400 });
+  await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
+  const occurrence: SeedOccurrence = {
+    id: '019a0000-0000-7000-8000-000000000025',
+    recipeId,
+    name: 'tomato soup',
+    isArchived: true,
+    isAvailable: true,
+    mealType: 'dinner',
+    position: 0,
+  };
+  await installApiMocks(page, {
+    seedDays: [
+      { date: start, note: 'First note', occurrences: [occurrence] },
+      {
+        date: '2026-12-20',
+        note: 'Second note',
+        occurrences: [{ ...occurrence, id: '019a0000-0000-7000-8000-000000000026' }],
+      },
+    ],
+  });
+  await page.goto('/meal-planner');
+  const source = page.getByRole('article').filter({ has: page.locator(`time[datetime="${start}"]`) });
+  const target = page.getByRole('article').filter({ has: page.locator('time[datetime="2026-12-20"]') });
+  await expect(source).toBeVisible();
+
+  async function dragOver(sourceBox: { x: number; y: number; width: number; height: number },
+    targetBox: { x: number; y: number; width: number; height: number }) {
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 10 });
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2);
+  }
+
+  const dayHandle = await source.getByRole('button', { name: 'Drag Saturday day' }).boundingBox();
+  const targetHeader = await target.getByRole('button', { name: 'Collapse the Sunday card' }).boundingBox();
+  expect(dayHandle).not.toBeNull();
+  expect(targetHeader).not.toBeNull();
+  await dragOver(dayHandle!, targetHeader!);
+  await expect(target).toHaveAttribute('data-drop-indicator', 'target');
+  await expect(target).toHaveCSS('box-shadow', /inset/);
+  await page.mouse.move(5, 5);
+  await page.mouse.up();
+  await expect(target).not.toHaveAttribute('data-drop-indicator');
+
+  const noteHandle = await source.getByRole('button', { name: 'Drag day note' }).boundingBox();
+  const targetNote = target.getByRole('region', { name: 'Day note' });
+  const noteBox = await targetNote.boundingBox();
+  expect(noteHandle).not.toBeNull();
+  expect(noteBox).not.toBeNull();
+  await dragOver(noteHandle!, noteBox!);
+  await expect(targetNote).toHaveAttribute('data-drop-indicator', 'target');
+  await expect(targetNote).toHaveCSS('box-shadow', /inset/);
+  await page.mouse.move(5, 5);
+  await page.mouse.up();
+  await expect(targetNote).not.toHaveAttribute('data-drop-indicator');
+
+  const sourceRecipe = source.getByRole('listitem').filter({ hasText: 'Tomato Soup' });
+  const targetRecipe = target.getByRole('listitem').filter({ hasText: 'Tomato Soup' });
+  const sourceRecipeBox = await sourceRecipe.boundingBox();
+  const targetRecipeBox = await targetRecipe.boundingBox();
+  expect(sourceRecipeBox).not.toBeNull();
+  expect(targetRecipeBox).not.toBeNull();
+  await dragOver(
+    { x: sourceRecipeBox!.x + sourceRecipeBox!.width - 6, y: sourceRecipeBox!.y + 3, width: 3, height: 3 },
+    { x: targetRecipeBox!.x + targetRecipeBox!.width - 6, y: targetRecipeBox!.y + 3, width: 3, height: 3 },
+  );
+  await expect(targetRecipe).toHaveAttribute('data-drop-indicator', 'target');
+  await expect(targetRecipe).toHaveCSS('box-shadow', /inset/);
+  const targetLunch = target.getByRole('region', { name: 'Lunch' });
+  const lunchBox = await targetLunch.boundingBox();
+  expect(lunchBox).not.toBeNull();
+  await page.mouse.move(lunchBox!.x + lunchBox!.width / 2, lunchBox!.y + lunchBox!.height / 2, { steps: 10 });
+  await page.mouse.move(lunchBox!.x + lunchBox!.width / 2, lunchBox!.y + lunchBox!.height / 2);
+  await expect(targetLunch).toHaveAttribute('data-drop-indicator', 'target');
+  await expect(targetRecipe).not.toHaveAttribute('data-drop-indicator');
+  await page.mouse.move(5, 5);
+  await page.mouse.up();
+  await expect(targetLunch).not.toHaveAttribute('data-drop-indicator');
+});
+
 test('adds repeated dinners, attributes grocery demand, and preserves a failed note edit', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
   const archived = {

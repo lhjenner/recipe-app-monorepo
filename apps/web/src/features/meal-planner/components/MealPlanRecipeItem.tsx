@@ -45,7 +45,9 @@ export default function MealPlanRecipeItem({
 
   return (
     <li
-      className="meal-planner-recipe-item"
+      className="meal-planner-recipe-item drop-zone"
+      data-planner-drag="recipe"
+      data-meal-drop-recipe={occurrence.id}
       draggable
       onDragStart={onDragStart}
       onDragOver={(event) => event.preventDefault()}

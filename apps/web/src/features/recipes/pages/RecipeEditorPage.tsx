@@ -528,7 +528,7 @@ function RecipeEditorPage() {
     return (
       <button
         type="button"
-        className="recipe-authoring-drag-handle"
+        className="drag-handle recipe-authoring-drag-handle"
         draggable={!isMobile}
         aria-label={`Drag item ${itemIndex + 1} in Step ${stepIndex + 1}`}
         title={`Drag item ${itemIndex + 1} in Step ${stepIndex + 1}`}
@@ -932,7 +932,7 @@ function RecipeEditorPage() {
                       <div className="recipe-authoring-items" aria-label={`Items in step ${stepIndex + 1}`}>
                         {dragging?.kind === 'item' && step.items.length === 0 && (
                           <div
-                            className="recipe-authoring-empty-dropzone"
+                            className="recipe-authoring-empty-dropzone drop-zone"
                             data-recipe-drop-step={step.position}
                             data-recipe-drop-empty
                             data-drop-indicator={dropTarget?.kind === 'append'
@@ -952,7 +952,7 @@ function RecipeEditorPage() {
                           );
                           return (
                           <div
-                            className="recipe-authoring-item"
+                            className="recipe-authoring-item drop-zone"
                             key={item.id ?? `new-item-${itemIndex}`}
                             data-recipe-drop-step={step.position}
                             data-recipe-drop-item={item.position}
@@ -1024,7 +1024,7 @@ function RecipeEditorPage() {
                   );
                   return (
                     <div
-                      className="recipe-authoring-step-container"
+                      className="recipe-authoring-step-container drop-zone-container"
                       key={step.id ?? `new-step-${stepIndex}`}
                       data-recipe-drop-step={step.position}
                       data-dragging={dragging?.kind === 'step' && dragging.stepPosition === step.position ? 'true' : undefined}
@@ -1042,7 +1042,7 @@ function RecipeEditorPage() {
                     >
                       <button
                         type="button"
-                        className="recipe-authoring-drag-handle recipe-authoring-step-handle"
+                        className="drag-handle recipe-authoring-drag-handle recipe-authoring-step-handle"
                         draggable={!isMobile}
                         aria-label={`Drag Step ${stepIndex + 1}`}
                         onDragStart={(event) => startStepDrag(event, step.position)}
@@ -1066,7 +1066,7 @@ function RecipeEditorPage() {
                           }
                         }}
                       >⋮⋮</button>
-                      <details className="recipe-authoring-step" open>
+                      <details className="recipe-authoring-step drop-zone" open>
                         <summary className="accordion-header"><span>Step {stepIndex + 1}</span></summary>
                         <div className="recipe-authoring-step-body">
                           {ingredients}

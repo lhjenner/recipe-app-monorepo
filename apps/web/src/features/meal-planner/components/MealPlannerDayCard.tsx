@@ -34,6 +34,18 @@ interface Props {
     sourceVersion: number | null,
     targetVersion: number | null,
   ) => Promise<void>;
+  onSwapDays: (
+    sourceDate: string,
+    targetDate: string,
+    sourceVersion: number | null,
+    targetVersion: number | null,
+  ) => Promise<void>;
+  onSwapNotes: (
+    sourceDate: string,
+    targetDate: string,
+    sourceVersion: number | null,
+    targetVersion: number | null,
+  ) => Promise<void>;
 }
 
 export default function MealPlannerDayCard({
@@ -48,6 +60,8 @@ export default function MealPlannerDayCard({
   onSaveNote,
   onMoveRecipe,
   onSwapRecipes,
+  onSwapDays,
+  onSwapNotes,
 }: Props) {
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [pickerMealType, setPickerMealType] = useState<MealPlanMealType>('dinner');
@@ -59,11 +73,39 @@ export default function MealPlannerDayCard({
 
   function readDragPayload(event: DragEvent) {
     try {
-      return JSON.parse(event.dataTransfer.getData('application/x-meal-planner-occurrence')) as {
+      const raw = event.dataTransfer.getData('application/x-meal-planner-occurrence');
+      return raw ? JSON.parse(raw) as {
+        kind: 'recipe';
         occurrenceId: string;
         sourceDate: string;
         sourceVersion: number | null;
-      };
+      } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function readDayDragPayload(event: DragEvent) {
+    try {
+      const raw = event.dataTransfer.getData('application/x-meal-planner-day');
+      return raw ? JSON.parse(raw) as {
+        kind: 'day';
+        sourceDate: string;
+        sourceVersion: number | null;
+      } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function readNoteDragPayload(event: DragEvent) {
+    try {
+      const raw = event.dataTransfer.getData('application/x-meal-planner-note');
+      return raw ? JSON.parse(raw) as {
+        kind: 'note';
+        sourceDate: string;
+        sourceVersion: number | null;
+      } : null;
     } catch {
       return null;
     }
@@ -75,20 +117,66 @@ export default function MealPlannerDayCard({
   ) {
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('application/x-meal-planner-occurrence', JSON.stringify({
+      kind: 'recipe',
       occurrenceId,
       sourceDate: day.date,
       sourceVersion: day.version,
     }));
   }
 
+  function startDayDrag(event: DragEvent<HTMLButtonElement>) {
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('application/x-meal-planner-day', JSON.stringify({
+      kind: 'day',
+      sourceDate: day.date,
+      sourceVersion: day.version,
+    }));
+  }
+
+  function startNoteDrag(event: DragEvent<HTMLButtonElement>) {
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('application/x-meal-planner-note', JSON.stringify({
+      kind: 'note',
+      sourceDate: day.date,
+      sourceVersion: day.version,
+    }));
+  }
+
+  function dropOnDay(event: DragEvent) {
+    event.preventDefault();
+    const payload = readDayDragPayload(event);
+    if (!payload || payload.sourceDate === day.date) return;
+    void onSwapDays(
+      payload.sourceDate,
+      day.date,
+      payload.sourceVersion,
+      day.version,
+    ).catch(() => undefined);
+  }
+
+  function dropOnNote(event: DragEvent) {
+    const payload = readNoteDragPayload(event);
+    if (!payload) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (payload.sourceDate === day.date) return;
+    void onSwapNotes(
+      payload.sourceDate,
+      day.date,
+      payload.sourceVersion,
+      day.version,
+    ).catch(() => undefined);
+  }
+
   function dropOnRecipe(
     event: DragEvent<HTMLLIElement>,
     targetOccurrenceId: string,
   ) {
+    const payload = readDragPayload(event);
+    if (!payload) return;
     event.preventDefault();
     event.stopPropagation();
-    const payload = readDragPayload(event);
-    if (!payload || payload.occurrenceId === targetOccurrenceId) return;
+    if (payload.occurrenceId === targetOccurrenceId) return;
     void onSwapRecipes(
       payload.occurrenceId,
       targetOccurrenceId,
@@ -103,7 +191,7 @@ export default function MealPlannerDayCard({
   ) {
     event.preventDefault();
     const payload = readDragPayload(event);
-    if (!payload) return;
+    if (!payload || day.occurrences.some((item) => item.mealType === targetMealType)) return;
     void onMoveRecipe(
       payload.occurrenceId,
       day.date,
@@ -119,8 +207,10 @@ export default function MealPlannerDayCard({
 
     return (
       <section
-        className="meal-planner-meal-section"
+        className="meal-planner-meal-section drop-zone"
         aria-label={label}
+        data-meal-drop-meal={mealType}
+        data-meal-drop-empty={occurrences.length === 0 ? '' : undefined}
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => dropOnMeal(event, mealType)}
       >
@@ -162,8 +252,23 @@ export default function MealPlannerDayCard({
 
   return (
     <article
-      className={`meal-planner-card${isToday ? ' is-today' : ''}`}
+      className={`meal-planner-card drop-zone${isToday ? ' is-today' : ''}`}
+      data-meal-drop-day={day.date}
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={dropOnDay}
       aria-label={`${weekdayLabel}, ${day.date}${isToday ? ', today' : ''}`}>
+      <button
+        type="button"
+        className="drag-handle meal-planner-day-drag-handle"
+        data-planner-drag="day"
+        draggable
+        aria-label={`Drag ${weekdayLabel} day`}
+        title={`Drag ${weekdayLabel} day`}
+        onDragStart={startDayDrag}
+        onClick={(event) => event.stopPropagation()}
+      >
+        ⋮⋮
+      </button>
       <button
         type="button"
         className="meal-planner-card-header"
@@ -183,7 +288,15 @@ export default function MealPlannerDayCard({
         <div className="meal-planner-card-content">
           {renderMealSection('lunch')}
           {renderMealSection('dinner')}
-          <MealPlanNote date={day.date} note={day.note} version={day.version} onSave={onSaveNote} />
+          <div onDragOver={(event) => event.preventDefault()} onDrop={dropOnNote}>
+            <MealPlanNote
+              date={day.date}
+              note={day.note}
+              version={day.version}
+              onSave={onSaveNote}
+              onDragStart={startNoteDrag}
+            />
+          </div>
         </div>
       )}
       {isPickerOpen && (
