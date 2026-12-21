@@ -75,7 +75,7 @@
 .ingredient-editor-actions > button:not(.btn) {
   min-height: 40px;
   padding: 8px 12px;
-  border: 1px solid var(--color-input-border);
+  border: var(--button-border-width) solid var(--color-input-border);
   border-radius: 5px;
   background: var(--color-surface);
   color: var(--color-text);

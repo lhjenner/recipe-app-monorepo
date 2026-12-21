@@ -72,6 +72,7 @@ public sealed class MealPlannerPersistenceTests : IAsyncLifetime
 
         moved.Status.Should().Be(StatusCodes.Status200OK);
         moved.Result!.Days.Single().Occurrences.Single().MealType.Should().Be(MealPlanMealType.Dinner);
+        moved.Result.Days.Single().Occurrences.Single().Position.Should().Be(0);
     }
 
     [Fact]

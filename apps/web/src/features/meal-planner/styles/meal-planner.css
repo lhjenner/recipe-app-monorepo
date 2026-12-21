@@ -78,6 +78,8 @@
 }
 
 .meal-planner-card {
+  position: relative;
+  isolation: isolate;
   min-width: 0;
   border: 1px solid var(--color-input-border);
   border-radius: 8px;
@@ -89,6 +91,10 @@
   background: var(--color-info-surface);
 }
 
+.meal-planner-card:has(> .meal-planner-card-header[aria-expanded='false']) {
+  align-self: start;
+}
+
 .meal-planner-card-header {
   display: flex;
   width: 100%;
@@ -96,6 +102,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 12px;
+  padding-left: 56px;
   border: 0;
   border-radius: 6px 6px 0 0;
   background-color: var(--color-primary);
@@ -103,6 +110,10 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+.meal-planner-card-header[aria-expanded='false'] {
+  border-radius: 6px;
 }
 
 .meal-planner-weekday {
@@ -122,14 +133,35 @@
   padding: 0 12px 12px;
 }
 
-.meal-planner-note-indicator {
-  display: inline-block;
-  margin: 0 12px 8px;
-  font-weight: 700;
+.meal-planner-day-drag-handle {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  left: 8px;
 }
 
 .meal-planner-error {
   color: var(--color-danger);
+}
+
+@media (min-width: 701px) {
+  .meal-planner-card,
+  .meal-planner-card-content {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .meal-planner-card-header {
+    flex-shrink: 0;
+  }
+
+  .meal-planner-card-content {
+    flex: 1;
+  }
+
+  .meal-planner-note-container {
+    margin-top: auto;
+  }
 }
 
 @media (max-width: 900px) {

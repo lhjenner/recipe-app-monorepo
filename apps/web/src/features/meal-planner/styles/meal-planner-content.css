@@ -12,9 +12,24 @@
   margin-top: 12px;
 }
 
+.meal-planner-meal-section[data-meal-drop-empty] {
+  padding: 8px;
+  border-radius: 6px;
+}
+
+.meal-planner-meal-section[data-meal-drop-empty]:first-child,
+.meal-planner-meal-section:not([data-meal-drop-empty]) + .meal-planner-meal-section[data-meal-drop-empty] {
+  margin-top: 8px;
+}
+
+.meal-planner-meal-section[data-meal-drop-empty] > h3 {
+  margin-top: 5px;
+}
+
 .meal-planner-empty,
 .meal-planner-card-content li,
-.meal-planner-card-content p {
+.meal-planner-card-content p,
+.meal-planner-note > .warning-banner {
   overflow-wrap: anywhere;
 }
 
@@ -50,9 +65,9 @@
 .meal-planner-recipe-item {
   display: grid;
   grid-template-areas:
-    "image info"
-    "actions actions";
-  grid-template-columns: 56px minmax(0, 1fr);
+    "image info handle"
+    "actions actions actions";
+  grid-template-columns: 56px minmax(0, 1fr) 44px;
   min-width: 0;
   align-items: start;
   gap: 10px;
@@ -60,6 +75,15 @@
   border: 1px solid var(--color-border-subtle);
   border-radius: 6px;
   background: var(--color-surface);
+}
+
+.meal-planner-recipe-drag-handle {
+  grid-area: handle;
+}
+
+.meal-planner-recipe-drag-handle,
+.meal-planner-note-drag-handle {
+  touch-action: none;
 }
 
 .meal-planner-recipe-image {
@@ -157,10 +181,26 @@
 
 .meal-planner-note {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
   gap: 8px;
   margin-top: 16px;
-  padding-top: 12px;
+  padding: 12px 8px 8px;
   border-top: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+}
+
+.meal-planner-note > h3 {
+  grid-column: 1;
+  align-self: center;
+}
+
+.meal-planner-note > .meal-planner-note-drag-handle {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.meal-planner-note > :not(h3):not(.meal-planner-note-drag-handle) {
+  grid-column: 1 / -1;
 }
 
 .meal-planner-note h3,
@@ -330,6 +370,16 @@
 }
 
 @media (max-width: 700px) {
+  .meal-planner-recipe-item {
+    grid-template-areas:
+      "image info info"
+      "actions actions handle";
+  }
+
+  .meal-planner-recipe-drag-handle {
+    align-self: end;
+  }
+
   .meal-planner-clear-week-control {
     align-items: stretch;
   }

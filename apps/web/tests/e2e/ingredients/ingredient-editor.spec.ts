@@ -81,6 +81,19 @@ async function mockEditorLookups(page: Parameters<typeof mockAuthApi>[0]) {
 }
 
 test.describe('Ingredient create and edit', () => {
+  test('lookup actions use the shared button border without changing field borders', async ({ page }) => {
+    await mockAuthApi(page, { hasSession: true });
+    await mockEditorLookups(page);
+    await page.goto('/ingredient-maintenance/new');
+    const category = page.getByRole('combobox', { name: 'Category', exact: true });
+    await category.fill('Produce');
+    const create = page.getByRole('button', { name: "Create 'Produce'" });
+    await expect(create).toHaveCSS('border-top-width', '1px');
+    await page.evaluate(() => document.documentElement.style.setProperty('--button-border-width', '2px'));
+    await expect(create).toHaveCSS('border-top-width', '2px');
+    await expect(category).toHaveCSS('border-top-width', '1px');
+  });
+
   for (const width of [1280, 320]) {
     test(`retains separate serving units and warns before saving without density at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });

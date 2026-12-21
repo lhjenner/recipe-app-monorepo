@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { mockAuthApi } from '../support/mockAuthApi.ts';
 
 const start = '2026-12-19';
@@ -229,6 +229,9 @@ async function installApiMocks(page: Page, options: MockOptions = {}) {
     } });
   });
 
+  await page.route('**/api/grocery-list', async (route) => {
+    await route.fulfill({ json: { id: null, version: groceryListVersion, completedItemCount: 0, items: [] } });
+  });
   await page.route('**/api/grocery-list/recipes/**', async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith('/preview')) {
@@ -279,6 +282,484 @@ async function installApiMocks(page: Page, options: MockOptions = {}) {
   await mockAuthApi(page, { hasSession: true });
   return { groceryOccurrenceIds, clearRequests, days };
 }
+
+for (const viewport of [{ width: 1280, height: 1400 }, { width: 390, height: 1200 }]) {
+  for (const meal of ['lunch', 'dinner'] as const) {
+    test(`empty ${meal} dropzone has room around its contents at ${viewport.width}px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
+      await installApiMocks(page, { seedDays: [{
+        date: start,
+        occurrences: [{
+          id: '019a0000-0000-7000-8000-000000000025',
+          recipeId,
+          name: 'tomato soup',
+          isArchived: true,
+          isAvailable: true,
+          mealType: meal === 'lunch' ? 'dinner' : 'lunch',
+          position: 0,
+        }],
+      }] });
+      await page.goto('/meal-planner');
+      const day = page.getByRole('article').filter({ has: page.locator(`time[datetime="${start}"]`) });
+      const section = day.getByRole('region', { name: meal === 'lunch' ? 'Lunch' : 'Dinner' });
+      const handle = day.getByRole('button', { name: 'Drag Tomato Soup recipe' });
+      const heading = section.getByRole('heading');
+      const button = section.getByRole('button', { name: `Add ${meal} recipe` });
+      await expect(handle).toBeVisible();
+      const before = (await section.boundingBox())!;
+      const source = (await handle.boundingBox())!;
+      const target = (await section.boundingBox())!;
+      const from = { x: source.x + source.width / 2, y: source.y + source.height / 2 };
+      const to = { x: target.x + target.width / 2, y: target.y + target.height / 2 };
+
+      if (viewport.width < 700) {
+        const client = await page.context().newCDPSession(page);
+        await client.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+        await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+        await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+      } else {
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y, { steps: 10 });
+        await page.mouse.move(to.x, to.y);
+      }
+
+      await expect(section).toHaveAttribute('data-drop-indicator', 'target');
+      await expect(section).toHaveCSS('box-shadow', /inset/);
+      const box = (await section.boundingBox())!;
+      const headingBox = (await heading.boundingBox())!;
+      const buttonBox = (await button.boundingBox())!;
+      expect(box.width).toBeCloseTo(before.width, 0);
+      expect(box.height).toBeCloseTo(before.height, 0);
+      expect(headingBox.y - box.y).toBeGreaterThanOrEqual(12);
+      expect(headingBox.y - box.y).toBeLessThanOrEqual(15);
+      expect(headingBox.x - box.x).toBeGreaterThanOrEqual(8);
+      expect(buttonBox.x - box.x).toBeGreaterThanOrEqual(8);
+      expect(box.x + box.width - buttonBox.x - buttonBox.width).toBeGreaterThanOrEqual(8);
+      expect(box.y + box.height - buttonBox.y - buttonBox.height).toBeGreaterThanOrEqual(8);
+      if (meal === 'lunch') {
+        const header = (await day.getByRole('button', { name: 'Collapse the Saturday card' }).boundingBox())!;
+        expect(box.y - header.y - header.height).toBeGreaterThanOrEqual(8);
+      } else {
+        const lunchButton = (await day.getByRole('region', { name: 'Lunch' })
+          .getByRole('button', { name: 'Add another recipe' }).boundingBox())!;
+        expect(box.y - lunchButton.y - lunchButton.height).toBeGreaterThanOrEqual(8);
+      }
+    });
+  }
+}
+
+async function expectNoteDropzoneSpacing(note: Locator) {
+  const box = (await note.boundingBox())!;
+  const heading = (await note.getByRole('heading', { name: 'Note' }).boundingBox())!;
+  expect(heading.x - box.x).toBeGreaterThanOrEqual(8);
+  for (const button of await note.getByRole('button').all()) {
+    const bounds = (await button.boundingBox())!;
+    expect(bounds.x - box.x).toBeGreaterThanOrEqual(8);
+    expect(box.x + box.width - bounds.x - bounds.width).toBeGreaterThanOrEqual(8);
+    expect(box.y + box.height - bounds.y - bounds.height).toBeGreaterThanOrEqual(8);
+  }
+}
+
+test('anchors notes to desktop card bottoms without adding mobile whitespace', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
+  const occurrences: SeedOccurrence[] = Array.from({ length: 3 }, (_, index) => ({
+    id: `019a0000-0000-7000-8000-00000000003${index}`,
+    recipeId,
+    name: 'Planned recipe',
+    isArchived: false,
+    isAvailable: true,
+    mealType: index === 0 ? 'lunch' : 'dinner',
+    position: index,
+  }));
+  await installApiMocks(page, { seedDays: [
+    { date: start, note: 'Remember the picnic', occurrences },
+    { date: '2026-12-20', note: 'Remember the picnic', occurrences: [occurrences[0]!] },
+  ] });
+  await page.goto('/meal-planner');
+  await page.evaluate(() => document.fonts.ready);
+  const cards = page.getByRole('article');
+  await expect(cards).toHaveCount(7);
+  for (const width of [1280, 701, 700, 390]) {
+    await page.setViewportSize({ width, height: 1200 });
+    for (const card of (await cards.all()).slice(0, 3)) {
+      const cardBox = (await card.boundingBox())!;
+      const note = card.getByRole('region', { name: 'Day note' });
+      const noteBox = (await note.boundingBox())!;
+      const dinnerBox = (await card.getByRole('region', { name: 'Dinner' }).boundingBox())!;
+      const border = await card.evaluate((element) => parseFloat(getComputedStyle(element).borderBottomWidth));
+      expect(cardBox.y + cardBox.height - noteBox.y - noteBox.height).toBeCloseTo(12 + border, 0);
+      const gap = noteBox.y - dinnerBox.y - dinnerBox.height;
+      if (width > 700) {
+        expect(gap).toBeGreaterThanOrEqual(16);
+      } else {
+        expect(gap).toBeCloseTo(16, 0);
+      }
+    }
+  }
+});
+
+for (const width of [1280, 390]) {
+  test(`collapsed day cards have flush headers at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1200 });
+    await page.clock.setFixedTime(new Date('2026-12-22T00:00:00Z'));
+    await installApiMocks(page, { seedDays: [
+      { date: start, note: 'Saturday note' },
+      { date: '2026-12-21', note: 'Monday note' },
+    ] });
+    await page.goto('/meal-planner');
+    const cards = page.getByRole('article');
+    await expect(cards).toHaveCount(7);
+    for (const card of await cards.all()) {
+      const header = card.locator('.meal-planner-card-header');
+      if (await header.getAttribute('aria-expanded') === 'true') await header.click();
+    }
+
+    for (const card of await cards.all()) {
+      const header = card.locator('.meal-planner-card-header');
+      await expect(header).toHaveAttribute('aria-expanded', 'false');
+      await expect(card.locator('[aria-label="Has note"]')).toHaveCount(0);
+      const cardBox = (await card.boundingBox())!;
+      const headerBox = (await header.boundingBox())!;
+      const bottomBorder = await card.evaluate((element) => parseFloat(getComputedStyle(element).borderBottomWidth));
+      expect(cardBox.y + cardBox.height - headerBox.y - headerBox.height).toBeCloseTo(bottomBorder, 1);
+    }
+
+    const saturday = cards.filter({ has: page.locator(`time[datetime="${start}"]`) });
+    await saturday.getByRole('button', { name: 'Expand the Saturday card' }).click();
+    await expect(saturday.getByText('Saturday note')).toBeVisible();
+  });
+}
+
+test('highlights valid planner drop targets while dragging', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1400 });
+  await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
+  const occurrence: SeedOccurrence = {
+    id: '019a0000-0000-7000-8000-000000000025',
+    recipeId,
+    name: 'tomato soup',
+    isArchived: true,
+    isAvailable: true,
+    mealType: 'dinner',
+    position: 0,
+  };
+  await installApiMocks(page, {
+    seedDays: [
+      { date: start, note: 'First note', occurrences: [occurrence] },
+      {
+        date: '2026-12-20',
+        note: 'Second note',
+        occurrences: [{ ...occurrence, id: '019a0000-0000-7000-8000-000000000026' }],
+      },
+    ],
+  });
+  await page.goto('/meal-planner');
+  await page.evaluate(() => {
+    const original = DataTransfer.prototype.setDragImage;
+    DataTransfer.prototype.setDragImage = function (element, x, y) {
+      document.documentElement.dataset.testDragImage = element.className;
+      original.call(this, element, x, y);
+    };
+  });
+  const source = page.getByRole('article').filter({ has: page.locator(`time[datetime="${start}"]`) });
+  const target = page.getByRole('article').filter({ has: page.locator('time[datetime="2026-12-20"]') });
+  await expect(source).toBeVisible();
+
+  async function dragOver(sourceBox: { x: number; y: number; width: number; height: number },
+    targetBox: { x: number; y: number; width: number; height: number }) {
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 10 });
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2);
+  }
+
+  const dayHandle = await source.getByRole('button', { name: 'Drag Saturday day' }).boundingBox();
+  const targetHeader = await target.getByRole('button', { name: 'Collapse the Sunday card' }).boundingBox();
+  expect(dayHandle).not.toBeNull();
+  expect(targetHeader).not.toBeNull();
+  await dragOver(dayHandle!, targetHeader!);
+  await expect(target).toHaveAttribute('data-drop-indicator', 'target');
+  await expect(target).toHaveCSS('box-shadow', /inset/);
+  await page.mouse.move(5, 5);
+  await page.mouse.up();
+  await expect(target).not.toHaveAttribute('data-drop-indicator');
+
+  const noteHandle = await source.getByRole('button', { name: 'Drag day note' }).boundingBox();
+  expect(await source.getByRole('button', { name: 'Drag day note' })
+    .evaluate((element) => getComputedStyle(element, '::before').content)).toBe('"⋮⋮"');
+  const targetNote = target.getByRole('region', { name: 'Day note' });
+  const noteBox = await targetNote.boundingBox();
+  expect(noteHandle).not.toBeNull();
+  expect(noteBox).not.toBeNull();
+  await dragOver(noteHandle!, noteBox!);
+  await expect(targetNote).toHaveAttribute('data-drop-indicator', 'target');
+  await expect(targetNote).toHaveCSS('box-shadow', /inset/);
+  await expectNoteDropzoneSpacing(targetNote);
+  expect((await targetNote.boundingBox())!.height).toBeCloseTo(noteBox!.height, 0);
+  await page.mouse.move(5, 5);
+  await page.mouse.up();
+  await expect(targetNote).not.toHaveAttribute('data-drop-indicator');
+
+  const sourceRecipe = source.getByRole('listitem').filter({ hasText: 'Tomato Soup' });
+  const targetRecipe = target.getByRole('listitem').filter({ hasText: 'Tomato Soup' });
+  const sourceRecipeBox = await sourceRecipe.getByRole('button', { name: 'Drag Tomato Soup recipe' }).boundingBox();
+  const targetRecipeBox = await targetRecipe.boundingBox();
+  expect(sourceRecipeBox).not.toBeNull();
+  expect(targetRecipeBox).not.toBeNull();
+  await dragOver(
+    sourceRecipeBox!,
+    { x: targetRecipeBox!.x + targetRecipeBox!.width - 6, y: targetRecipeBox!.y + 3, width: 3, height: 3 },
+  );
+  await expect(page.locator('html')).toHaveAttribute('data-test-drag-image', /meal-planner-recipe-item/);
+  await expect(targetRecipe).toHaveAttribute('data-drop-indicator', 'target');
+  await expect(targetRecipe).toHaveCSS('box-shadow', /inset/);
+  const targetLunch = target.getByRole('region', { name: 'Lunch' });
+  const lunchBox = await targetLunch.boundingBox();
+  expect(lunchBox).not.toBeNull();
+  await page.mouse.move(lunchBox!.x + lunchBox!.width / 2, lunchBox!.y + lunchBox!.height / 2, { steps: 10 });
+  await page.mouse.move(lunchBox!.x + lunchBox!.width / 2, lunchBox!.y + lunchBox!.height / 2);
+  await expect(targetLunch).toHaveAttribute('data-drop-indicator', 'target');
+  await expect(targetRecipe).not.toHaveAttribute('data-drop-indicator');
+  await page.mouse.move(5, 5);
+  await page.mouse.up();
+  await expect(targetLunch).not.toHaveAttribute('data-drop-indicator');
+});
+
+test('moves a planned recipe with its mobile touch handle and cancels safely', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 1200 });
+  await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
+  const client = await page.context().newCDPSession(page);
+  await client.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  const occurrence: SeedOccurrence = {
+    id: '019a0000-0000-7000-8000-000000000025',
+    recipeId,
+    name: 'tomato soup',
+    isArchived: true,
+    isAvailable: true,
+    mealType: 'dinner',
+    position: 0,
+  };
+  const other: SeedOccurrence = {
+    ...occurrence,
+    id: '019a0000-0000-7000-8000-000000000026',
+    name: 'noodle soup',
+    position: 1,
+  };
+  const mocks = await installApiMocks(page, { seedDays: [{ date: start, occurrences: [occurrence, other] }] });
+  const requests: Record<string, unknown>[] = [];
+  await page.route('**/api/meal-planner/moves/recipes', async (route) => {
+    requests.push(route.request().postDataJSON() as Record<string, unknown>);
+    const updated = {
+      ...mocks.days.get(start)!,
+      version: 2,
+      occurrences: [{ ...occurrence, mealType: 'lunch' as const }, other],
+    };
+    mocks.days.set(start, updated);
+    await route.fulfill({ json: { from: start, to: start, days: [updated] } });
+  });
+  const swaps: Record<string, unknown>[] = [];
+  await page.route('**/api/meal-planner/swaps/recipes', async (route) => {
+    swaps.push(route.request().postDataJSON() as Record<string, unknown>);
+    const updated = {
+      ...mocks.days.get(start)!,
+      version: 3,
+      occurrences: [
+        { ...other, mealType: 'lunch' as const, position: 0 },
+        { ...occurrence, mealType: 'dinner' as const },
+      ],
+    };
+    mocks.days.set(start, updated);
+    await route.fulfill({ json: { from: start, to: start, days: [updated] } });
+  });
+  await page.goto('/meal-planner');
+  const day = page.getByRole('article').filter({ has: page.locator(`time[datetime="${start}"]`) });
+  const handle = day.getByRole('button', { name: 'Drag Tomato Soup recipe' });
+  const lunch = day.getByRole('region', { name: 'Lunch' });
+  await expect(handle).toBeVisible();
+  const handleBox = (await handle.boundingBox())!;
+  const recipeBox = (await day.getByRole('listitem').filter({ hasText: 'Tomato Soup' }).boundingBox())!;
+  const lunchBox = (await lunch.boundingBox())!;
+  const from = { x: handleBox.x + handleBox.width / 2, y: handleBox.y + handleBox.height / 2 };
+  const to = { x: lunchBox.x + lunchBox.width / 2, y: lunchBox.y + lunchBox.height / 2 };
+
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+  await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+  const preview = page.getByTestId('drag-container-preview');
+  await expect(preview.locator('.meal-planner-recipe-item')).toContainText('Tomato Soup');
+  await expect(preview).toHaveAttribute('aria-hidden', 'true');
+  await expect(preview).toHaveCSS('opacity', '0.65');
+  const previewBox = (await preview.locator('.meal-planner-recipe-item').boundingBox())!;
+  expect(previewBox.width).toBeCloseTo(recipeBox.width, 0);
+  expect(previewBox.height).toBeCloseTo(recipeBox.height, 0);
+  await expect(lunch).toHaveAttribute('data-drop-indicator', 'target');
+  await client.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+  await expect(preview).toHaveCount(0);
+  await expect(lunch).not.toHaveAttribute('data-drop-indicator');
+  expect(requests).toHaveLength(0);
+
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+  await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+  await expect(lunch).toHaveAttribute('data-drop-indicator', 'target');
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(lunch.getByText('Tomato Soup')).toBeVisible();
+  expect(requests).toEqual([expect.objectContaining({
+    occurrenceId: occurrence.id,
+    targetDate: start,
+    targetMealType: 'lunch',
+    sourceVersion: 1,
+    targetVersion: 1,
+  })]);
+
+  const movedHandle = lunch.getByRole('button', { name: 'Drag Tomato Soup recipe' });
+  const targetRecipe = day.getByRole('listitem').filter({ hasText: 'Noodle Soup' });
+  const movedBox = (await movedHandle.boundingBox())!;
+  const targetBox = (await targetRecipe.boundingBox())!;
+  const movedPoint = { x: movedBox.x + movedBox.width / 2, y: movedBox.y + movedBox.height / 2 };
+  const targetPoint = { x: targetBox.x + targetBox.width / 2, y: targetBox.y + targetBox.height / 2 };
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [movedPoint] });
+  await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [targetPoint] });
+  await expect(targetRecipe).toHaveAttribute('data-drop-indicator', 'target');
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(lunch.getByText('Noodle Soup')).toBeVisible();
+  await expect(day.getByRole('region', { name: 'Dinner' }).getByText('Tomato Soup')).toBeVisible();
+  expect(swaps).toEqual([expect.objectContaining({
+    sourceOccurrenceId: occurrence.id,
+    targetOccurrenceId: other.id,
+    sourceVersion: 2,
+    targetVersion: 2,
+  })]);
+
+  await page.route('**/api/meal-planner/swaps/recipes', (route) =>
+    route.fulfill(problem(409, 'The planner changed.')));
+  const dinnerHandle = day.getByRole('region', { name: 'Dinner' })
+    .getByRole('button', { name: 'Drag Tomato Soup recipe' });
+  const lunchRecipe = lunch.getByRole('listitem');
+  const dinnerHandleBox = (await dinnerHandle.boundingBox())!;
+  const lunchRecipeBox = (await lunchRecipe.boundingBox())!;
+  await client.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: dinnerHandleBox.x + dinnerHandleBox.width / 2, y: dinnerHandleBox.y + dinnerHandleBox.height / 2 }],
+  });
+  await client.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ x: lunchRecipeBox.x + lunchRecipeBox.width / 2, y: lunchRecipeBox.y + lunchRecipeBox.height / 2 }],
+  });
+  await expect(lunchRecipe).toHaveAttribute('data-drop-indicator', 'target');
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(page.getByRole('alert')).toContainText('changed in another session');
+  await expect(lunch.getByText('Noodle Soup')).toBeVisible();
+});
+
+test('highlights saved notes with the shared warning banner style', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1400 });
+  await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
+  const text = `Remember the picnic ${'x'.repeat(180)}`;
+  await installApiMocks(page, { seedDays: [{ date: start, note: text }] });
+  await page.goto('/meal-planner');
+  const saturday = page.getByRole('article').filter({ has: page.locator(`time[datetime="${start}"]`) });
+  const sunday = page.getByRole('article').filter({ has: page.locator('time[datetime="2026-12-20"]') });
+  const note = saturday.getByRole('region', { name: 'Day note' });
+  const banner = note.getByText(text);
+  const emptyNote = sunday.getByRole('region', { name: 'Day note' });
+  await expect(banner).toHaveClass(/warning-banner/);
+  await expect(note.getByRole('button', { name: 'Drag day note' })).toBeVisible();
+  await expect(emptyNote.getByRole('button', { name: 'Drag day note' })).toHaveCount(0);
+  await expect(emptyNote.locator('.warning-banner')).toHaveCount(0);
+  expect(await banner.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((value) => document.documentElement.setAttribute('data-theme', value), theme);
+    const expected = await page.evaluate(() => {
+      const sample = document.createElement('div');
+      sample.className = 'warning-banner';
+      document.body.appendChild(sample);
+      const style = getComputedStyle(sample);
+      const result = {
+        background: style.backgroundColor,
+        border: style.borderTopColor,
+        color: style.color,
+      };
+      sample.remove();
+      return result;
+    });
+    await expect(banner).toHaveCSS('background-color', expected.background);
+    await expect(banner).toHaveCSS('border-top-color', expected.border);
+    await expect(banner).toHaveCSS('color', expected.color);
+  }
+
+  await page.setViewportSize({ width: 320, height: 1400 });
+  expect(await banner.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect(await note.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await note.getByRole('button', { name: 'Edit note' }).click();
+  await expect(note.locator('.warning-banner')).toHaveCount(0);
+  await expect(note.getByRole('textbox', { name: 'Note' })).toHaveValue(text);
+  await note.getByRole('button', { name: 'Cancel' }).click();
+  await expect(banner).toHaveClass(/warning-banner/);
+  await note.getByRole('button', { name: 'Remove note' }).click();
+  await expect(note.getByText('No note')).toBeVisible();
+  await expect(note.locator('.warning-banner')).toHaveCount(0);
+  await expect(note.getByRole('button', { name: 'Drag day note' })).toHaveCount(0);
+  await note.getByRole('button', { name: 'Add note' }).click();
+  await note.getByRole('textbox', { name: 'Note' }).fill('Remember the picnic');
+  await note.getByRole('button', { name: 'Save note' }).click();
+  await expect(note.getByRole('button', { name: 'Drag day note' })).toBeVisible();
+});
+
+test('moves a note with its mobile touch handle and cancels safely', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 1800 });
+  await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
+  const client = await page.context().newCDPSession(page);
+  await client.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  const next = '2026-12-20';
+  const mocks = await installApiMocks(page, {
+    seedDays: [{ date: start, note: 'First note' }, { date: next }],
+  });
+  const requests: Record<string, unknown>[] = [];
+  await page.route('**/api/meal-planner/swaps/notes', async (route) => {
+    requests.push(route.request().postDataJSON() as Record<string, unknown>);
+    const source = { ...mocks.days.get(start)!, note: null, version: 2 };
+    const target = { ...mocks.days.get(next)!, note: 'First note', version: 2 };
+    mocks.days.set(start, source);
+    mocks.days.set(next, target);
+    await route.fulfill({ json: { from: start, to: next, days: [source, target] } });
+  });
+  await page.goto('/meal-planner');
+  const source = page.getByRole('article').filter({ has: page.locator(`time[datetime="${start}"]`) });
+  const target = page.getByRole('article').filter({ has: page.locator(`time[datetime="${next}"]`) });
+  const handle = source.getByRole('button', { name: 'Drag day note' });
+  const targetNote = target.getByRole('region', { name: 'Day note' });
+  await expect(handle).toBeVisible();
+  const handleBox = (await handle.boundingBox())!;
+  const targetBox = (await targetNote.boundingBox())!;
+  const from = { x: handleBox.x + handleBox.width / 2, y: handleBox.y + handleBox.height / 2 };
+  const to = { x: targetBox.x + targetBox.width / 2, y: targetBox.y + targetBox.height / 2 };
+
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+  await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+  await expect(targetNote).toHaveAttribute('data-drop-indicator', 'target');
+  await expect(targetNote).toHaveCSS('box-shadow', /inset/);
+  await expectNoteDropzoneSpacing(targetNote);
+  expect((await targetNote.boundingBox())!.height).toBeCloseTo(targetBox.height, 0);
+  await client.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+  await expect(targetNote).not.toHaveAttribute('data-drop-indicator');
+  expect(requests).toHaveLength(0);
+
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+  await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+  await expect(targetNote).toHaveAttribute('data-drop-indicator', 'target');
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(targetNote.getByText('First note')).toBeVisible();
+  await expect(source.getByText('No note')).toBeVisible();
+  await expect(handle).toHaveCount(0);
+  await expect(targetNote.getByRole('button', { name: 'Drag day note' })).toBeVisible();
+  expect(requests).toEqual([expect.objectContaining({
+    sourceDate: start,
+    targetDate: next,
+    sourceVersion: 1,
+    targetVersion: 1,
+  })]);
+});
 
 test('adds repeated dinners, attributes grocery demand, and preserves a failed note edit', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
@@ -360,6 +841,19 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   const recipeActions = firstRecipe.locator('.meal-planner-recipe-actions');
   const groceryAction = recipeActions.getByRole('button', { name: 'Add to Grocery List' });
   const removeAction = recipeActions.getByRole('button', { name: 'Remove Tomato Soup from the planner' });
+  const recipeHandle = firstRecipe.getByRole('button', { name: 'Drag Tomato Soup recipe' });
+  const dayHandle = saturday.getByRole('button', { name: 'Drag Saturday day' });
+  await expect(recipeHandle).toHaveCSS('background-color', await dayHandle.evaluate(
+    (element) => getComputedStyle(element).color,
+  ));
+  await expect(recipeHandle).toHaveCSS('color', await dayHandle.evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  ));
+  await expect(recipeHandle).toHaveCSS('border-top-color', await dayHandle.evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  ));
+  const desktopRecipe = (await firstRecipe.boundingBox())!;
+  const desktopHandle = (await recipeHandle.boundingBox())!;
   const desktopImage = (await recipeImage.boundingBox())!;
   const desktopInfo = (await recipeInfo.boundingBox())!;
   const desktopActions = (await recipeActions.boundingBox())!;
@@ -367,6 +861,11 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   const desktopRemoveAction = (await removeAction.boundingBox())!;
   const desktopActionGap = await recipeActions.evaluate((element) =>
     Number.parseFloat(getComputedStyle(element).columnGap));
+  expect(desktopHandle.width).toBe(44);
+  expect(desktopHandle.height).toBeGreaterThanOrEqual(44);
+  expect(desktopHandle.x + desktopHandle.width).toBeCloseTo(desktopRecipe.x + desktopRecipe.width - 9, 0);
+  expect(desktopHandle.y).toBeCloseTo(desktopRecipe.y + 9, 0);
+  expect(desktopInfo.x + desktopInfo.width).toBeLessThanOrEqual(desktopHandle.x);
   await expect(recipeImageLink).toHaveAttribute('href', `/recipes/${recipeId}`);
   await expect(recipeNameLink).toHaveAttribute('href', `/recipes/${recipeId}`);
   expect(desktopActions.x).toBeCloseTo(desktopImage.x, 0);
@@ -393,6 +892,11 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileImage = (await recipeImage.boundingBox())!;
   const mobileActions = (await recipeActions.boundingBox())!;
+  const mobileRecipe = (await firstRecipe.boundingBox())!;
+  const mobileHandle = (await recipeHandle.boundingBox())!;
+  expect(mobileHandle.x + mobileHandle.width).toBeCloseTo(mobileRecipe.x + mobileRecipe.width - 9, 0);
+  expect(mobileHandle.y + mobileHandle.height).toBeCloseTo(mobileRecipe.y + mobileRecipe.height - 9, 0);
+  expect(mobileActions.x + mobileActions.width).toBeLessThanOrEqual(mobileHandle.x);
   expect(mobileActions.x).toBeCloseTo(mobileImage.x, 0);
   expect(mobileActions.y).toBeGreaterThan(mobileImage.y + mobileImage.height);
   const mobileContentWidth = await cardContent.evaluate((element) => {
@@ -405,6 +909,21 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   await expect(groceryAction.locator('svg')).toBeVisible();
   await expect(removeAction.locator('.icon-button-label')).toBeHidden();
   await expect(removeAction.locator('svg')).toBeVisible();
+  for (const width of [320, 700, 701]) {
+    await page.setViewportSize({ width, height: 844 });
+    const item = (await firstRecipe.boundingBox())!;
+    const grip = (await recipeHandle.boundingBox())!;
+    const info = (await recipeInfo.boundingBox())!;
+    const actions = (await recipeActions.boundingBox())!;
+    expect(grip.x + grip.width).toBeCloseTo(item.x + item.width - 9, 0);
+    if (width <= 700) {
+      expect(grip.y + grip.height).toBeCloseTo(item.y + item.height - 9, 0);
+      expect(actions.x + actions.width).toBeLessThanOrEqual(grip.x);
+    } else {
+      expect(grip.y).toBeCloseTo(item.y + 9, 0);
+      expect(info.x + info.width).toBeLessThanOrEqual(grip.x);
+    }
+  }
   await page.setViewportSize({ width: 1280, height: 720 });
 
   const groceryButtons = saturday.getByRole('button', { name: 'Add to Grocery List' });
@@ -425,6 +944,18 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   await saturday.getByRole('button', { name: 'Save note' }).click();
   await expect(saturday.getByText(note)).toBeVisible();
   const dayNote = saturday.getByRole('region', { name: 'Day note' });
+  const noteHandle = dayNote.getByRole('button', { name: 'Drag day note' });
+  const desktopNote = (await dayNote.boundingBox())!;
+  const desktopNoteHandle = (await noteHandle.boundingBox())!;
+  expect(desktopNoteHandle.width).toBe(44);
+  expect(desktopNoteHandle.height).toBeGreaterThanOrEqual(44);
+  expect(desktopNoteHandle.x + desktopNoteHandle.width).toBeCloseTo(desktopNote.x + desktopNote.width - 8, 0);
+  expect(desktopNoteHandle.y).toBeCloseTo(desktopNote.y + 13, 0);
+  for (const property of ['background-color', 'color', 'border-top-color']) {
+    await expect(noteHandle).toHaveCSS(property, await recipeHandle.evaluate(
+      (element, name) => getComputedStyle(element).getPropertyValue(name), property,
+    ));
+  }
   const editNote = dayNote.getByRole('button', { name: 'Edit note' });
   const removeNote = dayNote.getByRole('button', { name: 'Remove note' });
   const desktopNoteActions = (await dayNote.locator('.meal-planner-note-actions').boundingBox())!;
@@ -439,6 +970,10 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
 
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileEditNote = (await editNote.boundingBox())!;
+  const mobileNote = (await dayNote.boundingBox())!;
+  const mobileNoteHandle = (await noteHandle.boundingBox())!;
+  expect(mobileNoteHandle.x + mobileNoteHandle.width).toBeCloseTo(mobileNote.x + mobileNote.width - 8, 0);
+  expect(mobileNoteHandle.y).toBeCloseTo(mobileNote.y + 13, 0);
   const mobileRemoveNote = (await removeNote.boundingBox())!;
   const mobileNoteActions = (await dayNote.locator('.meal-planner-note-actions').boundingBox())!;
   expect(mobileEditNote.y).toBeCloseTo(mobileRemoveNote.y, 0);
@@ -458,8 +993,9 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   await expect(tuesday.locator('.meal-planner-recipe-name')).toHaveCount(0);
   await expect(saturday.locator('[aria-label="Has note"]')).toHaveCount(0);
   await saturday.getByRole('button', { name: 'Collapse the Saturday card' }).click();
-  await expect(saturday.locator('[aria-label="Has note"]')).toBeVisible();
+  await expect(saturday.locator('[aria-label="Has note"]')).toHaveCount(0);
   await saturday.getByRole('button', { name: 'Expand the Saturday card' }).click();
+  await expect(saturday.getByText(note)).toBeVisible();
   await recipeImageLink.click();
   await expect(page).toHaveURL(new RegExp(`/recipes/${recipeId}$`));
   await expect(page.getByRole('heading', { name: 'Tomato Soup' })).toBeVisible();

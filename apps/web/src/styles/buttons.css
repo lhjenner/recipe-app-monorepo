@@ -1,3 +1,7 @@
+:root {
+    --button-border-width: 1px;
+}
+
 .btn {
     display: inline-flex;
     align-items: center;
@@ -7,9 +11,9 @@
     font-weight: var(--font-weight-regular);
     color: var(--color-text);
     line-height: var(--line-height-body);
-    padding: 0.5rem 1rem;
+    padding: calc(0.5rem - var(--button-border-width)) calc(1rem - var(--button-border-width));
     border-radius: 5px;
-    border: none;
+    border: var(--button-border-width) solid transparent;
     cursor: pointer;
     transition: background-color 150ms ease;
     text-decoration: none;
@@ -30,7 +34,7 @@
 
 .btn-link {
     min-height: 44px;
-    padding: 0 0.5rem;
+    padding: 0 calc(0.5rem - var(--button-border-width));
     background: transparent;
     color: var(--color-primary);
     text-decoration: underline;
@@ -51,13 +55,14 @@
 
 .btn-danger-secondary {
     color: var(--color-danger);
-    border: 1px solid var(--color-danger);
+    padding: 0.5rem 1rem;
+    border-color: var(--color-danger);
     background-color: var(--color-surface);
 }
 
 .btn-danger-secondary:hover {
     color: var(--color-danger-hover);
-    border: 1px solid var(--color-danger-hover);
+    border-color: var(--color-danger-hover);
     background-color: var(--color-surface);
 }
 

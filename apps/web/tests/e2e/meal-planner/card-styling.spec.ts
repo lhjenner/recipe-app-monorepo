@@ -31,9 +31,19 @@ test('shows distinct card borders in both themes and layouts', async ({ page }) 
   const noNote = today.locator('.meal-planner-note > .meal-planner-empty');
   const todayHeader = today.locator('.meal-planner-card-header');
   const otherHeader = otherDay.locator('.meal-planner-card-header');
+  const dayHandle = today.getByRole('button', { name: 'Drag Saturday day' });
 
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 900 });
+    expect(await dayHandle.evaluate((element) => getComputedStyle(element, '::before').content)).toBe('"⋮⋮"');
+    const handleBox = (await dayHandle.boundingBox())!;
+    const headerBox = (await todayHeader.boundingBox())!;
+    const weekdayBox = (await today.getByText('Saturday').boundingBox())!;
+    expect(handleBox.width).toBe(44);
+    expect(handleBox.height).toBeGreaterThanOrEqual(44);
+    expect(handleBox.y).toBeGreaterThanOrEqual(headerBox.y);
+    expect(handleBox.y + handleBox.height).toBeLessThanOrEqual(headerBox.y + headerBox.height);
+    expect(handleBox.x + handleBox.width).toBeLessThanOrEqual(weekdayBox.x);
     const emptyDinnerBox = (await emptyDinner.boundingBox())!;
     const noDinnerBox = (await noDinner.boundingBox())!;
     const addDinnerBox = (await addDinner.boundingBox())!;
@@ -72,6 +82,8 @@ test('shows distinct card borders in both themes and layouts', async ({ page }) 
     }
   }
 
+  await dayHandle.click();
+  await expect(todayHeader).toHaveAttribute('aria-expanded', 'true');
   await today.getByText('Saturday').click();
   await expect(todayHeader).toHaveAttribute('aria-expanded', 'false');
   await expect(otherHeader).toHaveAttribute('aria-expanded', 'false');
@@ -98,9 +110,12 @@ test('shows distinct card borders in both themes and layouts', async ({ page }) 
   expect(desktopWeekStart.x + desktopWeekStart.width).toBeLessThan(desktopClearWeek.x);
 
   await page.setViewportSize({ width: 320, height: 900 });
-  const mobileWeekStart = (await weekStart.boundingBox())!;
-  const mobileClearWeek = (await clearWeek.boundingBox())!;
-  const mobileWeekRange = (await page.getByLabel('Week range').boundingBox())!;
-  expect(mobileWeekStart.y).toBe(mobileClearWeek.y);
-  expect(mobileWeekRange.y).toBeGreaterThan(mobileWeekStart.y);
+  // Measure together so resize-induced scrolling cannot skew viewport coordinates.
+  const mobile = await page.locator('.meal-planner-controls').evaluate((controls) => ({
+    weekStartY: controls.querySelector('#week-start')!.getBoundingClientRect().y,
+    clearWeekY: controls.querySelector('.meal-planner-clear-week')!.getBoundingClientRect().y,
+    weekRangeY: controls.querySelector('#week-range')!.getBoundingClientRect().y,
+  }));
+  expect(mobile.weekStartY).toBe(mobile.clearWeekY);
+  expect(mobile.weekRangeY).toBeGreaterThan(mobile.weekStartY);
 });

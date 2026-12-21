@@ -101,7 +101,7 @@
 .ingredient-error button {
   min-height: 36px;
   padding: 6px 10px;
-  border: 1px solid var(--color-input-border);
+  border: var(--button-border-width) solid var(--color-input-border);
   border-radius: 5px;
   background: var(--color-surface);
   color: var(--color-text);
@@ -120,7 +120,7 @@
   align-items: center;
   min-height: 36px;
   padding: 6px 10px;
-  border: 1px solid var(--color-input-border);
+  border: var(--button-border-width) solid var(--color-input-border);
   border-radius: 5px;
   color: var(--color-text);
   text-decoration: none;

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { getDragContainer, useDragContainerPreview } from '../../../shared/hooks/useDragContainerPreview';
 import { getRecipeDropTarget, type RecipeDrag, type RecipeDropTarget } from './useRecipeDropFeedback';
 import type { RecipeWriteStep } from '../services/recipesApi';
 
@@ -16,8 +17,8 @@ export function useRecipePointerDrag(options: Options) {
   const gesture = useRef<{
     pointerId: number; payload: RecipeDrag; x: number; y: number;
   } | null>(null);
-  const [preview, setPreview] = useState<{ x: number; y: number; label: string } | null>(null);
-  const isActive = preview !== null;
+  const [isActive, setIsActive] = useState(false);
+  const preview = useDragContainerPreview();
 
   useEffect(() => { latest.current = options; });
 
@@ -53,14 +54,19 @@ export function useRecipePointerDrag(options: Options) {
     return target;
   }
 
-  function start(event: PointerEvent<HTMLButtonElement>, payload: RecipeDrag, label: string) {
+  function start(event: PointerEvent<HTMLButtonElement>, payload: RecipeDrag) {
     if ((!latest.current.isMobile && event.pointerType === 'mouse')
       || !event.isPrimary || event.button !== 0) return;
     event.preventDefault();
+    const container = getDragContainer(
+      event.currentTarget,
+      payload.kind === 'step' ? '.recipe-authoring-step-container' : '.recipe-authoring-item',
+    );
+    preview.start(container, event.clientX, event.clientY);
     gesture.current = { pointerId: event.pointerId, payload, x: event.clientX, y: event.clientY };
     event.currentTarget.setPointerCapture(event.pointerId);
     latest.current.onStart(payload);
-    setPreview({ x: event.clientX, y: event.clientY, label });
+    setIsActive(true);
   }
 
   function move(event: PointerEvent<HTMLButtonElement>) {
@@ -69,14 +75,15 @@ export function useRecipePointerDrag(options: Options) {
     event.preventDefault();
     active.x = event.clientX;
     active.y = event.clientY;
-    setPreview((current) => current && { ...current, x: active.x, y: active.y });
+    preview.move(active.x, active.y);
     updateTarget(active);
   }
 
   function cancel(event: PointerEvent<HTMLButtonElement>) {
     if (gesture.current?.pointerId !== event.pointerId) return;
     gesture.current = null;
-    setPreview(null);
+    preview.finish();
+    setIsActive(false);
     latest.current.onFinish();
   }
 
@@ -91,5 +98,5 @@ export function useRecipePointerDrag(options: Options) {
     cancel(event);
   }
 
-  return { preview, start, move, end, cancel };
+  return { start, move, end, cancel };
 }

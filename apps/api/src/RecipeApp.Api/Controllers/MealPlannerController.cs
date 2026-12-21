@@ -101,7 +101,9 @@ public sealed class MealPlannerController(IMealPlannerService planner) : Control
         CancellationToken cancellationToken)
     {
         var (result, status) = await planner.SwapDaysAsync(request, cancellationToken);
-        return status == StatusCodes.Status409Conflict ? Conflict() : Ok(result);
+        return status == StatusCodes.Status409Conflict
+            ? Problem(statusCode: status, detail: "The planner changed in another session. Refresh and try again.")
+            : Ok(result);
     }
 
     [HttpPost("swaps/recipes")]
@@ -114,7 +116,9 @@ public sealed class MealPlannerController(IMealPlannerService planner) : Control
     {
         var (result, status) = await planner.SwapRecipesAsync(request, cancellationToken);
         if (status == StatusCodes.Status404NotFound) return NotFound();
-        return status == StatusCodes.Status409Conflict ? Conflict() : Ok(result);
+        return status == StatusCodes.Status409Conflict
+            ? Problem(statusCode: status, detail: "The planner changed in another session. Refresh and try again.")
+            : Ok(result);
     }
 
     [HttpPost("moves/recipes")]
@@ -127,7 +131,9 @@ public sealed class MealPlannerController(IMealPlannerService planner) : Control
     {
         var (result, status) = await planner.MoveRecipeAsync(request, cancellationToken);
         if (status == StatusCodes.Status404NotFound) return NotFound();
-        return status == StatusCodes.Status409Conflict ? Conflict() : Ok(result);
+        return status == StatusCodes.Status409Conflict
+            ? Problem(statusCode: status, detail: "The planner changed in another session. Refresh and try again.")
+            : Ok(result);
     }
 
     [HttpPost("swaps/notes")]
@@ -138,7 +144,9 @@ public sealed class MealPlannerController(IMealPlannerService planner) : Control
         CancellationToken cancellationToken)
     {
         var (result, status) = await planner.SwapNotesAsync(request, cancellationToken);
-        return status == StatusCodes.Status409Conflict ? Conflict() : Ok(result);
+        return status == StatusCodes.Status409Conflict
+            ? Problem(statusCode: status, detail: "The planner changed in another session. Refresh and try again.")
+            : Ok(result);
     }
 
     [HttpPost("clear")]

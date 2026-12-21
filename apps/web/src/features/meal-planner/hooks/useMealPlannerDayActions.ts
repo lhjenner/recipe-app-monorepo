@@ -5,6 +5,8 @@ import {
   MealPlannerApiError,
   moveMealPlanRecipe,
   removeMealPlanRecipe,
+  swapMealPlanDays,
+  swapMealPlanNotes,
   swapMealPlanRecipes,
   updateMealPlanNote,
   type MealPlanDay,
@@ -98,6 +100,28 @@ export function useMealPlannerDayActions(
     ) => saveRangeMutation(swapMealPlanRecipes(
       sourceOccurrenceId,
       targetOccurrenceId,
+      sourceVersion,
+      targetVersion,
+    )),
+    swapDays: (
+      sourceDate: string,
+      targetDate: string,
+      sourceVersion: number | null,
+      targetVersion: number | null,
+    ) => saveRangeMutation(swapMealPlanDays(
+      sourceDate,
+      targetDate,
+      sourceVersion,
+      targetVersion,
+    )),
+    swapNotes: (
+      sourceDate: string,
+      targetDate: string,
+      sourceVersion: number | null,
+      targetVersion: number | null,
+    ) => saveRangeMutation(swapMealPlanNotes(
+      sourceDate,
+      targetDate,
       sourceVersion,
       targetVersion,
     )),
