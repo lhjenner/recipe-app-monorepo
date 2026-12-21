@@ -76,6 +76,21 @@ test.describe('Ingredient Maintenance pagination', () => {
     await expect(pagination(page).getByRole('button', { name: 'Next page' })).toBeDisabled();
   });
 
+  test('numbered and navigation buttons use the shared border width', async ({ page }) => {
+    await mockIngredientApi(page, numberedIngredients(60));
+    await page.goto('/ingredient-maintenance');
+    const buttons = pagination(page).getByRole('button');
+    for (const button of await buttons.all()) {
+      await expect(button).toHaveCSS('border-top-width', '1px');
+    }
+    await page.evaluate(() => document.documentElement.style.setProperty('--button-border-width', '2px'));
+    for (const button of await buttons.all()) {
+      await expect(button).toHaveCSS('border-top-width', '2px');
+    }
+    await expect(page.getByRole('searchbox', { name: 'Search ingredients' }))
+      .toHaveCSS('border-top-width', '1px');
+  });
+
   test('AC-05 restores the previous page with the browser Back button', async ({ page }) => {
     await mockIngredientApi(page, numberedIngredients(200));
     await page.goto('/ingredient-maintenance');

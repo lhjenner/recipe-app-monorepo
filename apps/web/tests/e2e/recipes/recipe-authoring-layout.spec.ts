@@ -570,6 +570,41 @@ test('Step drag handles scroll behind the app header on desktop and mobile', asy
   }
 });
 
+test('shares button border widths without enlarging buttons or drag handles', async ({ page }) => {
+  await setupEditor(page);
+  await page.evaluate(() => document.fonts.ready);
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
+  const add = page.getByRole('button', { name: 'Add step', exact: true });
+  const handles = [
+    page.getByRole('button', { name: 'Drag Step 1' }),
+    page.getByRole('button', { name: 'Drag item 1 in Step 1' }),
+  ];
+  const buttons = [save, cancel, add, ...handles];
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 1000 });
+    for (const button of buttons) {
+      for (const side of ['top', 'right', 'bottom', 'left']) {
+        await expect(button).toHaveCSS(`border-${side}-width`, '1px');
+      }
+    }
+    expect((await save.boundingBox())!.height).toBe(width === 320 ? 40 : 42);
+    expect((await cancel.boundingBox())!.height).toBe(42);
+    for (const button of [add, ...handles]) {
+      const box = (await button.boundingBox())!;
+      expect(box.width).toBe(44);
+      expect(box.height).toBe(44);
+    }
+  }
+  await expect(save).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+  await cancel.hover();
+  await expect(cancel).toHaveCSS('border-top-width', '1px');
+  await page.evaluate(() => document.documentElement.style.setProperty('--button-border-width', '2px'));
+  for (const button of buttons) {
+    await expect(button).toHaveCSS('border-top-width', '2px');
+  }
+});
+
 test('drag handles show an outline for keyboard focus but not mouse hover', async ({ page }) => {
   await setupEditor(page);
   const handles = [

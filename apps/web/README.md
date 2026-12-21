@@ -19,6 +19,19 @@ Currently, two official plugins are available:
 - [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
 - [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
 
+## Shared button borders
+
+[buttons.css](src/styles/buttons.css) defines `--button-border-width` (1px).
+Use `.btn` and its variants for standard actions; filled buttons reserve a
+transparent border. Drag handles and standalone lookup, pagination, and table
+actions use the same variable. New bordered button styles should reuse it
+rather than hard-code a width. Deliberately borderless controls, field borders,
+keyboard focus outlines, and dropzone highlights remain independent.
+
+Base button padding reserves space for the border to preserve existing sizing;
+the outlined danger variant retains its original padding. Fixed-size icon
+buttons and drag handles retain their existing outer dimensions.
+
 ## Modal containers
 
 [ModalContainer](src/shared/components/ModalContainer.tsx) is a mount-to-open native
