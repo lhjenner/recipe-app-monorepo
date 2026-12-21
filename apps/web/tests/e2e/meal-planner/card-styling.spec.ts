@@ -110,9 +110,12 @@ test('shows distinct card borders in both themes and layouts', async ({ page }) 
   expect(desktopWeekStart.x + desktopWeekStart.width).toBeLessThan(desktopClearWeek.x);
 
   await page.setViewportSize({ width: 320, height: 900 });
-  const mobileWeekStart = (await weekStart.boundingBox())!;
-  const mobileClearWeek = (await clearWeek.boundingBox())!;
-  const mobileWeekRange = (await page.getByLabel('Week range').boundingBox())!;
-  expect(mobileWeekStart.y).toBe(mobileClearWeek.y);
-  expect(mobileWeekRange.y).toBeGreaterThan(mobileWeekStart.y);
+  // Measure together so resize-induced scrolling cannot skew viewport coordinates.
+  const mobile = await page.locator('.meal-planner-controls').evaluate((controls) => ({
+    weekStartY: controls.querySelector('#week-start')!.getBoundingClientRect().y,
+    clearWeekY: controls.querySelector('.meal-planner-clear-week')!.getBoundingClientRect().y,
+    weekRangeY: controls.querySelector('#week-range')!.getBoundingClientRect().y,
+  }));
+  expect(mobile.weekStartY).toBe(mobile.clearWeekY);
+  expect(mobile.weekRangeY).toBeGreaterThan(mobile.weekStartY);
 });

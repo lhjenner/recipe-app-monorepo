@@ -123,6 +123,7 @@ class MockIntersectionObserver implements IntersectionObserver {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   MockIntersectionObserver.instances = [];
 });
@@ -148,6 +149,8 @@ function makeRange(from: string, to: string): MealPlannerRange {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-19T00:00:00Z'));
   vi.clearAllMocks();
   storedDays.clear();
   occurrenceSequence = 0;
@@ -564,7 +567,7 @@ test('preserves long note text after a failed save and allows retry', async () =
   fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
   await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Note' })).not.toBeInTheDocument());
   const noteSection = within(saturday).getByRole('region', { name: 'Day note' });
-  expect(noteSection.querySelector('p')?.textContent).toBe(longNote);
+  expect(within(noteSection).getByText(longNote.trim()).textContent).toBe(longNote);
 
   fireEvent.click(within(saturday).getByRole('button', { name: 'Edit note' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Note' }), { target: { value: 'Edited note' } });
