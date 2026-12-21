@@ -33,15 +33,17 @@ export default function MealPlanNote({ date, note, version, onSave, onDragStart 
     return (
       <section className="meal-planner-note drop-zone" data-meal-drop-note={date} aria-label="Day note">
         <h3>Note</h3>
-        <button
-          type="button"
-          className="drag-handle drag-handle-outline meal-planner-note-drag-handle"
-          data-planner-drag="note"
-          draggable
-          aria-label="Drag day note"
-          title="Drag day note"
-          onDragStart={onDragStart}
-        />
+        {note && (
+          <button
+            type="button"
+            className="drag-handle drag-handle-outline meal-planner-note-drag-handle"
+            data-planner-drag="note"
+            draggable
+            aria-label="Drag day note"
+            title="Drag day note"
+            onDragStart={onDragStart}
+          />
+        )}
         {note ? <div className="warning-banner">{note}</div> : <p className="meal-planner-empty">No note</p>}
         {note ? (
           <div className="meal-planner-note-actions">

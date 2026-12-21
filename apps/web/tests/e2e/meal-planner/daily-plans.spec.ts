@@ -353,9 +353,7 @@ for (const viewport of [{ width: 1280, height: 1400 }, { width: 390, height: 120
 async function expectNoteDropzoneSpacing(note: Locator) {
   const box = (await note.boundingBox())!;
   const heading = (await note.getByRole('heading', { name: 'Note' }).boundingBox())!;
-  const handle = (await note.getByRole('button', { name: 'Drag day note' }).boundingBox())!;
   expect(heading.x - box.x).toBeGreaterThanOrEqual(8);
-  expect(box.x + box.width - handle.x - handle.width).toBeGreaterThanOrEqual(8);
   for (const button of await note.getByRole('button').all()) {
     const bounds = (await button.boundingBox())!;
     expect(bounds.x - box.x).toBeGreaterThanOrEqual(8);
@@ -627,6 +625,8 @@ test('highlights saved notes with the shared warning banner style', async ({ pag
   const banner = note.getByText(text);
   const emptyNote = sunday.getByRole('region', { name: 'Day note' });
   await expect(banner).toHaveClass(/warning-banner/);
+  await expect(note.getByRole('button', { name: 'Drag day note' })).toBeVisible();
+  await expect(emptyNote.getByRole('button', { name: 'Drag day note' })).toHaveCount(0);
   await expect(emptyNote.locator('.warning-banner')).toHaveCount(0);
   expect(await banner.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 
@@ -661,6 +661,11 @@ test('highlights saved notes with the shared warning banner style', async ({ pag
   await note.getByRole('button', { name: 'Remove note' }).click();
   await expect(note.getByText('No note')).toBeVisible();
   await expect(note.locator('.warning-banner')).toHaveCount(0);
+  await expect(note.getByRole('button', { name: 'Drag day note' })).toHaveCount(0);
+  await note.getByRole('button', { name: 'Add note' }).click();
+  await note.getByRole('textbox', { name: 'Note' }).fill('Remember the picnic');
+  await note.getByRole('button', { name: 'Save note' }).click();
+  await expect(note.getByRole('button', { name: 'Drag day note' })).toBeVisible();
 });
 
 test('moves a note with its mobile touch handle and cancels safely', async ({ page }) => {
@@ -708,6 +713,8 @@ test('moves a note with its mobile touch handle and cancels safely', async ({ pa
   await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await expect(targetNote.getByText('First note')).toBeVisible();
   await expect(source.getByText('No note')).toBeVisible();
+  await expect(handle).toHaveCount(0);
+  await expect(targetNote.getByRole('button', { name: 'Drag day note' })).toBeVisible();
   expect(requests).toEqual([expect.objectContaining({
     sourceDate: start,
     targetDate: next,
