@@ -12,6 +12,20 @@
   margin-top: 12px;
 }
 
+.meal-planner-meal-section[data-meal-drop-empty] {
+  padding: 8px;
+  border-radius: 6px;
+}
+
+.meal-planner-meal-section[data-meal-drop-empty]:first-child,
+.meal-planner-meal-section:not([data-meal-drop-empty]) + .meal-planner-meal-section[data-meal-drop-empty] {
+  margin-top: 8px;
+}
+
+.meal-planner-meal-section[data-meal-drop-empty] > h3 {
+  margin-top: 5px;
+}
+
 .meal-planner-empty,
 .meal-planner-card-content li,
 .meal-planner-card-content p {

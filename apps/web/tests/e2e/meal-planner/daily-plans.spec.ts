@@ -283,6 +283,73 @@ async function installApiMocks(page: Page, options: MockOptions = {}) {
   return { groceryOccurrenceIds, clearRequests, days };
 }
 
+for (const viewport of [{ width: 1280, height: 1400 }, { width: 390, height: 1200 }]) {
+  for (const meal of ['lunch', 'dinner'] as const) {
+    test(`empty ${meal} dropzone has room around its contents at ${viewport.width}px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
+      await installApiMocks(page, { seedDays: [{
+        date: start,
+        occurrences: [{
+          id: '019a0000-0000-7000-8000-000000000025',
+          recipeId,
+          name: 'tomato soup',
+          isArchived: true,
+          isAvailable: true,
+          mealType: meal === 'lunch' ? 'dinner' : 'lunch',
+          position: 0,
+        }],
+      }] });
+      await page.goto('/meal-planner');
+      const day = page.getByRole('article').filter({ has: page.locator(`time[datetime="${start}"]`) });
+      const section = day.getByRole('region', { name: meal === 'lunch' ? 'Lunch' : 'Dinner' });
+      const handle = day.getByRole('button', { name: 'Drag Tomato Soup recipe' });
+      const heading = section.getByRole('heading');
+      const button = section.getByRole('button', { name: `Add ${meal} recipe` });
+      await expect(handle).toBeVisible();
+      const before = (await section.boundingBox())!;
+      const source = (await handle.boundingBox())!;
+      const target = (await section.boundingBox())!;
+      const from = { x: source.x + source.width / 2, y: source.y + source.height / 2 };
+      const to = { x: target.x + target.width / 2, y: target.y + target.height / 2 };
+
+      if (viewport.width < 700) {
+        const client = await page.context().newCDPSession(page);
+        await client.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+        await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+        await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+      } else {
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y, { steps: 10 });
+        await page.mouse.move(to.x, to.y);
+      }
+
+      await expect(section).toHaveAttribute('data-drop-indicator', 'target');
+      await expect(section).toHaveCSS('box-shadow', /inset/);
+      const box = (await section.boundingBox())!;
+      const headingBox = (await heading.boundingBox())!;
+      const buttonBox = (await button.boundingBox())!;
+      expect(box.width).toBeCloseTo(before.width, 0);
+      expect(box.height).toBeCloseTo(before.height, 0);
+      expect(headingBox.y - box.y).toBeGreaterThanOrEqual(12);
+      expect(headingBox.y - box.y).toBeLessThanOrEqual(15);
+      expect(headingBox.x - box.x).toBeGreaterThanOrEqual(8);
+      expect(buttonBox.x - box.x).toBeGreaterThanOrEqual(8);
+      expect(box.x + box.width - buttonBox.x - buttonBox.width).toBeGreaterThanOrEqual(8);
+      expect(box.y + box.height - buttonBox.y - buttonBox.height).toBeGreaterThanOrEqual(8);
+      if (meal === 'lunch') {
+        const header = (await day.getByRole('button', { name: 'Collapse the Saturday card' }).boundingBox())!;
+        expect(box.y - header.y - header.height).toBeGreaterThanOrEqual(8);
+      } else {
+        const lunchButton = (await day.getByRole('region', { name: 'Lunch' })
+          .getByRole('button', { name: 'Add another recipe' }).boundingBox())!;
+        expect(box.y - lunchButton.y - lunchButton.height).toBeGreaterThanOrEqual(8);
+      }
+    });
+  }
+}
+
 test('highlights valid planner drop targets while dragging', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1400 });
   await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
