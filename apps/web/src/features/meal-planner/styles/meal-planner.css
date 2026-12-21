@@ -144,6 +144,26 @@
   color: var(--color-danger);
 }
 
+@media (min-width: 701px) {
+  .meal-planner-card,
+  .meal-planner-card-content {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .meal-planner-card-header {
+    flex-shrink: 0;
+  }
+
+  .meal-planner-card-content {
+    flex: 1;
+  }
+
+  .meal-planner-note-container {
+    margin-top: auto;
+  }
+}
+
 @media (max-width: 900px) {
   .meal-planner-controls {
     flex-direction: column;

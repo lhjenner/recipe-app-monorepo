@@ -285,7 +285,7 @@ export default function MealPlannerDayCard({
         <div className="meal-planner-card-content">
           {renderMealSection('lunch')}
           {renderMealSection('dinner')}
-          <div onDragOver={(event) => event.preventDefault()} onDrop={dropOnNote}>
+          <div className="meal-planner-note-container" onDragOver={(event) => event.preventDefault()} onDrop={dropOnNote}>
             <MealPlanNote
               date={day.date}
               note={day.note}

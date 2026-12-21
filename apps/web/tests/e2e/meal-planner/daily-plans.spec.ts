@@ -362,6 +362,44 @@ async function expectNoteDropzoneSpacing(note: Locator) {
   }
 }
 
+test('anchors notes to desktop card bottoms without adding mobile whitespace', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
+  const occurrences: SeedOccurrence[] = Array.from({ length: 3 }, (_, index) => ({
+    id: `019a0000-0000-7000-8000-00000000003${index}`,
+    recipeId,
+    name: 'Planned recipe',
+    isArchived: false,
+    isAvailable: true,
+    mealType: index === 0 ? 'lunch' : 'dinner',
+    position: index,
+  }));
+  await installApiMocks(page, { seedDays: [
+    { date: start, note: 'Remember the picnic', occurrences },
+    { date: '2026-12-20', note: 'Remember the picnic', occurrences: [occurrences[0]!] },
+  ] });
+  await page.goto('/meal-planner');
+  await page.evaluate(() => document.fonts.ready);
+  const cards = page.getByRole('article');
+  await expect(cards).toHaveCount(7);
+  for (const width of [1280, 701, 700, 390]) {
+    await page.setViewportSize({ width, height: 1200 });
+    for (const card of (await cards.all()).slice(0, 3)) {
+      const cardBox = (await card.boundingBox())!;
+      const note = card.getByRole('region', { name: 'Day note' });
+      const noteBox = (await note.boundingBox())!;
+      const dinnerBox = (await card.getByRole('region', { name: 'Dinner' }).boundingBox())!;
+      const border = await card.evaluate((element) => parseFloat(getComputedStyle(element).borderBottomWidth));
+      expect(cardBox.y + cardBox.height - noteBox.y - noteBox.height).toBeCloseTo(12 + border, 0);
+      const gap = noteBox.y - dinnerBox.y - dinnerBox.height;
+      if (width > 700) {
+        expect(gap).toBeGreaterThanOrEqual(16);
+      } else {
+        expect(gap).toBeCloseTo(16, 0);
+      }
+    }
+  }
+});
+
 for (const width of [1280, 390]) {
   test(`collapsed day cards have flush headers at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1200 });
