@@ -229,6 +229,9 @@ async function installApiMocks(page: Page, options: MockOptions = {}) {
     } });
   });
 
+  await page.route('**/api/grocery-list', async (route) => {
+    await route.fulfill({ json: { id: null, version: groceryListVersion, completedItemCount: 0, items: [] } });
+  });
   await page.route('**/api/grocery-list/recipes/**', async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith('/preview')) {
@@ -327,6 +330,7 @@ test('highlights valid planner drop targets while dragging', async ({ page }) =>
   await expect(target).not.toHaveAttribute('data-drop-indicator');
 
   const noteHandle = await source.getByRole('button', { name: 'Drag day note' }).boundingBox();
+  await expect(source.getByRole('button', { name: 'Drag day note' })).toHaveText('⋮⋮');
   const targetNote = target.getByRole('region', { name: 'Day note' });
   const noteBox = await targetNote.boundingBox();
   expect(noteHandle).not.toBeNull();
@@ -340,12 +344,12 @@ test('highlights valid planner drop targets while dragging', async ({ page }) =>
 
   const sourceRecipe = source.getByRole('listitem').filter({ hasText: 'Tomato Soup' });
   const targetRecipe = target.getByRole('listitem').filter({ hasText: 'Tomato Soup' });
-  const sourceRecipeBox = await sourceRecipe.boundingBox();
+  const sourceRecipeBox = await sourceRecipe.getByRole('button', { name: 'Drag Tomato Soup recipe' }).boundingBox();
   const targetRecipeBox = await targetRecipe.boundingBox();
   expect(sourceRecipeBox).not.toBeNull();
   expect(targetRecipeBox).not.toBeNull();
   await dragOver(
-    { x: sourceRecipeBox!.x + sourceRecipeBox!.width - 6, y: sourceRecipeBox!.y + 3, width: 3, height: 3 },
+    sourceRecipeBox!,
     { x: targetRecipeBox!.x + targetRecipeBox!.width - 6, y: targetRecipeBox!.y + 3, width: 3, height: 3 },
   );
   await expect(targetRecipe).toHaveAttribute('data-drop-indicator', 'target');
@@ -360,6 +364,172 @@ test('highlights valid planner drop targets while dragging', async ({ page }) =>
   await page.mouse.move(5, 5);
   await page.mouse.up();
   await expect(targetLunch).not.toHaveAttribute('data-drop-indicator');
+});
+
+test('moves a planned recipe with its mobile touch handle and cancels safely', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 1200 });
+  await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
+  const client = await page.context().newCDPSession(page);
+  await client.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  const occurrence: SeedOccurrence = {
+    id: '019a0000-0000-7000-8000-000000000025',
+    recipeId,
+    name: 'tomato soup',
+    isArchived: true,
+    isAvailable: true,
+    mealType: 'dinner',
+    position: 0,
+  };
+  const other: SeedOccurrence = {
+    ...occurrence,
+    id: '019a0000-0000-7000-8000-000000000026',
+    name: 'noodle soup',
+    position: 1,
+  };
+  const mocks = await installApiMocks(page, { seedDays: [{ date: start, occurrences: [occurrence, other] }] });
+  const requests: Record<string, unknown>[] = [];
+  await page.route('**/api/meal-planner/moves/recipes', async (route) => {
+    requests.push(route.request().postDataJSON() as Record<string, unknown>);
+    const updated = {
+      ...mocks.days.get(start)!,
+      version: 2,
+      occurrences: [{ ...occurrence, mealType: 'lunch' as const }, other],
+    };
+    mocks.days.set(start, updated);
+    await route.fulfill({ json: { from: start, to: start, days: [updated] } });
+  });
+  const swaps: Record<string, unknown>[] = [];
+  await page.route('**/api/meal-planner/swaps/recipes', async (route) => {
+    swaps.push(route.request().postDataJSON() as Record<string, unknown>);
+    const updated = {
+      ...mocks.days.get(start)!,
+      version: 3,
+      occurrences: [
+        { ...other, mealType: 'lunch' as const, position: 0 },
+        { ...occurrence, mealType: 'dinner' as const },
+      ],
+    };
+    mocks.days.set(start, updated);
+    await route.fulfill({ json: { from: start, to: start, days: [updated] } });
+  });
+  await page.goto('/meal-planner');
+  const day = page.getByRole('article').filter({ has: page.locator(`time[datetime="${start}"]`) });
+  const handle = day.getByRole('button', { name: 'Drag Tomato Soup recipe' });
+  const lunch = day.getByRole('region', { name: 'Lunch' });
+  await expect(handle).toBeVisible();
+  const handleBox = (await handle.boundingBox())!;
+  const lunchBox = (await lunch.boundingBox())!;
+  const from = { x: handleBox.x + handleBox.width / 2, y: handleBox.y + handleBox.height / 2 };
+  const to = { x: lunchBox.x + lunchBox.width / 2, y: lunchBox.y + lunchBox.height / 2 };
+
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+  await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+  await expect(lunch).toHaveAttribute('data-drop-indicator', 'target');
+  await client.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+  await expect(lunch).not.toHaveAttribute('data-drop-indicator');
+  expect(requests).toHaveLength(0);
+
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+  await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+  await expect(lunch).toHaveAttribute('data-drop-indicator', 'target');
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(lunch.getByText('Tomato Soup')).toBeVisible();
+  expect(requests).toEqual([expect.objectContaining({
+    occurrenceId: occurrence.id,
+    targetDate: start,
+    targetMealType: 'lunch',
+    sourceVersion: 1,
+    targetVersion: 1,
+  })]);
+
+  const movedHandle = lunch.getByRole('button', { name: 'Drag Tomato Soup recipe' });
+  const targetRecipe = day.getByRole('listitem').filter({ hasText: 'Noodle Soup' });
+  const movedBox = (await movedHandle.boundingBox())!;
+  const targetBox = (await targetRecipe.boundingBox())!;
+  const movedPoint = { x: movedBox.x + movedBox.width / 2, y: movedBox.y + movedBox.height / 2 };
+  const targetPoint = { x: targetBox.x + targetBox.width / 2, y: targetBox.y + targetBox.height / 2 };
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [movedPoint] });
+  await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [targetPoint] });
+  await expect(targetRecipe).toHaveAttribute('data-drop-indicator', 'target');
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(lunch.getByText('Noodle Soup')).toBeVisible();
+  await expect(day.getByRole('region', { name: 'Dinner' }).getByText('Tomato Soup')).toBeVisible();
+  expect(swaps).toEqual([expect.objectContaining({
+    sourceOccurrenceId: occurrence.id,
+    targetOccurrenceId: other.id,
+    sourceVersion: 2,
+    targetVersion: 2,
+  })]);
+
+  await page.route('**/api/meal-planner/swaps/recipes', (route) =>
+    route.fulfill(problem(409, 'The planner changed.')));
+  const dinnerHandle = day.getByRole('region', { name: 'Dinner' })
+    .getByRole('button', { name: 'Drag Tomato Soup recipe' });
+  const lunchRecipe = lunch.getByRole('listitem');
+  const dinnerHandleBox = (await dinnerHandle.boundingBox())!;
+  const lunchRecipeBox = (await lunchRecipe.boundingBox())!;
+  await client.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: dinnerHandleBox.x + dinnerHandleBox.width / 2, y: dinnerHandleBox.y + dinnerHandleBox.height / 2 }],
+  });
+  await client.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ x: lunchRecipeBox.x + lunchRecipeBox.width / 2, y: lunchRecipeBox.y + lunchRecipeBox.height / 2 }],
+  });
+  await expect(lunchRecipe).toHaveAttribute('data-drop-indicator', 'target');
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(page.getByRole('alert')).toContainText('changed in another session');
+  await expect(lunch.getByText('Noodle Soup')).toBeVisible();
+});
+
+test('moves a note with its mobile touch handle and cancels safely', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 1800 });
+  await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
+  const client = await page.context().newCDPSession(page);
+  await client.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  const next = '2026-12-20';
+  const mocks = await installApiMocks(page, {
+    seedDays: [{ date: start, note: 'First note' }, { date: next }],
+  });
+  const requests: Record<string, unknown>[] = [];
+  await page.route('**/api/meal-planner/swaps/notes', async (route) => {
+    requests.push(route.request().postDataJSON() as Record<string, unknown>);
+    const source = { ...mocks.days.get(start)!, note: null, version: 2 };
+    const target = { ...mocks.days.get(next)!, note: 'First note', version: 2 };
+    mocks.days.set(start, source);
+    mocks.days.set(next, target);
+    await route.fulfill({ json: { from: start, to: next, days: [source, target] } });
+  });
+  await page.goto('/meal-planner');
+  const source = page.getByRole('article').filter({ has: page.locator(`time[datetime="${start}"]`) });
+  const target = page.getByRole('article').filter({ has: page.locator(`time[datetime="${next}"]`) });
+  const handle = source.getByRole('button', { name: 'Drag day note' });
+  const targetNote = target.getByRole('region', { name: 'Day note' });
+  await expect(handle).toBeVisible();
+  const handleBox = (await handle.boundingBox())!;
+  const targetBox = (await targetNote.boundingBox())!;
+  const from = { x: handleBox.x + handleBox.width / 2, y: handleBox.y + handleBox.height / 2 };
+  const to = { x: targetBox.x + targetBox.width / 2, y: targetBox.y + targetBox.height / 2 };
+
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+  await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+  await expect(targetNote).toHaveAttribute('data-drop-indicator', 'target');
+  await client.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+  await expect(targetNote).not.toHaveAttribute('data-drop-indicator');
+  expect(requests).toHaveLength(0);
+
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+  await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+  await expect(targetNote).toHaveAttribute('data-drop-indicator', 'target');
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(targetNote.getByText('First note')).toBeVisible();
+  await expect(source.getByText('No note')).toBeVisible();
+  expect(requests).toEqual([expect.objectContaining({
+    sourceDate: start,
+    targetDate: next,
+    sourceVersion: 1,
+    targetVersion: 1,
+  })]);
 });
 
 test('adds repeated dinners, attributes grocery demand, and preserves a failed note edit', async ({ page }) => {
@@ -442,6 +612,9 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   const recipeActions = firstRecipe.locator('.meal-planner-recipe-actions');
   const groceryAction = recipeActions.getByRole('button', { name: 'Add to Grocery List' });
   const removeAction = recipeActions.getByRole('button', { name: 'Remove Tomato Soup from the planner' });
+  const recipeHandle = firstRecipe.getByRole('button', { name: 'Drag Tomato Soup recipe' });
+  const desktopRecipe = (await firstRecipe.boundingBox())!;
+  const desktopHandle = (await recipeHandle.boundingBox())!;
   const desktopImage = (await recipeImage.boundingBox())!;
   const desktopInfo = (await recipeInfo.boundingBox())!;
   const desktopActions = (await recipeActions.boundingBox())!;
@@ -449,6 +622,11 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   const desktopRemoveAction = (await removeAction.boundingBox())!;
   const desktopActionGap = await recipeActions.evaluate((element) =>
     Number.parseFloat(getComputedStyle(element).columnGap));
+  expect(desktopHandle.width).toBe(44);
+  expect(desktopHandle.height).toBeGreaterThanOrEqual(44);
+  expect(desktopHandle.x + desktopHandle.width).toBeCloseTo(desktopRecipe.x + desktopRecipe.width - 9, 0);
+  expect(desktopHandle.y).toBeCloseTo(desktopRecipe.y + 9, 0);
+  expect(desktopInfo.x + desktopInfo.width).toBeLessThanOrEqual(desktopHandle.x);
   await expect(recipeImageLink).toHaveAttribute('href', `/recipes/${recipeId}`);
   await expect(recipeNameLink).toHaveAttribute('href', `/recipes/${recipeId}`);
   expect(desktopActions.x).toBeCloseTo(desktopImage.x, 0);
@@ -475,6 +653,11 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileImage = (await recipeImage.boundingBox())!;
   const mobileActions = (await recipeActions.boundingBox())!;
+  const mobileRecipe = (await firstRecipe.boundingBox())!;
+  const mobileHandle = (await recipeHandle.boundingBox())!;
+  expect(mobileHandle.x + mobileHandle.width).toBeCloseTo(mobileRecipe.x + mobileRecipe.width - 9, 0);
+  expect(mobileHandle.y + mobileHandle.height).toBeCloseTo(mobileRecipe.y + mobileRecipe.height - 9, 0);
+  expect(mobileActions.x + mobileActions.width).toBeLessThanOrEqual(mobileHandle.x);
   expect(mobileActions.x).toBeCloseTo(mobileImage.x, 0);
   expect(mobileActions.y).toBeGreaterThan(mobileImage.y + mobileImage.height);
   const mobileContentWidth = await cardContent.evaluate((element) => {
@@ -487,6 +670,21 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   await expect(groceryAction.locator('svg')).toBeVisible();
   await expect(removeAction.locator('.icon-button-label')).toBeHidden();
   await expect(removeAction.locator('svg')).toBeVisible();
+  for (const width of [320, 700, 701]) {
+    await page.setViewportSize({ width, height: 844 });
+    const item = (await firstRecipe.boundingBox())!;
+    const grip = (await recipeHandle.boundingBox())!;
+    const info = (await recipeInfo.boundingBox())!;
+    const actions = (await recipeActions.boundingBox())!;
+    expect(grip.x + grip.width).toBeCloseTo(item.x + item.width - 9, 0);
+    if (width <= 700) {
+      expect(grip.y + grip.height).toBeCloseTo(item.y + item.height - 9, 0);
+      expect(actions.x + actions.width).toBeLessThanOrEqual(grip.x);
+    } else {
+      expect(grip.y).toBeCloseTo(item.y + 9, 0);
+      expect(info.x + info.width).toBeLessThanOrEqual(grip.x);
+    }
+  }
   await page.setViewportSize({ width: 1280, height: 720 });
 
   const groceryButtons = saturday.getByRole('button', { name: 'Add to Grocery List' });
@@ -507,6 +705,16 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   await saturday.getByRole('button', { name: 'Save note' }).click();
   await expect(saturday.getByText(note)).toBeVisible();
   const dayNote = saturday.getByRole('region', { name: 'Day note' });
+  const noteHandle = dayNote.getByRole('button', { name: 'Drag day note' });
+  const desktopNote = (await dayNote.boundingBox())!;
+  const desktopNoteHandle = (await noteHandle.boundingBox())!;
+  expect(desktopNoteHandle.width).toBe(44);
+  expect(desktopNoteHandle.height).toBeGreaterThanOrEqual(44);
+  expect(desktopNoteHandle.x + desktopNoteHandle.width).toBeCloseTo(desktopNote.x + desktopNote.width, 0);
+  expect(desktopNoteHandle.y).toBeCloseTo(desktopNote.y + 13, 0);
+  await expect(noteHandle).toHaveCSS('background-color', await recipeHandle.evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  ));
   const editNote = dayNote.getByRole('button', { name: 'Edit note' });
   const removeNote = dayNote.getByRole('button', { name: 'Remove note' });
   const desktopNoteActions = (await dayNote.locator('.meal-planner-note-actions').boundingBox())!;
@@ -521,6 +729,10 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
 
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileEditNote = (await editNote.boundingBox())!;
+  const mobileNote = (await dayNote.boundingBox())!;
+  const mobileNoteHandle = (await noteHandle.boundingBox())!;
+  expect(mobileNoteHandle.x + mobileNoteHandle.width).toBeCloseTo(mobileNote.x + mobileNote.width, 0);
+  expect(mobileNoteHandle.y).toBeCloseTo(mobileNote.y + 13, 0);
   const mobileRemoveNote = (await removeNote.boundingBox())!;
   const mobileNoteActions = (await dayNote.locator('.meal-planner-note-actions').boundingBox())!;
   expect(mobileEditNote.y).toBeCloseTo(mobileRemoveNote.y, 0);

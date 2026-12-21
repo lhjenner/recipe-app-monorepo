@@ -5,6 +5,7 @@ import MealPlannerClearWeek from '../components/MealPlannerClearWeek';
 import MealPlannerDayCard from '../components/MealPlannerDayCard';
 import { useMealPlannerDayActions } from '../hooks/useMealPlannerDayActions';
 import { useMealPlannerDropFeedback } from '../hooks/useMealPlannerDropFeedback';
+import { useMealPlannerTouchDrag } from '../hooks/useMealPlannerTouchDrag';
 import {
   addCalendarDays,
   formatCalendarDate,
@@ -102,6 +103,9 @@ function MealPlannerPage() {
     && range?.from !== selectedStart
     && error.length === 0;
   const visibleRange = range?.from === selectedStart ? range : null;
+  const touchDrag = useMealPlannerTouchDrag(
+    visibleRange?.days ?? [], dayActions, dropFeedback, setError,
+  );
 
   async function changeWeekStart(weekStart: MealPlannerWeekday) {
     if (!preference) return;
@@ -224,6 +228,11 @@ function MealPlannerPage() {
                 onDragLeave={dropFeedback.leave}
                 onDropCapture={dropFeedback.clearHighlight}
                 onDragEnd={dropFeedback.finish}
+                onPointerDown={touchDrag.start}
+                onPointerMove={touchDrag.move}
+                onPointerUp={touchDrag.end}
+                onPointerCancel={touchDrag.cancel}
+                onLostPointerCapture={touchDrag.cancel}
               >
                 {dates.map((date, index) => {
                   const day = visibleRange?.days.find((candidate) => candidate.date === date);

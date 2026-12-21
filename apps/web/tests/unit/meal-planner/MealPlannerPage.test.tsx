@@ -417,6 +417,7 @@ test('highlights recipe occurrences and empty meals but not occupied meal backgr
   const source = await screen.findByRole('article', { name: new RegExp(start) });
   const target = screen.getByRole('article', { name: new RegExp(next) });
   const sourceItem = within(source).getByText('Tomato Soup').closest('li')!;
+  const sourceHandle = within(sourceItem).getByRole('button', { name: 'Drag Tomato Soup recipe' });
   const targetItem = within(target).getByText('Tomato Soup').closest('li')!;
   const emptyLunch = within(target).getByRole('region', { name: 'Lunch' });
   const occupiedDinner = within(target).getByRole('region', { name: 'Dinner' });
@@ -428,7 +429,9 @@ test('highlights recipe occurrences and empty meals but not occupied meal backgr
     dropEffect: 'none',
   };
 
-  fireEvent.dragStart(sourceItem, { dataTransfer });
+  fireEvent.dragStart(sourceHandle, { dataTransfer });
+  fireEvent.dragOver(sourceItem, { dataTransfer });
+  expect(sourceItem).not.toHaveAttribute('data-drop-indicator');
   fireEvent.dragOver(targetItem, { dataTransfer });
   expect(targetItem).toHaveAttribute('data-drop-indicator', 'target');
   fireEvent.dragOver(within(occupiedDinner).getByRole('heading', { name: 'Dinner' }), { dataTransfer });

@@ -14,7 +14,7 @@ interface Props {
   date: string;
   version: number | null;
   onRemove: (date: string, occurrenceId: string, version: number | null) => Promise<void>;
-  onDragStart: (event: DragEvent<HTMLLIElement>) => void;
+  onDragStart: (event: DragEvent<HTMLButtonElement>) => void;
   onDropOnRecipe: (event: DragEvent<HTMLLIElement>) => void;
 }
 
@@ -46,13 +46,21 @@ export default function MealPlanRecipeItem({
   return (
     <li
       className="meal-planner-recipe-item drop-zone"
-      data-planner-drag="recipe"
       data-meal-drop-recipe={occurrence.id}
-      draggable
-      onDragStart={onDragStart}
       onDragOver={(event) => event.preventDefault()}
       onDrop={onDropOnRecipe}
     >
+      <button
+        type="button"
+        className="drag-handle meal-planner-recipe-drag-handle"
+        data-planner-drag="recipe"
+        draggable
+        aria-label={`Drag ${name} recipe`}
+        title={`Drag ${name} recipe`}
+        onDragStart={onDragStart}
+      >
+        ⋮⋮
+      </button>
       {occurrence.isAvailable ? (
         <Link
           className="meal-planner-recipe-image-link"

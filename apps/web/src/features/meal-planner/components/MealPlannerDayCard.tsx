@@ -112,7 +112,7 @@ export default function MealPlannerDayCard({
   }
 
   function startRecipeDrag(
-    event: DragEvent<HTMLLIElement>,
+    event: DragEvent<HTMLButtonElement>,
     occurrenceId: string,
   ) {
     event.dataTransfer.effectAllowed = 'move';

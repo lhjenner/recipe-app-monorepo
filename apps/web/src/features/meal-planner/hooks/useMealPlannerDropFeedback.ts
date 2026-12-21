@@ -1,6 +1,6 @@
 import { useEffect, useRef, type DragEvent } from 'react';
 
-type DragSource = {
+export type DragSource = {
   kind: 'day' | 'note' | 'recipe';
   date: string;
   occurrenceId?: string;
@@ -26,16 +26,15 @@ export function useMealPlannerDropFeedback() {
     const kind = element?.dataset.plannerDrag;
     const date = card?.dataset.mealDropDay;
     source.current = date && (kind === 'day' || kind === 'note' || kind === 'recipe')
-      ? { kind, date, occurrenceId: element?.dataset.mealDropRecipe }
+      ? { kind, date, occurrenceId: element?.closest<HTMLElement>('[data-meal-drop-recipe]')?.dataset.mealDropRecipe }
       : null;
   }
 
-  function over(event: DragEvent<HTMLElement>) {
+  function updateTarget(element: Element | null, container: HTMLElement) {
     const active = source.current;
-    const element = event.target instanceof Element ? event.target : null;
     const card = element?.closest<HTMLElement>('[data-meal-drop-day]');
     let target: HTMLElement | null = null;
-    if (active && card && event.currentTarget.contains(card)) {
+    if (active && card && container.contains(card)) {
       if (active.kind === 'day' && card.dataset.mealDropDay !== active.date) {
         target = card;
       } else if (active.kind === 'note' && card.dataset.mealDropDay !== active.date) {
@@ -55,10 +54,18 @@ export function useMealPlannerDropFeedback() {
       target?.setAttribute('data-drop-indicator', 'target');
       highlighted.current = target;
     }
+    return target;
+  }
+
+  function over(event: DragEvent<HTMLElement>) {
+    const target = updateTarget(
+      event.target instanceof Element ? event.target : null,
+      event.currentTarget,
+    );
     if (target) {
       event.preventDefault();
       event.dataTransfer.dropEffect = 'move';
-    } else if (active) {
+    } else if (source.current) {
       event.stopPropagation();
     }
   }
@@ -74,5 +81,10 @@ export function useMealPlannerDropFeedback() {
     clearHighlight();
   }
 
-  return { start, over, leave, finish, clearHighlight };
+  function startPointer(payload: DragSource) {
+    clearHighlight();
+    source.current = payload;
+  }
+
+  return { start, over, leave, finish, clearHighlight, startPointer, updateTarget };
 }

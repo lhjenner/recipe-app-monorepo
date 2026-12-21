@@ -35,14 +35,14 @@ export default function MealPlanNote({ date, note, version, onSave, onDragStart 
         <h3>Note</h3>
         <button
           type="button"
-          className="meal-planner-note-drag-handle"
+          className="drag-handle meal-planner-note-drag-handle"
           data-planner-drag="note"
           draggable
           aria-label="Drag day note"
           title="Drag day note"
           onDragStart={onDragStart}
         >
-          Drag note
+          ⋮⋮
         </button>
         {note ? <p>{note}</p> : <p className="meal-planner-empty">No note</p>}
         {note ? (

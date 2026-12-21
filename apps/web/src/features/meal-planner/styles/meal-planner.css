@@ -125,25 +125,11 @@
   padding: 0 12px 12px;
 }
 
-.meal-planner-note-drag-handle {
-  border: 0;
-  background: transparent;
-  color: var(--color-text-muted);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  cursor: grab;
-}
-
 .meal-planner-day-drag-handle {
   position: absolute;
   z-index: 2;
   top: 8px;
   left: 8px;
-}
-
-.meal-planner-note-drag-handle {
-  width: fit-content;
-  padding: 0;
 }
 
 .meal-planner-note-indicator {
