@@ -100,7 +100,7 @@ public sealed partial class MealPlannerService(
         {
             SqlState: PostgresErrorCodes.UniqueViolation,
             ConstraintName: "IX_MealPlanDays_OwnerUserId_Date"
-                or "IX_MealPlanRecipeOccurrences_Day_Position"
+            or "IX_MealPlanRecipeOccurrences_Day_MealType_Position"
                 or "IX_MealPlannerPreferences_OwnerUserId"
         };
 
@@ -143,14 +143,15 @@ public sealed partial class MealPlannerService(
             }
 
             var occurrences = day.Occurrences
-                .OrderBy(item => item.Position)
+                .OrderBy(item => item.MealType == MealPlanMealType.Lunch ? 0 : 1)
+                .ThenBy(item => item.Position)
                 .Select(item =>
                 {
                     if (!recipes.TryGetValue(item.RecipeId, out var recipe))
                         return new MealPlanRecipeOccurrenceResponse(
-                            item.Id, item.RecipeId, item.LastKnownRecipeName, false, false, item.Position);
+                        item.Id, item.RecipeId, item.LastKnownRecipeName, false, false, item.MealType, item.Position);
                     return new MealPlanRecipeOccurrenceResponse(
-                        item.Id, item.RecipeId, recipe.Name, recipe.IsArchived, true, item.Position);
+                        item.Id, item.RecipeId, recipe.Name, recipe.IsArchived, true, item.MealType, item.Position);
                 })
                 .ToList();
             responses.Add(new MealPlanDayResponse(day.Id, day.Date, day.Note, day.Version, occurrences));

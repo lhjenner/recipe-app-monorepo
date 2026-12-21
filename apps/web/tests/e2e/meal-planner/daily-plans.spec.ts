@@ -11,6 +11,7 @@ interface SeedOccurrence {
   name: string;
   isArchived: boolean;
   isAvailable: boolean;
+  mealType: 'lunch' | 'dinner';
   position: number;
 }
 
@@ -114,7 +115,11 @@ async function installApiMocks(page: Page, options: MockOptions = {}) {
     const recipeDay = path.match(/\/days\/(\d{4}-\d{2}-\d{2})\/recipes$/);
     if (recipeDay && route.request().method() === 'POST') {
       const date = recipeDay[1]!;
-      const body = route.request().postDataJSON() as { recipeId: string };
+      const body = route.request().postDataJSON() as {
+        recipeId: string;
+        mealType?: 'lunch' | 'dinner';
+      };
+      const mealType = body.mealType ?? 'dinner';
       const previous = days.get(date) ?? emptyDay(date);
       const occurrence: SeedOccurrence = {
         id: `019a0000-0000-7000-8000-${String(++occurrenceSequence).padStart(12, '0')}`,
@@ -122,7 +127,8 @@ async function installApiMocks(page: Page, options: MockOptions = {}) {
         name: 'tomato soup',
         isArchived: false,
         isAvailable: true,
-        position: previous.occurrences.length,
+        mealType,
+        position: previous.occurrences.filter((item) => item.mealType === mealType).length,
       };
       const updated = {
         ...previous,
@@ -282,6 +288,7 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
     name: 'old soup',
     isArchived: true,
     isAvailable: true,
+    mealType: 'dinner' as const,
     position: 0,
   };
   const unavailable = {
@@ -290,6 +297,7 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
     name: 'missing stew',
     isArchived: false,
     isAvailable: false,
+    mealType: 'dinner' as const,
     position: 0,
   };
   const mocks = await installApiMocks(page, {
@@ -338,7 +346,8 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   }
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole('button', { name: 'Tomato Soup', exact: true }).click();
-  await saturday.getByRole('button', { name: 'Add another recipe' }).click();
+  await saturday.getByRole('region', { name: 'Dinner' })
+    .getByRole('button', { name: 'Add another recipe' }).click();
   await page.getByRole('button', { name: 'Tomato Soup', exact: true }).click();
   await expect(saturday.getByText('Tomato Soup', { exact: true })).toHaveCount(2);
 
@@ -464,6 +473,7 @@ test('cancels week clear safely and offers occurrence-attributed Grocery List re
     name: 'tomato soup',
     isArchived: false,
     isAvailable: true,
+    mealType: 'dinner',
     position: 0,
   };
   const mocks = await installApiMocks(page, {

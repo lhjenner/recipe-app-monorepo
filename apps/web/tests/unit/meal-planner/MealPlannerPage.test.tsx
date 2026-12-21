@@ -152,7 +152,11 @@ beforeEach(() => {
     pageSize: 25,
   });
   mocks.getRecipeAuthoringOptions.mockResolvedValue({ tags: ['quick', 'vegetarian'], units: [], sources: [] });
-  mocks.addMealPlanRecipe.mockImplementation(async (date: string, selectedRecipeId: string) => {
+  mocks.addMealPlanRecipe.mockImplementation(async (
+    date: string,
+    selectedRecipeId: string,
+    mealType: 'lunch' | 'dinner',
+  ) => {
     const previous = storedDays.get(date) ?? emptyDay(date);
     const updated = {
       ...previous,
@@ -164,6 +168,7 @@ beforeEach(() => {
         name: 'tomato soup',
         isArchived: false,
         isAvailable: true,
+        mealType,
         position: previous.occurrences.length,
       }],
     };
@@ -244,10 +249,26 @@ test('adds repeated recipe occurrences independently and restores them on reload
 
   expect(storedDays.get(start)?.occurrences).toHaveLength(2);
   expect(new Set(storedDays.get(start)?.occurrences.map((item) => item.id)).size).toBe(2);
-  expect(mocks.addMealPlanRecipe).toHaveBeenNthCalledWith(2, start, recipeId, 1);
+  expect(mocks.addMealPlanRecipe).toHaveBeenNthCalledWith(2, start, recipeId, 'dinner', 1);
   page.unmount();
   renderMealPlanner();
   expect(await screen.findAllByText('Tomato Soup')).toHaveLength(2);
+});
+
+test('adds a lunch occurrence separately from dinner', async () => {
+  renderMealPlanner();
+  const start = getWeekStart(getAucklandToday(), 'saturday');
+  const saturday = await screen.findByRole('article', { name: new RegExp(start) });
+
+  fireEvent.click(within(saturday).getByRole('button', { name: 'Add lunch recipe' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Tomato Soup' }));
+
+  await waitFor(() => expect(storedDays.get(start)?.occurrences).toHaveLength(1));
+  const occurrence = storedDays.get(start)!.occurrences[0];
+  expect(occurrence.mealType).toBe('lunch');
+  expect(mocks.addMealPlanRecipe).toHaveBeenCalledWith(start, recipeId, 'lunch', null);
+  expect(within(saturday).getByRole('heading', { name: 'Lunch' })).toBeVisible();
+  expect(within(saturday).getByRole('heading', { name: 'Dinner' })).toBeVisible();
 });
 
 test('loads active recipes in 25-item pages without requiring a search', async () => {
@@ -353,6 +374,7 @@ test('keeps archived and unavailable occurrences visible and removable', async (
         name: 'tomato soup',
         isArchived: true,
         isAvailable: true,
+        mealType: 'dinner',
         position: 0,
       },
       {
@@ -361,6 +383,7 @@ test('keeps archived and unavailable occurrences visible and removable', async (
         name: 'missing stew',
         isArchived: false,
         isAvailable: false,
+        mealType: 'dinner',
         position: 1,
       },
     ],

@@ -30,6 +30,51 @@ public sealed class MealPlannerPersistenceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Lunch_and_dinner_occurrences_move_across_meal_types()
+    {
+        var ownerId = Guid.CreateVersion7();
+        var recipeId = Guid.CreateVersion7();
+        var date = new DateOnly(2026, 1, 4);
+        await using (var db = CreateContext())
+        {
+            db.Users.Add(CreateUser(ownerId));
+            db.Recipes.Add(new Recipe
+            {
+                Id = recipeId,
+                OwnerUserId = ownerId,
+                Name = "Tomato Soup",
+                NormalizedName = "tomato soup",
+                CreatedAtUtc = DateTime.UtcNow,
+                UpdatedAtUtc = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var planner = new MealPlannerService(
+            new TestDbContextFactory(_options),
+            new TestCurrentUser(ownerId),
+            TimeProvider.System);
+        var lunch = await planner.AddRecipeAsync(
+            date,
+            new AddMealPlanRecipeRequest(recipeId, MealPlanMealType.Lunch, null),
+            CancellationToken.None);
+        lunch.Status.Should().Be(StatusCodes.Status200OK);
+        lunch.Result!.Occurrences.Single().MealType.Should().Be(MealPlanMealType.Lunch);
+
+        var moved = await planner.MoveRecipeAsync(
+            new MoveMealPlanRecipeRequest(
+                lunch.Result.Occurrences.Single().Id,
+                date,
+                MealPlanMealType.Dinner,
+                lunch.Result.Version,
+                lunch.Result.Version),
+            CancellationToken.None);
+
+        moved.Status.Should().Be(StatusCodes.Status200OK);
+        moved.Result!.Days.Single().Occurrences.Single().MealType.Should().Be(MealPlanMealType.Dinner);
+    }
+
+    [Fact]
     public async Task Move_snapshot_and_selected_week_grocery_clear_preserve_unrelated_data()
     {
         var ownerId = Guid.CreateVersion7();
@@ -57,14 +102,19 @@ public sealed class MealPlannerPersistenceTests : IAsyncLifetime
             new TestCurrentUser(ownerId),
             TimeProvider.System);
         var added = await planner.AddRecipeAsync(
-            sourceDate, new AddMealPlanRecipeRequest(recipeId, null), CancellationToken.None);
+            sourceDate, new AddMealPlanRecipeRequest(recipeId, MealPlanMealType.Dinner, null), CancellationToken.None);
         added.Status.Should().Be(StatusCodes.Status200OK);
         var occurrence = added.Result!.Occurrences.Single();
 
         var note = await planner.UpdateNoteAsync(
             targetDate, new UpdateMealPlanNoteRequest("Keep this note", null), CancellationToken.None);
         var moved = await planner.MoveRecipeAsync(
-            new MoveMealPlanRecipeRequest(occurrence.Id, targetDate, added.Result.Version, note.Result!.Version),
+            new MoveMealPlanRecipeRequest(
+                occurrence.Id,
+                targetDate,
+                MealPlanMealType.Dinner,
+                added.Result.Version,
+                note.Result!.Version),
             CancellationToken.None);
         moved.Status.Should().Be(StatusCodes.Status200OK);
         moved.Result!.Days.Single(day => day.Date == targetDate).Occurrences.Single().Id.Should().Be(occurrence.Id);
@@ -72,7 +122,9 @@ public sealed class MealPlannerPersistenceTests : IAsyncLifetime
         moved.Result.Days.Single(day => day.Date == targetDate).Note.Should().Be("Keep this note");
         var targetDay = moved.Result.Days.Single(day => day.Date == targetDate);
         var repeated = await planner.AddRecipeAsync(
-            targetDate, new AddMealPlanRecipeRequest(recipeId, targetDay.Version), CancellationToken.None);
+            targetDate,
+            new AddMealPlanRecipeRequest(recipeId, MealPlanMealType.Dinner, targetDay.Version),
+            CancellationToken.None);
         var repeatedOccurrence = repeated.Result!.Occurrences.Single(item => item.Id != occurrence.Id);
         var sameDaySwap = await planner.SwapRecipesAsync(
             new SwapMealPlanRecipesRequest(

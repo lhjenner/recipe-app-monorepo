@@ -11,6 +11,12 @@ public enum MealPlannerWeekday
     Saturday = 6
 }
 
+public enum MealPlanMealType
+{
+    Lunch = 0,
+    Dinner = 1
+}
+
 public sealed class MealPlannerPreference
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();

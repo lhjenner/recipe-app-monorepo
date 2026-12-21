@@ -24,7 +24,8 @@ test('shows distinct card borders in both themes and layouts', async ({ page }) 
   const today = cards.filter({ has: page.locator('time[datetime="2026-12-19"]') });
   const otherDay = cards.filter({ has: page.locator('time[datetime="2026-12-20"]') });
   const weekStart = page.getByLabel('Week starts on');
-  const emptyDinner = today.locator('.meal-planner-empty-dinner');
+  const dinnerSection = today.getByRole('region', { name: 'Dinner' });
+  const emptyDinner = dinnerSection.locator('.meal-planner-empty-dinner');
   const noDinner = emptyDinner.getByText('No dinner planned');
   const addDinner = emptyDinner.getByRole('button', { name: 'Add dinner recipe' });
   const noNote = today.locator('.meal-planner-note > .meal-planner-empty');

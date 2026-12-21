@@ -40,7 +40,12 @@ public sealed partial class MealPlannerService
                 DayId = day.Id,
                 RecipeId = recipe.Id,
                 LastKnownRecipeName = recipe.Name,
-                Position = day.Occurrences.Count == 0 ? 0 : day.Occurrences.Max(item => item.Position) + 1,
+                MealType = request.MealType,
+                Position = day.Occurrences
+                    .Where(item => item.MealType == request.MealType)
+                    .Select(item => item.Position)
+                    .DefaultIfEmpty(-1)
+                    .Max() + 1,
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now
             });
@@ -76,7 +81,8 @@ public sealed partial class MealPlannerService
                 return (null, StatusCodes.Status404NotFound);
             if (!CheckDayVersion(sourceDay, request.SourceVersion))
                 return (null, StatusCodes.Status409Conflict);
-            if (sourceDay.Date == request.TargetDate)
+            if (sourceDay.Date == request.TargetDate
+                && occurrence.MealType == request.TargetMealType)
                 return (await ReadRangeAsync(db, request.TargetDate, request.TargetDate, cancellationToken),
                     StatusCodes.Status200OK);
 
@@ -85,19 +91,26 @@ public sealed partial class MealPlannerService
                     cancellationToken);
             if (!CheckDayVersion(targetDay, request.TargetVersion))
                 return (null, StatusCodes.Status409Conflict);
-            if (targetDay is not null && targetDay.Occurrences.Count != 0)
+            if (targetDay is not null
+                && targetDay.Occurrences.Any(item => item.MealType == request.TargetMealType))
                 return (null, StatusCodes.Status409Conflict);
 
+            if (sourceDay.Date == request.TargetDate)
+                targetDay = sourceDay;
             targetDay ??= NewDay(request.TargetDate);
             if (db.Entry(targetDay).State == EntityState.Detached)
                 db.MealPlanDays.Add(targetDay);
 
             sourceDay.Occurrences.Remove(occurrence);
-            var remaining = sourceDay.Occurrences.OrderBy(item => item.Position).ToArray();
+            var remaining = sourceDay.Occurrences
+                .Where(item => item.MealType == occurrence.MealType)
+                .OrderBy(item => item.Position)
+                .ToArray();
             for (var index = 0; index < remaining.Length; index++)
                 remaining[index].Position = -(index + 1);
             occurrence.DayId = targetDay.Id;
             occurrence.Day = targetDay;
+            occurrence.MealType = request.TargetMealType;
             occurrence.Position = 0;
             occurrence.UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
             targetDay.Occurrences.Add(occurrence);
@@ -146,6 +159,7 @@ public sealed partial class MealPlannerService
 
             db.MealPlanRecipeOccurrences.Remove(occurrence);
             var remaining = day.Occurrences.Where(item => item.Id != occurrence.Id)
+                .Where(item => item.MealType == occurrence.MealType)
                 .OrderBy(item => item.Position)
                 .ToArray();
             for (var index = 0; index < remaining.Length; index++)

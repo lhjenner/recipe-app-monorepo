@@ -18,6 +18,7 @@ public sealed record MealPlanRecipeOccurrenceResponse(
     string Name,
     bool IsArchived,
     bool IsAvailable,
+    MealPlanMealType MealType,
     int Position);
 
 public sealed record MealPlanDayResponse(
@@ -48,7 +49,10 @@ public sealed record MealPlannerClearPreviewResponse(
 public sealed record MealPlanDayVersionRequest(DateOnly Date, uint? Version);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record AddMealPlanRecipeRequest(Guid RecipeId, uint? ExpectedVersion);
+public sealed record AddMealPlanRecipeRequest(
+    Guid RecipeId,
+    MealPlanMealType MealType = MealPlanMealType.Dinner,
+    uint? ExpectedVersion = null);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record RemoveMealPlanRecipeRequest(Guid OccurrenceId, uint? ExpectedVersion);
@@ -74,8 +78,9 @@ public sealed record SwapMealPlanRecipesRequest(
 public sealed record MoveMealPlanRecipeRequest(
     Guid OccurrenceId,
     DateOnly TargetDate,
-    uint? SourceVersion,
-    uint? TargetVersion);
+    MealPlanMealType TargetMealType = MealPlanMealType.Dinner,
+    uint? SourceVersion = null,
+    uint? TargetVersion = null);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SwapMealPlanNotesRequest(

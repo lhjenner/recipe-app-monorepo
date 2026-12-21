@@ -5,7 +5,7 @@
 - Status: Draft; confirmed product decisions and recommendations requiring review are distinguished below.
 - Epic: [#123 - Meal Planner](https://github.com/lhjenner/recipe-app-monorepo/issues/123).
 - Implementation stories: [#126 (S1)](https://github.com/lhjenner/recipe-app-monorepo/issues/126), [#125 (S2)](https://github.com/lhjenner/recipe-app-monorepo/issues/125), [#124 (S3)](https://github.com/lhjenner/recipe-app-monorepo/issues/124), [#127 (S4)](https://github.com/lhjenner/recipe-app-monorepo/issues/127), [#128 (S5)](https://github.com/lhjenner/recipe-app-monorepo/issues/128), and [#132 (S6 - Lunch planning)](https://github.com/lhjenner/recipe-app-monorepo/issues/132). All are native sub-issues of #123 and are included in the Recipe App project.
-- Project: [Recipe App](https://github.com/users/lhjenner/projects/1); the epic and all five stories are included.
+- Project: [Recipe App](https://github.com/users/lhjenner/projects/1); the epic and all six stories are included.
 - PRD pull request: [#129 - Add Meal Planner PRD](https://github.com/lhjenner/recipe-app-monorepo/pull/129).
 - Depends on: [PRD01 - Authentication & Login](./01-authentication-and-login.md), [PRD02 - App Shell & Navigation](./02-app-shell-and-navigation.md), [PRD04 - Recipe Foundation & Browsing](./04-recipe-foundation-and-browsing.md), [PRD05 - Grocery List & Purchase History](./05-grocery-list-and-purchase-history.md), and [PRD07 - Recipe Authoring & Editing](./07-recipe-authoring-and-editing.md).
 - Each implementation issue and pull request should link this PRD and identify the acceptance criteria it addresses.
@@ -14,7 +14,7 @@
 
 ## 1. Overview & Problem Statement
 
-Users need to plan dinners by calendar date, see a whole shopping week at a glance, rearrange meals and notes, and add planned recipe ingredients to their ongoing Grocery List. Their shopping day determines which weekday starts the displayed week.
+Users need to plan lunches and dinners by calendar date, see a whole shopping week at a glance, rearrange meals and notes, and add planned recipe ingredients to their ongoing Grocery List. Their shopping day determines which weekday starts the displayed week.
 
 The Meal Planner presents seven ordered day cards. Each date can hold multiple lunch recipes, multiple dinner recipes, and one shared note. Users can swap whole days' contents or swap individual recipes or notes while the calendar dates remain fixed. Plans persist for the signed-in user and remain associated with their dates even if their preferred week-start day changes.
 
@@ -70,10 +70,10 @@ The Meal Planner presents seven ordered day cards. Each date can hold multiple l
 | D2 | The week starts on Saturday by default. Users can choose another weekday in the first release; existing meals and notes stay on their calendar dates. |
 | D3 | Each date has separate lunch and dinner collections, each with any number of selected recipe occurrences, and one note shared by the date. The same recipe may appear more than once in either collection or across dates. Notes have no product-defined length limit for now. |
 | D4 | An empty lunch or dinner area has a clickable placeholder for adding an existing recipe. Each planned recipe shows its name, a small photo thumbnail, and unobtrusive add-to-Grocery-List and remove-from-planner buttons. |
-| D5 | Dragging a day container onto another day swaps the two days' entire recipe collections and notes. Dates and weekday headers remain in order. |
-| D6 | Dragging an individual recipe onto another recipe swaps those occurrences only; dragging a note onto another note swaps those notes only. Other contents remain in place. |
+| D5 | Dragging a day container onto another day swaps the two days' entire Lunch and Dinner recipe collections and notes. Dates and weekday headers remain in order. |
+| D6 | Dragging an individual Lunch or Dinner recipe onto another recipe swaps those occurrences and meal placements only; dragging a note onto another note swaps those notes only. Other contents remain in place. |
 | D7 | Clear requires confirmation and removes recipes and notes from the selected week only. If linked Grocery List contributions exist, the user may explicitly choose to remove only contributions from planner occurrences in that selected week or leave them. |
-| D8 | Add every recipe from the selected week to the Grocery List at full recipe quantity for each occurrence. Honor existing repeat-recipe prompts; there is no separate bulk-add confirmation. |
+| D8 | Add every Lunch and Dinner recipe from the selected week to the Grocery List at full recipe quantity for each occurrence, in date order with Lunch before Dinner. Honor existing repeat-recipe prompts; there is no separate bulk-add confirmation. |
 | D9 | Use New Zealand time (`Pacific/Auckland`) for today. Highlight today's card and update the highlight and automatic collapse defaults at Auckland midnight. |
 | D10 | Desktop has three cards in each of the first two rows and one in the third. If today is in the second row, the first row defaults collapsed; if in the third, the first two default collapsed. On mobile, cards stack vertically and days before today default collapsed. |
 | D11 | Cards are expandable/collapsible. Desktop cards in a row expand or collapse together, while each card shows its own accordion chevron. Mobile cards operate individually. |
@@ -95,7 +95,7 @@ The Meal Planner presents seven ordered day cards. Each date can hold multiple l
 |---|---|
 | P1 | Dropping a recipe onto an empty lunch or dinner area moves that occurrence there, including across meal types; dropping a note onto an empty note area moves the note. The source becomes empty. Recipes can also be swapped with another recipe occurrence on the same day, including across meal types. |
 | P5 | Each planned occurrence has a stable ID and last-known recipe name. Show the latest available recipe name/photo; if unavailable, keep a clearly marked, removable occurrence using its last-known name and explain that Grocery List addition is unavailable. Do not imply inaccessible recipe details can be retrieved. |
-| P6 | Process selected-week grocery additions one occurrence at a time in visible day/recipe order, reusing existing review and repeat-add flows without an extra overall confirmation. Allow skipping an occurrence and report added, skipped, and failed outcomes individually while continuing. |
+| P6 | Process selected-week grocery additions one occurrence at a time in visible date order, with Lunch before Dinner within each date and recipes in visible order, reusing existing review and repeat-add flows without an extra overall confirmation. Allow skipping an occurrence and report added, skipped, and failed outcomes individually while continuing. |
 | P7 | Clearing a week first identifies Grocery List contributions attributable to the selected week's planned recipe occurrences. If any exist, inform the user and offer to remove those contributions or leave them. Removing them affects only those occurrence-attributed contributions; contributions from other weeks or other sources remain. Canceling leaves planner and Grocery List unchanged. |
 | P8 | Expansion state is transient UI state, not a cross-device preference. Show a note indicator even when its card is collapsed. This is the initial behavior and may be revisited after the UI is available for review. |
 
@@ -103,7 +103,7 @@ The Meal Planner presents seven ordered day cards. Each date can hold multiple l
 
 - As a user, I want to choose a week and my shopping-day start so that the planner matches my shopping routine.
 - As a user, I want to see today's lunch, dinner, and note highlighted so that I can quickly find what matters now.
-- As a user, I want multiple dinner recipes per day so that I can plan a main and dessert.
+- As a user, I want multiple lunch and dinner recipes per day so that I can plan each meal collection.
 - As a user, I want to plan lunch recipes separately from dinner so that I can see both meals for each date.
 - As a user, I want to add a daily note so that I can record information unrelated to any one recipe.
 - As a user, I want to swap whole days or individual recipes and notes so that I can change plans without re-entering them.
@@ -191,7 +191,7 @@ Test Type: Unit includes frontend/backend unit tests, BDD means Reqnroll API sce
 | AC-16 | The selected week has planner entries and some occurrence-attributed Grocery List contributions; another week or source also has grocery contributions | The user clears the week and chooses whether to remove matching Grocery List contributions | The user is informed; remove affects only contributions attributed to occurrences in the selected week, leave preserves Grocery List data, and cancel/failure changes neither planner nor Grocery List | BDD, E2E |
 | AC-17 | A planned active recipe with eligible ingredients | The user adds it to the Grocery List | The existing preview/review and addition rules apply; the planned occurrence remains in place | BDD, E2E |
 | AC-18 | A selected week contains repeated lunch or dinner recipe occurrences | The user adds the week and accepts applicable repeat prompts | Each occurrence produces one unscaled addition in visible date order, with lunch before dinner for each date, subject to existing eligibility and consolidation; no separate overall confirmation is shown | BDD, E2E |
-| AC-19 | A bulk operation includes successful, skipped, and unavailable occurrences | The operation completes or resumes safely | It processes visible day/recipe order, identifies each outcome, retains successful grocery additions, and does not duplicate them on retry (P6) | BDD, E2E |
+| AC-19 | A bulk operation includes successful, skipped, and unavailable Lunch or Dinner occurrences | The operation completes or resumes safely | It processes visible date order with Lunch before Dinner and visible recipe order within each meal, identifies each outcome, retains successful grocery additions, and does not duplicate them on retry (P6) | BDD, E2E |
 | AC-20 | A planned recipe is archived or unavailable | The planner is viewed and grocery addition is attempted | The entry remains identifiable and removable, archive state is indicated when known, and failure shows a reason and appropriate recovery suggestion when available (P5) | BDD, E2E |
 | AC-21 | A write fails or the network is unavailable | The user makes a planner change | The UI reports failure, does not present it as saved, and preserves recoverable user input | Unit, E2E |
 | AC-22 | Two authenticated users | Either reads or mutates planner content | Only that user's preference and plans are accessible; inaccessible resources are not disclosed | BDD |
