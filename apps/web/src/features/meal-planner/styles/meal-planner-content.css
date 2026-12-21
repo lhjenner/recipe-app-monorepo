@@ -28,7 +28,8 @@
 
 .meal-planner-empty,
 .meal-planner-card-content li,
-.meal-planner-card-content p {
+.meal-planner-card-content p,
+.meal-planner-note > .warning-banner {
   overflow-wrap: anywhere;
 }
 
@@ -183,8 +184,9 @@
   grid-template-columns: minmax(0, 1fr) 44px;
   gap: 8px;
   margin-top: 16px;
-  padding-top: 12px;
+  padding: 12px 8px 8px;
   border-top: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
 }
 
 .meal-planner-note > h3 {

@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { mockAuthApi } from '../support/mockAuthApi.ts';
 
 const start = '2026-12-19';
@@ -350,6 +350,52 @@ for (const viewport of [{ width: 1280, height: 1400 }, { width: 390, height: 120
   }
 }
 
+async function expectNoteDropzoneSpacing(note: Locator) {
+  const box = (await note.boundingBox())!;
+  const heading = (await note.getByRole('heading', { name: 'Note' }).boundingBox())!;
+  const handle = (await note.getByRole('button', { name: 'Drag day note' }).boundingBox())!;
+  expect(heading.x - box.x).toBeGreaterThanOrEqual(8);
+  expect(box.x + box.width - handle.x - handle.width).toBeGreaterThanOrEqual(8);
+  for (const button of await note.getByRole('button').all()) {
+    const bounds = (await button.boundingBox())!;
+    expect(bounds.x - box.x).toBeGreaterThanOrEqual(8);
+    expect(box.x + box.width - bounds.x - bounds.width).toBeGreaterThanOrEqual(8);
+    expect(box.y + box.height - bounds.y - bounds.height).toBeGreaterThanOrEqual(8);
+  }
+}
+
+for (const width of [1280, 390]) {
+  test(`collapsed day cards have flush headers at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1200 });
+    await page.clock.setFixedTime(new Date('2026-12-22T00:00:00Z'));
+    await installApiMocks(page, { seedDays: [
+      { date: start, note: 'Saturday note' },
+      { date: '2026-12-21', note: 'Monday note' },
+    ] });
+    await page.goto('/meal-planner');
+    const cards = page.getByRole('article');
+    await expect(cards).toHaveCount(7);
+    for (const card of await cards.all()) {
+      const header = card.locator('.meal-planner-card-header');
+      if (await header.getAttribute('aria-expanded') === 'true') await header.click();
+    }
+
+    for (const card of await cards.all()) {
+      const header = card.locator('.meal-planner-card-header');
+      await expect(header).toHaveAttribute('aria-expanded', 'false');
+      await expect(card.locator('[aria-label="Has note"]')).toHaveCount(0);
+      const cardBox = (await card.boundingBox())!;
+      const headerBox = (await header.boundingBox())!;
+      const bottomBorder = await card.evaluate((element) => parseFloat(getComputedStyle(element).borderBottomWidth));
+      expect(cardBox.y + cardBox.height - headerBox.y - headerBox.height).toBeCloseTo(bottomBorder, 1);
+    }
+
+    const saturday = cards.filter({ has: page.locator(`time[datetime="${start}"]`) });
+    await saturday.getByRole('button', { name: 'Expand the Saturday card' }).click();
+    await expect(saturday.getByText('Saturday note')).toBeVisible();
+  });
+}
+
 test('highlights valid planner drop targets while dragging', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1400 });
   await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
@@ -412,6 +458,8 @@ test('highlights valid planner drop targets while dragging', async ({ page }) =>
   await dragOver(noteHandle!, noteBox!);
   await expect(targetNote).toHaveAttribute('data-drop-indicator', 'target');
   await expect(targetNote).toHaveCSS('box-shadow', /inset/);
+  await expectNoteDropzoneSpacing(targetNote);
+  expect((await targetNote.boundingBox())!.height).toBeCloseTo(noteBox!.height, 0);
   await page.mouse.move(5, 5);
   await page.mouse.up();
   await expect(targetNote).not.toHaveAttribute('data-drop-indicator');
@@ -566,6 +614,54 @@ test('moves a planned recipe with its mobile touch handle and cancels safely', a
   await expect(lunch.getByText('Noodle Soup')).toBeVisible();
 });
 
+test('highlights saved notes with the shared warning banner style', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1400 });
+  await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
+  const text = `Remember the picnic ${'x'.repeat(180)}`;
+  await installApiMocks(page, { seedDays: [{ date: start, note: text }] });
+  await page.goto('/meal-planner');
+  const saturday = page.getByRole('article').filter({ has: page.locator(`time[datetime="${start}"]`) });
+  const sunday = page.getByRole('article').filter({ has: page.locator('time[datetime="2026-12-20"]') });
+  const note = saturday.getByRole('region', { name: 'Day note' });
+  const banner = note.getByText(text);
+  const emptyNote = sunday.getByRole('region', { name: 'Day note' });
+  await expect(banner).toHaveClass(/warning-banner/);
+  await expect(emptyNote.locator('.warning-banner')).toHaveCount(0);
+  expect(await banner.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((value) => document.documentElement.setAttribute('data-theme', value), theme);
+    const expected = await page.evaluate(() => {
+      const sample = document.createElement('div');
+      sample.className = 'warning-banner';
+      document.body.appendChild(sample);
+      const style = getComputedStyle(sample);
+      const result = {
+        background: style.backgroundColor,
+        border: style.borderTopColor,
+        color: style.color,
+      };
+      sample.remove();
+      return result;
+    });
+    await expect(banner).toHaveCSS('background-color', expected.background);
+    await expect(banner).toHaveCSS('border-top-color', expected.border);
+    await expect(banner).toHaveCSS('color', expected.color);
+  }
+
+  await page.setViewportSize({ width: 320, height: 1400 });
+  expect(await banner.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect(await note.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await note.getByRole('button', { name: 'Edit note' }).click();
+  await expect(note.locator('.warning-banner')).toHaveCount(0);
+  await expect(note.getByRole('textbox', { name: 'Note' })).toHaveValue(text);
+  await note.getByRole('button', { name: 'Cancel' }).click();
+  await expect(banner).toHaveClass(/warning-banner/);
+  await note.getByRole('button', { name: 'Remove note' }).click();
+  await expect(note.getByText('No note')).toBeVisible();
+  await expect(note.locator('.warning-banner')).toHaveCount(0);
+});
+
 test('moves a note with its mobile touch handle and cancels safely', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 1800 });
   await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
@@ -598,6 +694,9 @@ test('moves a note with its mobile touch handle and cancels safely', async ({ pa
   await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
   await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
   await expect(targetNote).toHaveAttribute('data-drop-indicator', 'target');
+  await expect(targetNote).toHaveCSS('box-shadow', /inset/);
+  await expectNoteDropzoneSpacing(targetNote);
+  expect((await targetNote.boundingBox())!.height).toBeCloseTo(targetBox.height, 0);
   await client.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
   await expect(targetNote).not.toHaveAttribute('data-drop-indicator');
   expect(requests).toHaveLength(0);
@@ -794,7 +893,7 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   const desktopNoteHandle = (await noteHandle.boundingBox())!;
   expect(desktopNoteHandle.width).toBe(44);
   expect(desktopNoteHandle.height).toBeGreaterThanOrEqual(44);
-  expect(desktopNoteHandle.x + desktopNoteHandle.width).toBeCloseTo(desktopNote.x + desktopNote.width, 0);
+  expect(desktopNoteHandle.x + desktopNoteHandle.width).toBeCloseTo(desktopNote.x + desktopNote.width - 8, 0);
   expect(desktopNoteHandle.y).toBeCloseTo(desktopNote.y + 13, 0);
   await expect(noteHandle).toHaveCSS('background-color', await recipeHandle.evaluate(
     (element) => getComputedStyle(element).backgroundColor,
@@ -815,7 +914,7 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   const mobileEditNote = (await editNote.boundingBox())!;
   const mobileNote = (await dayNote.boundingBox())!;
   const mobileNoteHandle = (await noteHandle.boundingBox())!;
-  expect(mobileNoteHandle.x + mobileNoteHandle.width).toBeCloseTo(mobileNote.x + mobileNote.width, 0);
+  expect(mobileNoteHandle.x + mobileNoteHandle.width).toBeCloseTo(mobileNote.x + mobileNote.width - 8, 0);
   expect(mobileNoteHandle.y).toBeCloseTo(mobileNote.y + 13, 0);
   const mobileRemoveNote = (await removeNote.boundingBox())!;
   const mobileNoteActions = (await dayNote.locator('.meal-planner-note-actions').boundingBox())!;
@@ -836,8 +935,9 @@ test('adds repeated dinners, attributes grocery demand, and preserves a failed n
   await expect(tuesday.locator('.meal-planner-recipe-name')).toHaveCount(0);
   await expect(saturday.locator('[aria-label="Has note"]')).toHaveCount(0);
   await saturday.getByRole('button', { name: 'Collapse the Saturday card' }).click();
-  await expect(saturday.locator('[aria-label="Has note"]')).toBeVisible();
+  await expect(saturday.locator('[aria-label="Has note"]')).toHaveCount(0);
   await saturday.getByRole('button', { name: 'Expand the Saturday card' }).click();
+  await expect(saturday.getByText(note)).toBeVisible();
   await recipeImageLink.click();
   await expect(page).toHaveURL(new RegExp(`/recipes/${recipeId}$`));
   await expect(page.getByRole('heading', { name: 'Tomato Soup' })).toBeVisible();

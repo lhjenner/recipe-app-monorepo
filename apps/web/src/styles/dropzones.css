@@ -47,19 +47,7 @@
 .drop-zone-container[data-drop-indicator] > .drop-zone {
   border-color: var(--color-link);
   background: color-mix(in srgb, var(--color-link) 15%, var(--color-surface));
-}
-
-.drop-zone[data-drop-indicator='target'],
-.drop-zone-container[data-drop-indicator] > .drop-zone {
   box-shadow: inset 0 0 0 2px var(--color-link);
-}
-
-.drop-zone[data-drop-indicator='before'] {
-  box-shadow: inset 0 2px 0 var(--color-link);
-}
-
-.drop-zone[data-drop-indicator='after'] {
-  box-shadow: inset 0 -2px 0 var(--color-link);
 }
 
 .drop-zone[data-drop-complete],

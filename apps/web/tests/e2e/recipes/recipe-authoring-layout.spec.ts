@@ -264,8 +264,8 @@ test('lays out step ingredients and instructions for desktop and mobile', async 
     const header = await bounds(step.locator('summary'));
     expect(left.x).toBeLessThan(right.x);
     expect(left.width).toBeCloseTo(right.width, 0);
-    expect(left.x).toBeCloseTo(header.x, 1);
-    expect(right.x + right.width).toBeCloseTo(header.x + header.width, 1);
+    expect(left.x - header.x).toBeCloseTo(12, 1);
+    expect(header.x + header.width - right.x - right.width).toBeCloseTo(12, 1);
     expect(Math.abs(left.y - right.y)).toBeLessThan(50);
     const [ingredientBox, quantityBox, unitBox, notesBox] = await Promise.all(
       [ingredient, quantity, unit, notes].map(bounds),
@@ -435,8 +435,8 @@ test('mobile fields and item containers align with the accordion header', async 
     expect(headerBox).not.toBeNull();
     expect(panelBox).not.toBeNull();
     expect(textBox).not.toBeNull();
-    expect(textBox!.x).toBeCloseTo(headerBox!.x, 1);
-    expect(textBox!.width).toBeCloseTo(headerBox!.width, 1);
+    expect(textBox!.x - headerBox!.x).toBeCloseTo(12, 1);
+    expect(headerBox!.width - textBox!.width).toBeCloseTo(24, 1);
     for (const [index, item] of (await items.all()).entries()) {
       const itemBox = await item.boundingBox();
       const field = index === 0
@@ -489,9 +489,9 @@ test('aligns desktop instructions with the first heading field', async ({ page }
     expect(instructions).not.toBeNull();
     expect(header).not.toBeNull();
     expect(ingredientColumn).not.toBeNull();
-    expect(heading!.x).toBeCloseTo(header!.x, 1);
+    expect(heading!.x - header!.x).toBeCloseTo(12, 1);
     expect(heading!.width).toBeCloseTo(ingredientColumn!.width, 1);
-    expect(instructions!.x + instructions!.width).toBeCloseTo(header!.x + header!.width, 1);
+    expect(header!.x + header!.width - instructions!.x - instructions!.width).toBeCloseTo(12, 1);
     expect(instructions!.y).toBeCloseTo(heading!.y, 1);
   }
 });
@@ -1243,7 +1243,7 @@ test('highlights item insertion and confirms a mouse drop', async ({ page }) => 
   await expect(items.nth(1)).toHaveAttribute('data-drop-indicator', 'after');
   await expect(items.nth(1)).not.toHaveCSS('box-shadow', 'none');
   await expect(items.nth(1)).toHaveCSS('border-radius', '6px');
-  await expect(items.nth(1)).toHaveCSS('box-shadow', /0px -2px 0px 0px.*inset/);
+  await expect(items.nth(1)).toHaveCSS('box-shadow', /0px 0px 0px 2px.*inset/);
   expect(await items.nth(1).evaluate((element) => getComputedStyle(element, '::after').content)).toBe('none');
   await page.mouse.up();
 
@@ -1300,7 +1300,7 @@ test('moves an item before another and into an empty Step only through its Item 
   await page.mouse.move(destination!.x + destination!.width / 2, destination!.y + 5, { steps: 10 });
   await page.mouse.move(destination!.x + destination!.width / 2, destination!.y + 5);
   await expect(steps.nth(1).locator('.recipe-authoring-item')).toHaveAttribute('data-drop-indicator', 'before');
-  await expect(steps.nth(1).locator('.recipe-authoring-item')).toHaveCSS('box-shadow', /0px 2px 0px 0px.*inset/);
+  await expect(steps.nth(1).locator('.recipe-authoring-item')).toHaveCSS('box-shadow', /0px 0px 0px 2px.*inset/);
   await page.mouse.up();
   const items = steps.nth(1).locator('.recipe-authoring-item');
   await expect(items.nth(0).getByRole('combobox', { name: /Ingredient for item/ })).toHaveValue('Apple');
@@ -1336,6 +1336,7 @@ test('moves an item before another and into an empty Step only through its Item 
   await page.mouse.move(dropArea!.x + dropArea!.width / 2, dropArea!.y + dropArea!.height / 2, { steps: 10 });
   await page.mouse.move(dropArea!.x + dropArea!.width / 2, dropArea!.y + dropArea!.height / 2);
   await expect(emptyDropArea).toHaveAttribute('data-drop-indicator', 'empty');
+  await expect(emptyDropArea).toHaveCSS('box-shadow', /0px 0px 0px 2px.*inset/);
   await page.mouse.up();
   await expect(steps.first().getByRole('combobox', { name: /Ingredient for item/ })).toHaveValue('Apple');
   await expect(steps.first().locator('.recipe-authoring-item')).toHaveAttribute('data-drop-complete', 'true');
@@ -1366,6 +1367,14 @@ test('highlights step targets and clears the highlight when dragging away', asyn
   await page.mouse.move(target!.x + target!.width / 2, target!.y + target!.height / 2);
   await expect(page.locator('html')).toHaveAttribute('data-test-drag-image', /recipe-authoring-step-container/);
   await expect(steps.nth(1)).toHaveAttribute('data-drop-indicator', 'step');
+  await expect(steps.nth(1).locator('.recipe-authoring-step')).toHaveCSS(
+    'box-shadow', /0px 0px 0px 2px.*inset/,
+  );
+  const stepBox = (await steps.nth(1).locator('.recipe-authoring-step').boundingBox())!;
+  const headingBox = (await steps.nth(1).locator('.recipe-authoring-step-ingredients > strong').boundingBox())!;
+  const instructionsBox = (await steps.nth(1).getByLabel('Instructions').boundingBox())!;
+  expect(headingBox.x - stepBox.x).toBeGreaterThanOrEqual(12);
+  expect(stepBox.x + stepBox.width - instructionsBox.x - instructionsBox.width).toBeGreaterThanOrEqual(12);
   await page.mouse.move(5, 5);
   await expect(page.locator('[data-drop-indicator]')).toHaveCount(0);
   await page.mouse.move(target!.x + target!.width / 2, target!.y + target!.height / 2, { steps: 10 });
@@ -1381,6 +1390,7 @@ test('shows touch drop feedback and clears it when the gesture is cancelled', as
   await page.setViewportSize({ width: 375, height: 1000 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await setupEditor(page);
+  await page.evaluate(() => document.fonts.ready);
   const items = page.locator('.recipe-authoring-steps .recipe-authoring-item');
   await items.first().getByRole('combobox', { name: /Ingredient for item/ }).fill('Apple');
   await items.first().getByLabel('Quantity').fill('2');
@@ -1446,7 +1456,6 @@ test('mobile Step dragging follows the pointer and releases cleanly', async ({ p
   await steps.first().getByRole('button', { name: 'Add step', exact: true }).click();
   await steps.nth(1).getByLabel('Instructions').fill('Second');
   await steps.first().locator('summary').click();
-  await steps.nth(1).locator('summary').click();
   await steps.nth(1).scrollIntoViewIfNeeded();
   const source = await steps.first().getByRole('button', { name: 'Drag Step 1' }).boundingBox();
   const destination = await steps.nth(1).locator('summary').boundingBox();
@@ -1460,6 +1469,11 @@ test('mobile Step dragging follows the pointer and releases cleanly', async ({ p
   await expect(steps.first()).toHaveAttribute('data-dragging', 'true');
   await page.mouse.move(destination!.x + destination!.width / 2, destination!.y + destination!.height / 2, { steps: 10 });
   await expect(steps.nth(1)).toHaveAttribute('data-drop-indicator', 'step');
+  const stepBox = (await steps.nth(1).locator('.recipe-authoring-step').boundingBox())!;
+  const headingBox = (await steps.nth(1).locator('.recipe-authoring-step-ingredients > strong').boundingBox())!;
+  const instructionsBox = (await steps.nth(1).getByLabel('Instructions').boundingBox())!;
+  expect(headingBox.x - stepBox.x).toBeGreaterThanOrEqual(12);
+  expect(stepBox.x + stepBox.width - instructionsBox.x - instructionsBox.width).toBeGreaterThanOrEqual(12);
   await page.mouse.up();
   await expect(steps.first().getByLabel('Instructions')).toHaveValue('Second');
   await expect(steps.nth(1).getByLabel('Instructions')).toHaveValue('First');

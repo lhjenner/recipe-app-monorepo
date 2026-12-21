@@ -91,6 +91,10 @@
   background: var(--color-info-surface);
 }
 
+.meal-planner-card:has(> .meal-planner-card-header[aria-expanded='false']) {
+  align-self: start;
+}
+
 .meal-planner-card-header {
   display: flex;
   width: 100%;
@@ -106,6 +110,10 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+.meal-planner-card-header[aria-expanded='false'] {
+  border-radius: 6px;
 }
 
 .meal-planner-weekday {
@@ -130,12 +138,6 @@
   z-index: 2;
   top: 8px;
   left: 8px;
-}
-
-.meal-planner-note-indicator {
-  display: inline-block;
-  margin: 0 12px 8px;
-  font-weight: 700;
 }
 
 .meal-planner-error {

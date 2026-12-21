@@ -44,7 +44,7 @@ export default function MealPlanNote({ date, note, version, onSave, onDragStart 
         >
           ⋮⋮
         </button>
-        {note ? <p>{note}</p> : <p className="meal-planner-empty">No note</p>}
+        {note ? <div className="warning-banner">{note}</div> : <p className="meal-planner-empty">No note</p>}
         {note ? (
           <div className="meal-planner-note-actions">
             <button
