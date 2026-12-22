@@ -75,7 +75,7 @@ function ConfirmDialog({
     >
       <div className="confirm-dialog-body">
         <h2 id={titleId} className="confirm-dialog-title">{title}</h2>
-        {message && <p id={messageId} className="confirm-dialog-message">{message}</p>}
+        {message && <div id={messageId} className="confirm-dialog-message">{message}</div>}
         <div className="confirm-dialog-actions">
           {confirmButton}
           {cancelButton}

@@ -21,6 +21,11 @@
   margin-left: auto;
 }
 
+.meal-planner-bulk-add-control {
+  display: flex;
+  align-items: end;
+}
+
 .meal-planner-field {
   flex-direction: column;
   gap: 4px;
@@ -188,6 +193,17 @@
     gap: 8px;
     order: 1;
     margin-left: 0;
+  }
+  .meal-planner-bulk-add-control {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .meal-planner-week-settings > .meal-planner-clear-week-control {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .meal-planner-bulk-add {
+    width: 100%;
   }
   .meal-planner-range-control {
     order: 2;

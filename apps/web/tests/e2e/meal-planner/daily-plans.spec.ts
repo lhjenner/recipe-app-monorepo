@@ -262,7 +262,7 @@ async function installApiMocks(page: Page, options: MockOptions = {}) {
           countLabel: 'item',
           unresolvedReason: null,
         }],
-        excluded: [],
+        excluded: [{ stepPosition: 0, itemPosition: 1, text: 'water', reason: 'ineligible ingredient' }],
       } });
       return;
     }
@@ -282,6 +282,125 @@ async function installApiMocks(page: Page, options: MockOptions = {}) {
   await mockAuthApi(page, { hasSession: true });
   return { groceryOccurrenceIds, clearRequests, days };
 }
+
+test('highlights an existing grocery recipe in its collapsed header on desktop and mobile', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
+  const occurrenceId = '019a0000-0000-7000-8000-000000000031';
+  await installApiMocks(page, {
+    groceryOccurrenceIds: [occurrenceId],
+    seedDays: [{
+      date: start,
+      occurrences: [{
+        id: occurrenceId, recipeId, name: 'tomato soup', isArchived: false, isAvailable: true,
+        mealType: 'lunch', position: 0,
+      }],
+    }],
+  });
+  await page.goto('/meal-planner');
+  await page.getByRole('button', { name: 'Add all to Grocery List' }).click();
+  const row = page.getByRole('dialog', { name: 'Add Recipes to Grocery List' })
+    .locator('.meal-planner-bulk-add-review-item');
+  const summary = row.locator('summary');
+  const name = summary.getByText('Tomato Soup');
+  const warning = summary.getByText('Already on Grocery List');
+  await expect(warning).toBeVisible();
+  await expect(row.locator('details')).not.toHaveAttribute('open');
+  await expect(summary.locator('svg.lucide-triangle-alert')).toBeVisible();
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [nameBox, warningBox, border] = await Promise.all([
+      name.boundingBox(),
+      warning.boundingBox(),
+      row.evaluate((element) => ({
+        actual: getComputedStyle(element).borderTopColor,
+        expected: getComputedStyle(element).getPropertyValue('--color-information-banner-border').trim(),
+      })),
+    ]);
+    expect(nameBox).not.toBeNull();
+    expect(warningBox).not.toBeNull();
+    expect(warningBox!.y).toBeGreaterThanOrEqual(nameBox!.y + nameBox!.height);
+    expect(border.actual).toBe(await row.evaluate((element) => {
+      const probe = document.createElement('span');
+      probe.style.color = getComputedStyle(element).getPropertyValue('--color-information-banner-border');
+      element.appendChild(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    }));
+    expect(border.expected).not.toBe('');
+  }
+});
+
+test('adds every planned occurrence in date and meal order without another repeat confirmation', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
+  const lunchId = '019a0000-0000-7000-8000-000000000031';
+  const dinnerId = '019a0000-0000-7000-8000-000000000032';
+  const { groceryOccurrenceIds, days } = await installApiMocks(page, {
+    seedDays: [{
+      date: start,
+      occurrences: [
+        {
+          id: dinnerId, recipeId, name: 'tomato soup', isArchived: false, isAvailable: true,
+          mealType: 'dinner', position: 0,
+        },
+        {
+          id: lunchId, recipeId, name: 'tomato soup', isArchived: false, isAvailable: true,
+          mealType: 'lunch', position: 0,
+        },
+      ],
+    }],
+  });
+  await page.goto('/meal-planner');
+
+  await page.getByRole('button', { name: 'Add all to Grocery List' }).click();
+  const review = page.getByRole('dialog', { name: 'Add Recipes to Grocery List' });
+  await expect(review.getByRole('listitem')).toHaveCount(2);
+  const firstAccordion = review.locator('details').first();
+  await expect(firstAccordion).not.toHaveAttribute('open');
+  await firstAccordion.locator('summary').click();
+  const includedIngredient = firstAccordion.locator('.meal-planner-bulk-add-ingredients li');
+  await expect(includedIngredient.locator('.meal-planner-bulk-add-ingredient-name')).toHaveText('Tomato');
+  await expect(includedIngredient.locator('.meal-planner-bulk-add-ingredient-amount')).toHaveText('1 item');
+  await expect(includedIngredient.locator('strong')).toHaveCount(0);
+  await expect(firstAccordion).not.toContainText('water');
+  const firstReviewRow = review.locator('.meal-planner-bulk-add-review-item').first();
+  const amount = includedIngredient.locator('.meal-planner-bulk-add-ingredient-amount');
+  const deleteButton = firstReviewRow.getByRole('button', { name: 'Exclude Tomato Soup from Grocery List' });
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [amountBox, deleteBox, ingredientBox] = await Promise.all([
+      amount.boundingBox(),
+      deleteButton.boundingBox(),
+      includedIngredient.boundingBox(),
+    ]);
+    expect(amountBox).not.toBeNull();
+    expect(deleteBox).not.toBeNull();
+    expect(ingredientBox).not.toBeNull();
+    expect(Math.abs(
+      (amountBox!.x + amountBox!.width) - (deleteBox!.x + deleteBox!.width),
+    )).toBeLessThan(2);
+    expect(ingredientBox!.y).toBeGreaterThan(deleteBox!.y + deleteBox!.height + 4);
+  }
+  await expect(review.getByText('— Repeated in this week')).toBeVisible();
+  await review.getByRole('button', { name: 'Add to Grocery List' }).click();
+
+  const results = page.getByRole('dialog', { name: 'Grocery List results' });
+  await expect(results.getByRole('listitem')).toHaveCount(2);
+  await expect(results.getByRole('img', { name: 'Added to Grocery List' })).toHaveCount(2);
+  const progress = results.getByRole('progressbar', { name: 'Recipe addition progress' });
+  await expect(progress).toHaveAttribute('value', '2');
+  const [progressBox, doneBox] = await Promise.all([
+    progress.boundingBox(),
+    results.getByRole('button', { name: 'Done' }).boundingBox(),
+  ]);
+  expect(progressBox).not.toBeNull();
+  expect(doneBox).not.toBeNull();
+  const progressCenterY = progressBox!.y + progressBox!.height / 2;
+  const doneCenterY = doneBox!.y + doneBox!.height / 2;
+  expect(Math.abs(progressCenterY - doneCenterY)).toBeLessThan(8);
+  expect(groceryOccurrenceIds).toEqual([lunchId, dinnerId]);
+  expect(days.get(start)?.occurrences).toHaveLength(2);
+});
 
 for (const viewport of [{ width: 1280, height: 1400 }, { width: 390, height: 1200 }]) {
   for (const meal of ['lunch', 'dinner'] as const) {
