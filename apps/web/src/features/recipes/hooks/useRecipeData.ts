@@ -3,9 +3,11 @@ import { SESSION_EXPIRED_EVENT } from '../../../shared/services/apiClient';
 import {
   getRecipe,
   getRecipeImage,
+  getRecipeFilterOptions,
   getRecipeList,
   RecipeApiError,
   type RecipeDetail,
+  type RecipeFilterOptions,
   type RecipeList,
 } from '../services/recipesApi';
 
@@ -13,6 +15,10 @@ interface RecipeListParameters {
   search: string;
   page: number;
   pageSize: number;
+  source?: string;
+  tags?: string[];
+  favouritesOnly?: boolean;
+  sort?: 'name-asc' | 'name-desc' | 'date-added-asc' | 'date-added-desc';
 }
 
 interface AsyncData<T> {
@@ -59,15 +65,15 @@ async function loadRecipeList(
 }
 
 export function useRecipeList(parameters: RecipeListParameters): AsyncData<RecipeList> {
-  const { search, page, pageSize } = parameters;
+  const { search, page, pageSize, source, tags, favouritesOnly, sort } = parameters;
   const [result, setResult] = useState<RequestResult<RecipeList> | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
-  const requestKey = JSON.stringify([search, page, pageSize, reloadToken]);
+  const requestKey = JSON.stringify([search, page, pageSize, source, tags, favouritesOnly, sort, reloadToken]);
 
   useEffect(() => {
     const controller = new AbortController();
     const timeout = window.setTimeout(() => {
-      void loadRecipeList({ search, page, pageSize }, controller.signal)
+      void loadRecipeList({ search, page, pageSize, source, tags, favouritesOnly, sort }, controller.signal)
         .then((data) => {
           if (!controller.signal.aborted) {
             setResult({ key: requestKey, data, error: null, status: null });
@@ -89,7 +95,43 @@ export function useRecipeList(parameters: RecipeListParameters): AsyncData<Recip
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [page, pageSize, requestKey, search]);
+  }, [favouritesOnly, page, pageSize, requestKey, search, sort, source, tags]);
+
+  const isCurrentResult = result?.key === requestKey;
+  return {
+    data: isCurrentResult ? result.data : null,
+    isLoading: !isCurrentResult,
+    error: isCurrentResult ? result.error : null,
+    status: isCurrentResult ? result.status : null,
+    reload: () => setReloadToken((token) => token + 1),
+  };
+}
+
+export function useRecipeFilterOptions(): AsyncData<RecipeFilterOptions> {
+  const [result, setResult] = useState<RequestResult<RecipeFilterOptions> | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+  const requestKey = JSON.stringify([reloadToken]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void getRecipeFilterOptions(controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setResult({ key: requestKey, data, error: null, status: null });
+        }
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setResult({
+            key: requestKey,
+            data: null,
+            error: errorMessage(error, 'Unable to load recipe filters. Please try again.'),
+            status: errorStatus(error),
+          });
+        }
+      });
+    return () => controller.abort();
+  }, [requestKey]);
 
   const isCurrentResult = result?.key === requestKey;
   return {

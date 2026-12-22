@@ -20,6 +20,18 @@ select:disabled {
   cursor: not-allowed;
 }
 
+select option {
+  padding: 4px 14px;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+select option:checked {
+  background-color: var(--color-option-highlight);
+  color: var(--color-on-option-highlight);
+}
+
 .combobox {
   position: relative;
 }
