@@ -115,10 +115,21 @@ test('requests and validates a paged Recipe list', async () => {
   expect(list.page).toBe(2);
 });
 
+const validSummary = {
+  id: recipeId,
+  name: 'Tofu bowl',
+  sourceText: null,
+  tags: [],
+  isFavourite: false,
+  dateAddedAtUtc: null,
+  imageUrl: null,
+};
+
 test.each([
-  [{ id: 'legacy-id', name: 'Not a GUID', imageUrl: null }],
-  [{ id: recipeId, name: 7, imageUrl: null }],
-  [{ id: recipeId, name: 'Tofu bowl', imageUrl: 'https://example.test/image.png' }],
+  [{ ...validSummary, id: 'legacy-id' }],
+  [{ ...validSummary, name: 7 }],
+  [{ ...validSummary, imageUrl: 'https://example.test/image.png' }],
+  [{ ...validSummary, isFavourite: undefined }],
 ])('rejects invalid Recipe list response data', async (item) => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
     items: [item],

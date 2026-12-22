@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import type { DiaryEntryWrite, DiaryMeal, SavedMeal, SavedMealItemWrite } from '../../../src/features/food-diary/services/diaryApi.ts';
 import { mockAuthApi } from './mockAuthApi.ts';
+import { recipeSummary } from './mockRecipeApi.ts';
 
 export const diaryProfileIds = [
   '019a0000-0000-7000-8000-000000000001',
@@ -133,7 +134,7 @@ export async function mockSavedMeals(page: Page, initial: SavedMeal[] = []) {
     const items = ingredient
       ? state.ingredientAvailable ? [{ id: savedIngredientId, name: 'Oats', categoryName: null,
         excludeFromGroceryList: false, archived: false, stores: [] }] : []
-      : [{ id: savedRecipeId, name: 'Soup', imageUrl: null }];
+      : [recipeSummary({ id: savedRecipeId, name: 'Soup' })];
     await route.fulfill({ json: { items, totalCount: items.length, page: 1, pageSize: 100 } });
   });
   return state;
