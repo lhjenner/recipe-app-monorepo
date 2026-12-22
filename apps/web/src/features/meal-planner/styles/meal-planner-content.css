@@ -8,6 +8,85 @@
   margin-top: 4px;
 }
 
+.meal-planner-bulk-add-results {
+  display: grid;
+  gap: 8px;
+  max-height: min(45vh, 360px);
+  margin: 12px 0;
+  padding-left: 20px;
+  overflow: auto;
+}
+
+.meal-planner-bulk-add-results li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+
+.meal-planner-bulk-add-review-item {
+  padding: 8px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+}
+
+.meal-planner-bulk-add-accordion {
+  flex: 1;
+  min-width: 0;
+}
+
+.meal-planner-bulk-add-accordion summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.meal-planner-bulk-add-accordion > p {
+  margin-bottom: 0;
+}
+
+.meal-planner-bulk-add-ingredients {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+
+.meal-planner-bulk-add-ingredient-amount {
+  color: var(--color-text-muted);
+}
+
+.meal-planner-bulk-add-outcome {
+  align-items: center;
+}
+
+.meal-planner-bulk-add-success {
+  display: inline-grid;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-on-brand);
+}
+
+.meal-planner-bulk-add-progress {
+  flex: 1 1 160px;
+  min-width: 120px;
+  height: 12px;
+  accent-color: var(--color-primary);
+}
+
+.meal-planner-bulk-add-exclude {
+  display: grid;
+  flex: 0 0 44px;
+  width: 44px;
+  min-height: 44px;
+  place-items: center;
+  padding: 8px;
+}
+
 .meal-planner-card-content > h3 {
   margin-top: 12px;
 }

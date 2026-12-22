@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import PageTitle from '../../../shared/components/PageTitle';
 import { useIsMobile } from '../../../shared/hooks/useIsMobile';
+import MealPlannerBulkAdd from '../components/MealPlannerBulkAdd';
 import MealPlannerClearWeek from '../components/MealPlannerClearWeek';
 import MealPlannerDayCard from '../components/MealPlannerDayCard';
 import { useMealPlannerDayActions } from '../hooks/useMealPlannerDayActions';
@@ -214,6 +215,7 @@ function MealPlannerPage() {
                       </option>)}
                     </select>
                   </div>
+                  <MealPlannerBulkAdd key={`bulk-add:${selectedStart}`} start={selectedStart} range={visibleRange} />
                   <MealPlannerClearWeek
                     key={selectedStart}
                     start={selectedStart}

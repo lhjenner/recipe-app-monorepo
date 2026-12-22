@@ -101,21 +101,26 @@ test('shows distinct card borders in both themes and layouts', async ({ page }) 
   await expect(todayHeader).toHaveAttribute('aria-expanded', 'true');
 
   const rangeControl = page.locator('.meal-planner-range-control');
+  const bulkAdd = page.getByRole('button', { name: 'Add all to Grocery List' });
   const clearWeek = page.getByRole('button', { name: 'Clear week' });
   await page.setViewportSize({ width: 1280, height: 900 });
   const desktopRange = (await rangeControl.boundingBox())!;
   const desktopWeekStart = (await weekStart.boundingBox())!;
+  const desktopBulkAdd = (await bulkAdd.boundingBox())!;
   const desktopClearWeek = (await clearWeek.boundingBox())!;
   expect(desktopRange.x + desktopRange.width).toBeLessThan(desktopWeekStart.x);
-  expect(desktopWeekStart.x + desktopWeekStart.width).toBeLessThan(desktopClearWeek.x);
+  expect(desktopWeekStart.x + desktopWeekStart.width).toBeLessThan(desktopBulkAdd.x);
+  expect(desktopBulkAdd.x + desktopBulkAdd.width).toBeLessThan(desktopClearWeek.x);
 
   await page.setViewportSize({ width: 320, height: 900 });
   // Measure together so resize-induced scrolling cannot skew viewport coordinates.
   const mobile = await page.locator('.meal-planner-controls').evaluate((controls) => ({
     weekStartY: controls.querySelector('#week-start')!.getBoundingClientRect().y,
+    bulkAddY: controls.querySelector('.meal-planner-bulk-add')!.getBoundingClientRect().y,
     clearWeekY: controls.querySelector('.meal-planner-clear-week')!.getBoundingClientRect().y,
     weekRangeY: controls.querySelector('#week-range')!.getBoundingClientRect().y,
   }));
   expect(mobile.weekStartY).toBe(mobile.clearWeekY);
-  expect(mobile.weekRangeY).toBeGreaterThan(mobile.weekStartY);
+  expect(mobile.bulkAddY).toBeGreaterThan(mobile.weekStartY);
+  expect(mobile.weekRangeY).toBeGreaterThan(mobile.bulkAddY);
 });
