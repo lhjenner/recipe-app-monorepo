@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Trash2 } from '../../../shared/components/icons';
+import { Trash2, TriangleAlert } from '../../../shared/components/icons';
 import { toTitleCase } from '../../../shared/utils/titleCase';
 import { findBulkDuplicates, getErrorMessage, type BulkOccurrence, type BulkResult } from '../models/mealPlannerBulkAdd';
 import {
@@ -154,15 +154,24 @@ function MealPlannerBulkAddReviewList({
         {items.map((item, itemIndex) => {
           const removable = itemIndex >= index && !isLoading;
           const status = statusFor(item);
+          const alreadyOnList = status === 'Already on Grocery List';
           const preview = previews[item.recipeId];
           const previewError = previewErrors[item.recipeId];
           const previewLoading = loadingRecipeIds.has(item.recipeId);
           return (
-            <li className="meal-planner-bulk-add-review-item" key={item.id}>
+            <li
+              className={`meal-planner-bulk-add-review-item${alreadyOnList ? ' meal-planner-bulk-add-review-item-warning' : ''}`}
+              key={item.id}
+            >
               <details className="meal-planner-bulk-add-accordion">
                 <summary>
                   <strong>{toTitleCase(item.name)}</strong>
-                  {status && <span>{` — ${status}`}</span>}
+                  {alreadyOnList ? (
+                    <span className="meal-planner-bulk-add-warning">
+                      <TriangleAlert size={16} aria-hidden="true" />
+                      <span>{status}</span>
+                    </span>
+                  ) : status && <span>{` — ${status}`}</span>}
                 </summary>
                 {item.isArchived
                   ? <p>This recipe is archived and cannot be added.</p>

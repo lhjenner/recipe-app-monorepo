@@ -33,6 +33,23 @@
   border-radius: 6px;
 }
 
+.meal-planner-bulk-add-results > .meal-planner-bulk-add-review-item-warning {
+  border-color: var(--color-information-banner-border);
+}
+
+.meal-planner-bulk-add-warning {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  color: var(--color-warning);
+  font-size: var(--font-size-sm);
+}
+
+.meal-planner-bulk-add-warning svg {
+  flex-shrink: 0;
+}
+
 .meal-planner-bulk-add-accordion {
   grid-column: 1 / -1;
   grid-row: 1;

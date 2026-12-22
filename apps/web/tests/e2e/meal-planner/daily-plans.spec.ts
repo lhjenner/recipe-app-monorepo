@@ -283,6 +283,54 @@ async function installApiMocks(page: Page, options: MockOptions = {}) {
   return { groceryOccurrenceIds, clearRequests, days };
 }
 
+test('highlights an existing grocery recipe in its collapsed header on desktop and mobile', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
+  const occurrenceId = '019a0000-0000-7000-8000-000000000031';
+  await installApiMocks(page, {
+    groceryOccurrenceIds: [occurrenceId],
+    seedDays: [{
+      date: start,
+      occurrences: [{
+        id: occurrenceId, recipeId, name: 'tomato soup', isArchived: false, isAvailable: true,
+        mealType: 'lunch', position: 0,
+      }],
+    }],
+  });
+  await page.goto('/meal-planner');
+  await page.getByRole('button', { name: 'Add all to Grocery List' }).click();
+  const row = page.getByRole('dialog', { name: 'Add Recipes to Grocery List' })
+    .locator('.meal-planner-bulk-add-review-item');
+  const summary = row.locator('summary');
+  const name = summary.getByText('Tomato Soup');
+  const warning = summary.getByText('Already on Grocery List');
+  await expect(warning).toBeVisible();
+  await expect(row.locator('details')).not.toHaveAttribute('open');
+  await expect(summary.locator('svg.lucide-triangle-alert')).toBeVisible();
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [nameBox, warningBox, border] = await Promise.all([
+      name.boundingBox(),
+      warning.boundingBox(),
+      row.evaluate((element) => ({
+        actual: getComputedStyle(element).borderTopColor,
+        expected: getComputedStyle(element).getPropertyValue('--color-information-banner-border').trim(),
+      })),
+    ]);
+    expect(nameBox).not.toBeNull();
+    expect(warningBox).not.toBeNull();
+    expect(warningBox!.y).toBeGreaterThanOrEqual(nameBox!.y + nameBox!.height);
+    expect(border.actual).toBe(await row.evaluate((element) => {
+      const probe = document.createElement('span');
+      probe.style.color = getComputedStyle(element).getPropertyValue('--color-information-banner-border');
+      element.appendChild(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    }));
+    expect(border.expected).not.toBe('');
+  }
+});
+
 test('adds every planned occurrence in date and meal order without another repeat confirmation', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
   const lunchId = '019a0000-0000-7000-8000-000000000031';

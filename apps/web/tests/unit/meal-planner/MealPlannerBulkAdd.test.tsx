@@ -173,7 +173,14 @@ test('warns about an existing addition and lets the user exclude it from the rev
   renderBulkAdd(range);
 
   const review = await openReview();
-  expect(await within(review).findByText(/Already on Grocery List/)).toBeVisible();
+  const warning = await within(review).findByText('Already on Grocery List');
+  expect(warning).toBeVisible();
+  const row = warning.closest('.meal-planner-bulk-add-review-item')!;
+  const accordion = row.querySelector('details')!;
+  expect(accordion).not.toHaveAttribute('open');
+  expect(row).toHaveClass('meal-planner-bulk-add-review-item-warning');
+  expect(warning.closest('summary')).toContainElement(warning);
+  expect(warning.parentElement?.querySelector('svg.lucide-triangle-alert')).toHaveAttribute('aria-hidden', 'true');
   fireEvent.click(within(review).getByRole('button', { name: 'Exclude Tomato Soup from Grocery List' }));
   expect(within(review).getByRole('status')).toHaveTextContent('No recipes remain selected to add.');
   expect(within(review).getByRole('button', { name: 'Add to Grocery List' })).toBeDisabled();
