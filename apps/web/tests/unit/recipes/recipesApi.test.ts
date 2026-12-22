@@ -86,7 +86,15 @@ const nutritionSettings = {
 
 test('requests and validates a paged Recipe list', async () => {
   const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-    items: [{ id: recipeId, name: 'Tofu bowl', imageUrl: `/api/recipes/${recipeId}/image` }],
+    items: [{
+      id: recipeId,
+      name: 'Tofu bowl',
+      sourceText: 'Family',
+      tags: [{ position: 0, text: 'Quick' }],
+      isFavourite: false,
+      dateAddedAtUtc: null,
+      imageUrl: `/api/recipes/${recipeId}/image`,
+    }],
     totalCount: 1,
     page: 2,
     pageSize: 25,

@@ -15,6 +15,7 @@ public sealed class Recipe
     public DateTime? DateAddedAtUtc { get; set; }
     public DateTime? UserEditedAtUtc { get; set; }
     public bool IsArchived { get; set; }
+    public bool IsFavourite { get; set; }
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
     public uint Version { get; set; }

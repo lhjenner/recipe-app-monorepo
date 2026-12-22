@@ -33,6 +33,16 @@ public sealed class RecipesController(
         return ValidationProblem(ModelState);
     }
 
+    [HttpGet("filter-options")]
+    [EndpointSummary("Get recipe filter options")]
+    [ProducesResponseType<RecipeFilterOptionsResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<RecipeFilterOptionsResponse>> GetFilterOptions(
+        CancellationToken cancellationToken)
+    {
+        var response = await recipes.GetFilterOptionsAsync(cancellationToken);
+        return Ok(response);
+    }
+
     [HttpGet("{id:guid}")]
     [EndpointSummary("Get recipe details")]
     [EndpointDescription("Returns ordered details only when the recipe is active and belongs to the authenticated user.")]

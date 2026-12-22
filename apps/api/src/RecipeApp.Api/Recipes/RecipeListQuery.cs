@@ -14,4 +14,14 @@ public sealed class RecipeListQuery
     public string? Search { get; init; }
 
     public string? Tag { get; init; }
+
+    [MaxLength(200)]
+    public string? Source { get; init; }
+
+    public string[] Tags { get; init; } = [];
+
+    public bool FavouritesOnly { get; init; }
+
+    [RegularExpression("^(name-asc|name-desc|date-added-asc|date-added-desc|date-added-oldest|date-added-newest)$")]
+    public string Sort { get; init; } = "name-asc";
 }
