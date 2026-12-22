@@ -283,7 +283,7 @@ async function installApiMocks(page: Page, options: MockOptions = {}) {
   return { groceryOccurrenceIds, clearRequests, days };
 }
 
-test('adds every planned occurrence in date and meal order with repeat review', async ({ page }) => {
+test('adds every planned occurrence in date and meal order without another repeat confirmation', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-19T00:00:00Z'));
   const lunchId = '019a0000-0000-7000-8000-000000000031';
   const dinnerId = '019a0000-0000-7000-8000-000000000032';
@@ -311,13 +311,30 @@ test('adds every planned occurrence in date and meal order with repeat review', 
   await expect(firstAccordion).not.toHaveAttribute('open');
   await firstAccordion.locator('summary').click();
   const includedIngredient = firstAccordion.locator('.meal-planner-bulk-add-ingredients li');
-  await expect(includedIngredient).toHaveText('Tomato 1 item');
+  await expect(includedIngredient.locator('.meal-planner-bulk-add-ingredient-name')).toHaveText('Tomato');
+  await expect(includedIngredient.locator('.meal-planner-bulk-add-ingredient-amount')).toHaveText('1 item');
   await expect(includedIngredient.locator('strong')).toHaveCount(0);
   await expect(firstAccordion).not.toContainText('water');
+  const firstReviewRow = review.locator('.meal-planner-bulk-add-review-item').first();
+  const amount = includedIngredient.locator('.meal-planner-bulk-add-ingredient-amount');
+  const deleteButton = firstReviewRow.getByRole('button', { name: 'Exclude Tomato Soup from Grocery List' });
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [amountBox, deleteBox, ingredientBox] = await Promise.all([
+      amount.boundingBox(),
+      deleteButton.boundingBox(),
+      includedIngredient.boundingBox(),
+    ]);
+    expect(amountBox).not.toBeNull();
+    expect(deleteBox).not.toBeNull();
+    expect(ingredientBox).not.toBeNull();
+    expect(Math.abs(
+      (amountBox!.x + amountBox!.width) - (deleteBox!.x + deleteBox!.width),
+    )).toBeLessThan(2);
+    expect(ingredientBox!.y).toBeGreaterThan(deleteBox!.y + deleteBox!.height + 4);
+  }
+  await expect(review.getByText('— Repeated in this week')).toBeVisible();
   await review.getByRole('button', { name: 'Add to Grocery List' }).click();
-  const duplicates = page.getByRole('dialog', { name: 'Some recipes are already on the Grocery List' });
-  await expect(duplicates.getByText(/Repeated in this week/)).toBeVisible();
-  await duplicates.getByRole('button', { name: 'Confirm and continue' }).click();
 
   const results = page.getByRole('dialog', { name: 'Grocery List results' });
   await expect(results.getByRole('listitem')).toHaveCount(2);

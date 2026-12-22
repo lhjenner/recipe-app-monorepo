@@ -1,9 +1,6 @@
-import { useMemo } from 'react';
-import ConfirmDialog from '../../../shared/components/ConfirmDialog';
 import { Check } from '../../../shared/components/icons';
 import ModalContainer from '../../../shared/components/ModalContainer';
 import { toTitleCase } from '../../../shared/utils/titleCase';
-import { formatCalendarDate } from '../models/mealPlannerDates';
 import type { BulkOperation, BulkResult } from '../models/mealPlannerBulkAdd';
 import type { MealPlannerRange } from '../services/mealPlannerApi';
 import { useMealPlannerBulkAdd } from '../hooks/useMealPlannerBulkAdd';
@@ -42,34 +39,6 @@ export default function MealPlannerBulkAdd({ start, range }: Props) {
   const bulkAdd = useMealPlannerBulkAdd(start, range);
   const operation = bulkAdd.operation;
   const locked = bulkAdd.isLoading || bulkAdd.isProcessing || bulkAdd.isSubmitting || bulkAdd.canRetry;
-  const duplicateMessage = useMemo(() => (
-    <div>
-      <p>These planned occurrences may add another recipe&apos;s worth to your Grocery List:</p>
-      <ul className="meal-planner-bulk-add-results">
-        {operation?.duplicates.map((duplicate) => (
-          <li key={duplicate.occurrenceId}>
-            <strong>{toTitleCase(duplicate.recipeName)}</strong>
-            {' — '}{formatCalendarDate(duplicate.date)} {duplicate.mealType}
-            {' — '}{duplicate.reason === 'already-on-list'
-              ? 'Already on the Grocery List'
-              : 'Repeated in this week'}
-          </li>
-        ))}
-      </ul>
-    </div>
-  ), [operation?.duplicates]);
-  const duplicateReview = bulkAdd.stage === 'duplicates' && (
-    <ConfirmDialog
-      open
-      title="Some recipes are already on the Grocery List"
-      message={duplicateMessage}
-      confirmLabel="Confirm and continue"
-      cancelLabel="Back to review"
-      disabled={bulkAdd.isLoading || bulkAdd.isProcessing}
-      onConfirm={bulkAdd.confirmDuplicates}
-      onCancel={bulkAdd.backToSelection}
-    />
-  );
 
   function renderSelection() {
     if (!operation) return null;
@@ -87,32 +56,12 @@ export default function MealPlannerBulkAdd({ start, range }: Props) {
           items={operation.items}
           index={operation.index}
           results={operation.results}
-          duplicates={operation.duplicates}
           isLoading={bulkAdd.isLoading}
+          locked={locked}
           onRemove={bulkAdd.removeSelectedOccurrence}
+          onAdd={bulkAdd.addSelectedRecipes}
+          onCancel={bulkAdd.cancelSelection}
         />
-        {operation.items.length === operation.index && (
-          <p role="status">No recipes remain selected to add.</p>
-        )}
-        <div className="grocery-entry-actions confirmation-actions">
-          <button
-            className="btn btn-primary"
-            type="button"
-            onClick={bulkAdd.addSelectedRecipes}
-            disabled={locked || operation.items.length === operation.index}
-          >
-            {bulkAdd.isLoading ? 'Checking…' : operation.results.length ? 'Continue adding' : 'Add to Grocery List'}
-          </button>
-          <button
-            className="btn btn-danger-secondary"
-            type="button"
-            onClick={bulkAdd.cancelSelection}
-            disabled={locked}
-            autoFocus
-          >
-            {operation.results.length ? 'Stop adding' : 'Cancel'}
-          </button>
-        </div>
       </>
     );
   }
@@ -214,7 +163,7 @@ export default function MealPlannerBulkAdd({ start, range }: Props) {
   }
 
   const showsSelection = bulkAdd.stage === 'selection' || bulkAdd.stage === 'checking';
-  const showsDialog = bulkAdd.stage !== 'idle' && bulkAdd.stage !== 'duplicates';
+  const showsDialog = bulkAdd.stage !== 'idle';
 
   return (
     <div className="meal-planner-bulk-add-control">
@@ -228,7 +177,6 @@ export default function MealPlannerBulkAdd({ start, range }: Props) {
       </button>
       {bulkAdd.emptyMessage && <p role="status">{bulkAdd.emptyMessage}</p>}
       {bulkAdd.error && bulkAdd.stage === 'idle' && <p role="alert">{bulkAdd.error}</p>}
-      {duplicateReview}
       {showsDialog && (
         <ModalContainer
           labelledBy="meal-planner-bulk-add-heading"

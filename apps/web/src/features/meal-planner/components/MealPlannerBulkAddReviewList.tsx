@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Trash2 } from '../../../shared/components/icons';
 import { toTitleCase } from '../../../shared/utils/titleCase';
-import { getErrorMessage, type BulkDuplicate, type BulkOccurrence, type BulkResult } from '../models/mealPlannerBulkAdd';
+import { findBulkDuplicates, getErrorMessage, type BulkOccurrence, type BulkResult } from '../models/mealPlannerBulkAdd';
 import {
   getRecipeGroceryPreview,
   type GroceryRecipePreview,
@@ -11,9 +11,11 @@ interface Props {
   items: BulkOccurrence[];
   index: number;
   results: BulkResult[];
-  duplicates: BulkDuplicate[];
   isLoading: boolean;
+  locked: boolean;
   onRemove: (occurrenceId: string) => void;
+  onAdd: () => void;
+  onCancel: () => void;
 }
 
 function IngredientList({ preview }: { preview: GroceryRecipePreview }) {
@@ -25,14 +27,20 @@ function IngredientList({ preview }: { preview: GroceryRecipePreview }) {
     <ul className="meal-planner-bulk-add-ingredients">
       {preview.included.map((entry) => (
         <li key={entry.recipeStepItemId}>
-          <span>{toTitleCase(entry.ingredientName)}</span>
-          {' '}
+          <span className="meal-planner-bulk-add-ingredient-name">
+            {toTitleCase(entry.ingredientName)}
+          </span>
           <span className="meal-planner-bulk-add-ingredient-amount">
             {[entry.originalAmountText, entry.originalUnitText].filter(Boolean).join(' ') || 'quantity not specified'}
           </span>
-          {entry.ingredientIsArchived && ' — archived Ingredient reference'}
-          {entry.interpretationStatus === 'unresolved'
-            && ` — Needs review: ${entry.unresolvedReason}`}
+          {entry.ingredientIsArchived && (
+            <span className="meal-planner-bulk-add-ingredient-note">Archived ingredient reference</span>
+          )}
+          {entry.interpretationStatus === 'unresolved' && (
+            <span className="meal-planner-bulk-add-ingredient-note">
+              Needs review: {entry.unresolvedReason}
+            </span>
+          )}
         </li>
       ))}
     </ul>
@@ -43,9 +51,11 @@ function MealPlannerBulkAddReviewList({
   items,
   index,
   results,
-  duplicates,
   isLoading,
+  locked,
   onRemove,
+  onAdd,
+  onCancel,
 }: Props) {
   const recipeIds = useMemo(() => [...new Set(items.slice(index)
     .filter((item) => !item.isArchived && item.isAvailable)
@@ -53,6 +63,14 @@ function MealPlannerBulkAddReviewList({
   const [previews, setPreviews] = useState<Record<string, GroceryRecipePreview>>({});
   const [previewErrors, setPreviewErrors] = useState<Record<string, string>>({});
   const [loadingRecipeIds, setLoadingRecipeIds] = useState<Set<string>>(() => new Set());
+  const duplicates = findBulkDuplicates(items.slice(index), new Map(
+    Object.entries(previews).map(([id, preview]) => [id, {
+      hasOutstandingAddition: preview.hasOutstandingAddition,
+      eligibleIngredientCount: preview.included.length,
+    }]),
+  ));
+  const previewsReady = recipeIds.every((recipeId) =>
+    previews[recipeId] && !previewErrors[recipeId] && !loadingRecipeIds.has(recipeId));
 
   useEffect(() => {
     if (recipeIds.length === 0) {
@@ -125,6 +143,7 @@ function MealPlannerBulkAddReviewList({
     }
     if (item.isArchived) return 'Archived';
     if (!item.isAvailable) return 'Unavailable';
+    if (previewErrors[item.recipeId]) return 'Ingredient preview unavailable; expand to retry';
     return '';
   }
 
@@ -181,6 +200,26 @@ function MealPlannerBulkAddReviewList({
           );
         })}
       </ul>
+      {items.length === index && <p role="status">No recipes remain selected to add.</p>}
+      <div className="grocery-entry-actions confirmation-actions">
+        <button
+          className="btn btn-primary"
+          type="button"
+          onClick={onAdd}
+          disabled={locked || !previewsReady || items.length === index}
+        >
+          {isLoading ? 'Checking…' : results.length ? 'Continue adding' : 'Add to Grocery List'}
+        </button>
+        <button
+          className="btn btn-danger-secondary"
+          type="button"
+          onClick={onCancel}
+          disabled={locked}
+          autoFocus
+        >
+          {results.length ? 'Stop adding' : 'Cancel'}
+        </button>
+      </div>
     </>
   );
 }

@@ -5,10 +5,8 @@ import {
   GroceryListApiError,
 } from '../../grocery-list/services/groceryListApi';
 import {
-  findBulkDuplicates,
   getErrorMessage,
   makeBulkResult,
-  type BulkDuplicate,
   type BulkOperation,
   type BulkResult,
 } from '../models/mealPlannerBulkAdd';
@@ -17,7 +15,6 @@ interface Props {
   operationRef: RefObject<BulkOperation | null>;
   inFlight: RefObject<boolean>;
   processing: RefObject<boolean>;
-  reviewing: RefObject<boolean>;
   isSubmitting: boolean;
   isProcessing: boolean;
   canRetry: boolean;
@@ -31,21 +28,10 @@ interface Props {
   setEmptyMessage: Dispatch<SetStateAction<string>>;
 }
 
-function makeExistingDuplicates(items: BulkOperation['items'], recipeId: string): BulkDuplicate[] {
-  return items.filter((item) => item.recipeId === recipeId).map((item) => ({
-    occurrenceId: item.id,
-    recipeName: item.name,
-    date: item.date,
-    mealType: item.mealType,
-    reason: 'already-on-list',
-  }));
-}
-
 export function useMealPlannerBulkAddActions({
   operationRef,
   inFlight,
   processing,
-  reviewing,
   isSubmitting,
   isProcessing,
   canRetry,
@@ -110,18 +96,12 @@ export function useMealPlannerBulkAddActions({
             ));
             continue;
           }
-          if (preview.hasOutstandingAddition && !current.authorizedOccurrenceIds.includes(item.id)) {
-            const duplicates = makeExistingDuplicates(current.items.slice(current.index), item.recipeId);
-            saveOperation({ ...current, stage: 'duplicates', duplicates });
-            return;
-          }
-
           command = {
             commandId: crypto.randomUUID(),
             expectedListVersion: preview.listVersion,
             expectedRecipeVersion: preview.recipeVersion,
             expectedIngredientFingerprint: preview.ingredientFingerprint,
-            confirmRepeat: current.authorizedOccurrenceIds.includes(item.id) || preview.hasOutstandingAddition,
+            confirmRepeat: preview.hasOutstandingAddition,
             mealPlanRecipeOccurrenceId: item.id,
           };
           current = { ...current, pendingCommand: command };
@@ -160,74 +140,21 @@ export function useMealPlannerBulkAddActions({
     }
   }
 
-  async function addSelectedRecipes() {
+  function addSelectedRecipes() {
     const current = operationRef.current;
-    if (!current || current.stage !== 'selection' || reviewing.current || isLoading || isProcessing) return;
+    if (!current || current.stage !== 'selection' || isLoading || isProcessing) return;
     const selected = current.items.slice(current.index);
     if (selected.length === 0) {
       setEmptyMessage('Select at least one recipe to add.');
       return;
     }
 
-    reviewing.current = true;
     setEmptyMessage('');
     setError('');
-    setIsLoading(true);
     try {
-      const previews = new Map<string, Awaited<ReturnType<typeof getRecipeGroceryPreview>>>();
-      for (const item of selected) {
-        if (item.isArchived || !item.isAvailable || previews.has(item.recipeId)) continue;
-        previews.set(item.recipeId, await getRecipeGroceryPreview(item.recipeId));
-      }
-      const duplicates = findBulkDuplicates(selected, new Map([...previews].map(([id, preview]) => [id, {
-        hasOutstandingAddition: preview.hasOutstandingAddition,
-        eligibleIngredientCount: preview.included.length,
-      }])));
-      if (duplicates.length > 0) {
-        saveOperation({ ...current, stage: 'duplicates', duplicates });
-        return;
-      }
       const next = { ...current, stage: 'processing' as const, duplicates: [], authorizedOccurrenceIds: [] };
       saveOperation(next);
-      await processCurrent(next);
-    } catch (reviewError: unknown) {
-      const latest = operationRef.current;
-      if (latest) {
-        try {
-          saveOperation({ ...latest, stage: 'selection', duplicates: [] });
-        } catch (storageError: unknown) {
-          setError(getErrorMessage(storageError, 'Could not preserve Grocery List bulk-add progress.'));
-          return;
-        }
-      }
-      setError(getErrorMessage(reviewError, 'Could not check the selected recipes.'));
-    } finally {
-      reviewing.current = false;
-      setIsLoading(false);
-    }
-  }
-
-  function confirmDuplicates() {
-    const current = operationRef.current;
-    if (!current || current.stage !== 'duplicates' || isProcessing || isSubmitting) return;
-    const authorizedOccurrenceIds = [...new Set([
-      ...current.authorizedOccurrenceIds,
-      ...current.duplicates.map((duplicate) => duplicate.occurrenceId),
-    ])];
-    const next = { ...current, stage: 'processing' as const, authorizedOccurrenceIds, duplicates: [] };
-    try {
-      saveOperation(next);
       void processCurrent(next);
-    } catch (storageError: unknown) {
-      setError(getErrorMessage(storageError, 'Could not preserve Grocery List bulk-add progress.'));
-    }
-  }
-
-  function backToSelection() {
-    const current = operationRef.current;
-    if (!current || current.stage !== 'duplicates') return;
-    try {
-      saveOperation({ ...current, stage: 'selection' });
     } catch (storageError: unknown) {
       setError(getErrorMessage(storageError, 'Could not preserve Grocery List bulk-add progress.'));
     }
@@ -321,10 +248,8 @@ export function useMealPlannerBulkAddActions({
 
   return {
     addSelectedRecipes,
-    backToSelection,
     cancelSelection,
     closeSummary,
-    confirmDuplicates,
     continueProcessing,
     removeSelectedOccurrence,
     retryOriginalCommand,

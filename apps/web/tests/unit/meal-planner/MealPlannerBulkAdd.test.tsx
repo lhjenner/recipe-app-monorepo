@@ -119,7 +119,7 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-test('reviews the ordered occurrence list, warns about planned repeats, and adds once approved', async () => {
+test('warns about planned repeats in the review and adds selected occurrences without another confirmation', async () => {
   const range = makeRange([
     { id: thirdOccurrenceId, recipeId: thirdRecipeId, name: 'later dinner', mealType: 'dinner', position: 0, dateOffset: 1 },
     { id: secondOccurrenceId, recipeId: secondRecipeId, name: 'first dinner', mealType: 'dinner', position: 0 },
@@ -136,7 +136,9 @@ test('reviews the ordered occurrence list, warns about planned repeats, and adds
   const review = await openReview();
   const initialRecipes = Array.from(review.querySelectorAll('.meal-planner-bulk-add-results > li summary'))
     .map((summary) => summary.textContent);
-  expect(initialRecipes).toEqual(['First Lunch', 'Second Lunch', 'First Dinner', 'Later Dinner']);
+  expect(initialRecipes).toEqual([
+    'First Lunch', 'Second Lunch', 'First Dinner', 'Later Dinner — Repeated in this week',
+  ]);
   const firstAccordion = review.querySelector('details')!;
   expect(firstAccordion).not.toHaveAttribute('open');
   fireEvent.click(firstAccordion.querySelector('summary')!);
@@ -144,13 +146,12 @@ test('reviews the ordered occurrence list, warns about planned repeats, and adds
   expect(within(firstAccordion).getByRole('listitem')).toHaveTextContent('1 item');
   expect(within(firstAccordion).queryByText('Water')).not.toBeInTheDocument();
   fireEvent.click(within(review).getByRole('button', { name: 'Exclude Second Lunch from Grocery List' }));
+  await waitFor(() => expect(within(review).getByRole('button', { name: 'Add to Grocery List' })).toBeEnabled());
   fireEvent.click(within(review).getByRole('button', { name: 'Add to Grocery List' }));
 
-  const repeatDialog = await screen.findByRole('dialog', { name: 'Some recipes are already on the Grocery List' });
-  expect(within(repeatDialog).getByText(/Repeated in this week/)).toBeVisible();
-  expect(addMock).not.toHaveBeenCalled();
-  fireEvent.click(within(repeatDialog).getByRole('button', { name: 'Confirm and continue' }));
   const results = await screen.findByRole('dialog', { name: 'Grocery List Results' });
+  expect(screen.queryByRole('dialog', { name: 'Some recipes are already on the Grocery List' }))
+    .not.toBeInTheDocument();
 
   expect(addMock.mock.calls.map(([, command]) => command.mealPlanRecipeOccurrenceId))
     .toEqual(['019a0000-0000-7000-8000-000000000014', secondOccurrenceId, thirdOccurrenceId]);
@@ -164,23 +165,81 @@ test('reviews the ordered occurrence list, warns about planned repeats, and adds
     ]));
 });
 
-test('backs from the repeat warning to exclude an existing duplicate before proceeding', async () => {
+test('warns about an existing addition and lets the user exclude it from the review', async () => {
   const range = makeRange([
     { id: firstOccurrenceId, recipeId: firstRecipeId, name: 'tomato soup', mealType: 'lunch', position: 0 },
   ]);
   previewMock.mockResolvedValue(makePreview(firstRecipeId, 'tomato soup', true));
   renderBulkAdd(range);
 
-  const initialReview = await openReview();
-  fireEvent.click(within(initialReview).getByRole('button', { name: 'Add to Grocery List' }));
-  const repeatDialog = await screen.findByRole('dialog', { name: 'Some recipes are already on the Grocery List' });
-  expect(within(repeatDialog).getByText(/Already on the Grocery List/)).toBeVisible();
-  fireEvent.click(within(repeatDialog).getByRole('button', { name: 'Back to review' }));
-
-  const review = await screen.findByRole('dialog', { name: 'Add Recipes to Grocery List' });
+  const review = await openReview();
+  expect(await within(review).findByText(/Already on Grocery List/)).toBeVisible();
   fireEvent.click(within(review).getByRole('button', { name: 'Exclude Tomato Soup from Grocery List' }));
   expect(within(review).getByRole('status')).toHaveTextContent('No recipes remain selected to add.');
   expect(within(review).getByRole('button', { name: 'Add to Grocery List' })).toBeDisabled();
+  expect(addMock).not.toHaveBeenCalled();
+});
+
+test('adds an existing grocery list recipe when kept in the review', async () => {
+  const range = makeRange([
+    { id: firstOccurrenceId, recipeId: firstRecipeId, name: 'tomato soup', mealType: 'lunch', position: 0 },
+  ]);
+  previewMock.mockResolvedValue(makePreview(firstRecipeId, 'tomato soup', true));
+  renderBulkAdd(range);
+  const review = await openReview();
+  expect(await within(review).findByText(/Already on Grocery List/)).toBeVisible();
+  fireEvent.click(within(review).getByRole('button', { name: 'Add to Grocery List' }));
+  await screen.findByRole('dialog', { name: 'Grocery List Results' });
+  expect(addMock).toHaveBeenCalledOnce();
+  expect(addMock.mock.calls[0][1].confirmRepeat).toBe(true);
+});
+
+test('adds the selected recipe if it appears on the grocery list after review', async () => {
+  const range = makeRange([
+    { id: firstOccurrenceId, recipeId: firstRecipeId, name: 'tomato soup', mealType: 'lunch', position: 0 },
+  ]);
+  previewMock.mockResolvedValueOnce(makePreview(firstRecipeId, 'tomato soup'))
+    .mockResolvedValue(makePreview(firstRecipeId, 'tomato soup', true));
+  renderBulkAdd(range);
+  const review = await openReview();
+  fireEvent.click(within(review).getByRole('button', { name: 'Add to Grocery List' }));
+  await screen.findByRole('dialog', { name: 'Grocery List Results' });
+  expect(addMock.mock.calls[0][1].confirmRepeat).toBe(true);
+});
+
+test('requires a successful preview before adding and lets the user retry a failed preview', async () => {
+  const range = makeRange([
+    { id: firstOccurrenceId, recipeId: firstRecipeId, name: 'tomato soup', mealType: 'lunch', position: 0 },
+  ]);
+  previewMock.mockRejectedValueOnce(new Error('Preview unavailable'))
+    .mockResolvedValue(makePreview(firstRecipeId, 'tomato soup', true));
+  renderBulkAdd(range);
+  fireEvent.click(screen.getByRole('button', { name: 'Add all to Grocery List' }));
+  const review = await screen.findByRole('dialog', { name: 'Add Recipes to Grocery List' });
+  expect(await within(review).findByText(/Ingredient preview unavailable/)).toBeVisible();
+  expect(within(review).getByRole('button', { name: 'Add to Grocery List' })).toBeDisabled();
+  fireEvent.click(within(review).getByText('Tomato Soup'));
+  fireEvent.click(within(review).getByRole('button', { name: 'Retry ingredient preview' }));
+  expect(await within(review).findByText(/Already on Grocery List/)).toBeVisible();
+  expect(within(review).getByRole('button', { name: 'Add to Grocery List' })).toBeEnabled();
+});
+
+test('allows review of a saved operation from the previous repeat warning', async () => {
+  const range = makeRange([
+    { id: firstOccurrenceId, recipeId: firstRecipeId, name: 'tomato soup', mealType: 'lunch', position: 0 },
+  ]);
+  sessionStorage.setItem(`meal-planner-grocery-bulk:${range.from}`, JSON.stringify({
+    start: range.from,
+    items: [{ ...range.days[0].occurrences[0], date: range.from }],
+    index: 0,
+    results: [],
+    pendingCommand: null,
+    stage: 'duplicates',
+    duplicates: [],
+    authorizedOccurrenceIds: [],
+  }));
+  renderBulkAdd(range);
+  expect(await screen.findByRole('dialog', { name: 'Add Recipes to Grocery List' })).toBeVisible();
   expect(addMock).not.toHaveBeenCalled();
 });
 

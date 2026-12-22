@@ -20,7 +20,7 @@ function readSavedOperation(storageKey: string, start: string) {
       };
     }
     return {
-      operation: validation.data.stage === 'checking'
+      operation: validation.data.stage === 'checking' || validation.data.stage === 'duplicates'
         ? { ...validation.data, stage: 'selection' as const }
         : validation.data,
       error: '',
@@ -39,7 +39,6 @@ export function useMealPlannerBulkAdd(start: string, range: MealPlannerRange | n
   const operationRef = useRef<BulkOperation | null>(savedAtStart.operation);
   const inFlight = useRef(false);
   const processing = useRef(false);
-  const reviewing = useRef(false);
   const [operation, setOperationState] = useState<BulkOperation | null>(savedAtStart.operation);
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -85,7 +84,6 @@ export function useMealPlannerBulkAdd(start: string, range: MealPlannerRange | n
     operationRef,
     inFlight,
     processing,
-    reviewing,
     isSubmitting,
     isProcessing,
     canRetry,
