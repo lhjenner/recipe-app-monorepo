@@ -10,6 +10,13 @@ export function isRecipeId(value: string): boolean {
 const recipeSummarySchema = z.object({
   id: recipeIdSchema,
   name: z.string(),
+  sourceText: z.string().nullable(),
+  tags: z.array(z.object({
+    position: z.number().int().nonnegative(),
+    text: z.string(),
+  })),
+  isFavourite: z.boolean(),
+  dateAddedAtUtc: z.string().nullable(),
   imageUrl: z.string().nullable(),
 }).superRefine((recipe, context) => {
   if (recipe.imageUrl && recipe.imageUrl !== `/api/recipes/${recipe.id}/image`) {
@@ -26,6 +33,12 @@ const recipeListSchema = z.object({
   totalCount: z.number().int().nonnegative(),
   page: z.number().int().positive(),
   pageSize: z.number().int().positive(),
+});
+
+const recipeFilterOptionsSchema = z.object({
+  sources: z.array(z.string()),
+  tags: z.array(z.string()),
+  hasNoSource: z.boolean(),
 });
 
 const recipeStepItemKindSchema = z.enum(['ingredient', 'heading', 'note']);
@@ -118,6 +131,7 @@ const problemDetailsSchema = z.object({
 });
 
 export type RecipeList = z.infer<typeof recipeListSchema>;
+export type RecipeFilterOptions = z.infer<typeof recipeFilterOptionsSchema>;
 export type RecipeSummary = RecipeList['items'][number];
 export type RecipeStepItemKind = z.infer<typeof recipeStepItemKindSchema>;
 export type RecipeDetail = z.infer<typeof recipeDetailSchema>;
@@ -181,7 +195,16 @@ export async function getJson<T>(
 }
 
 export function getRecipeList(
-  parameters: { search: string; tag?: string; page: number; pageSize: number },
+  parameters: {
+    search: string;
+    tag?: string;
+    source?: string;
+    tags?: string[];
+    favouritesOnly?: boolean;
+    sort?: 'name-asc' | 'name-desc' | 'date-added-asc' | 'date-added-desc';
+    page: number;
+    pageSize: number;
+  },
   signal?: AbortSignal,
 ): Promise<RecipeList> {
   const query = new URLSearchParams({
@@ -194,7 +217,27 @@ export function getRecipeList(
   if (parameters.tag?.trim()) {
     query.set('tag', parameters.tag.trim());
   }
+  if (parameters.source !== undefined) {
+    query.set('source', parameters.source);
+  }
+  for (const tag of parameters.tags ?? []) {
+    if (tag.trim()) {
+      query.append('tags', tag.trim());
+    }
+  }
+  if (parameters.favouritesOnly) {
+    query.set('favouritesOnly', 'true');
+  }
+  if (parameters.sort) {
+    query.set('sort', parameters.sort);
+  }
   return getJson(`/api/recipes?${query}`, recipeListSchema, signal);
+}
+
+export function getRecipeFilterOptions(
+  signal?: AbortSignal,
+): Promise<RecipeFilterOptions> {
+  return getJson('/api/recipes/filter-options', recipeFilterOptionsSchema, signal);
 }
 
 export function getRecipe(id: string, signal?: AbortSignal): Promise<RecipeDetail> {

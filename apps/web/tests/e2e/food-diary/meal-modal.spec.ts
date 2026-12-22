@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { mockAuthApi } from '../support/mockAuthApi.ts';
 import { expectAccordionChevron } from '../support/accordionAssertions.ts';
+import { recipeSummary } from '../support/mockRecipeApi.ts';
 
 const profileId = '019a0000-0000-7000-8000-000000000001';
 
@@ -76,13 +77,16 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
         return;
       }
       if (kind === 'Ingredient') expect(url.searchParams.get('archived')).toBe('false');
-      const items = Array.from({ length: 101 }, (_, index) => ({
-        id: `019a0000-0000-7000-8000-${String(index + 1).padStart(12, '0')}`,
-        name: `${kind} ${index + 1}`,
-        ...(kind === 'Ingredient' ? {
+      const items = Array.from({ length: 101 }, (_, index) => {
+        const item = {
+          id: `019a0000-0000-7000-8000-${String(index + 1).padStart(12, '0')}`,
+          name: `${kind} ${index + 1}`,
+        };
+        return kind === 'Ingredient' ? {
+          ...item,
           categoryName: null, excludeFromGroceryList: false, archived: false, stores: [],
-        } : { imageUrl: null }),
-      }));
+        } : recipeSummary(item);
+      });
       await route.fulfill({ json: {
         items: items.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
         totalCount: items.length, page: pageNumber, pageSize,

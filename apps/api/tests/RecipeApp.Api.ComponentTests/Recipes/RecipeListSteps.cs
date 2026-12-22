@@ -36,6 +36,13 @@ public sealed class RecipeListSteps(ApiAuthContext context)
         context.Response = await context.Client.GetAsync(
             $"/api/recipes?tag={Uri.EscapeDataString(tag)}");
 
+    [When("I filter recipes by source {string} and tags {string}")]
+    public async Task FilterBySourceAndTagsAsync(string source, string tags) =>
+        context.Response = await context.Client.GetAsync(
+            $"/api/recipes?source={Uri.EscapeDataString(source)}"
+            + string.Concat(tags.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(tag => $"&tags={Uri.EscapeDataString(tag.Trim())}")));
+
     [When("I search recipes for a 201 character query")]
     public Task SearchLongQueryAsync() => SearchAsync(new string('x', 201));
 
@@ -62,7 +69,17 @@ public sealed class RecipeListSteps(ApiAuthContext context)
         var recipes = table.Rows.Select(row =>
         {
             var recipe = CreateRecipe(owner.Id, row["name"], archived: false);
-            recipe.Tags.Add(new RecipeTag { Position = 0, Text = row["tag"] });
+            if (table.Header.Contains("source"))
+            {
+                recipe.SourceText = row.ContainsKey("source") && !string.IsNullOrWhiteSpace(row["source"])
+                    ? row["source"]
+                    : null;
+            }
+            var tags = row["tag"].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            for (var position = 0; position < tags.Length; position++)
+            {
+                recipe.Tags.Add(new RecipeTag { Position = position, Text = tags[position] });
+            }
             return recipe;
         });
         db.Recipes.AddRange(recipes);
@@ -186,7 +203,14 @@ public sealed class RecipeListSteps(ApiAuthContext context)
         foreach (var item in result.GetProperty("items").EnumerateArray())
         {
             item.EnumerateObject().Select(property => property.Name)
-                .Should().BeEquivalentTo("id", "name", "imageUrl");
+                .Should().BeEquivalentTo(
+                    "id",
+                    "name",
+                    "sourceText",
+                    "tags",
+                    "isFavourite",
+                    "dateAddedAtUtc",
+                    "imageUrl");
             item.GetProperty("imageUrl").ValueKind.Should().Be(JsonValueKind.Null);
             Guid.TryParse(item.GetProperty("id").GetString(), out var id).Should().BeTrue();
             id.Version.Should().Be(7);

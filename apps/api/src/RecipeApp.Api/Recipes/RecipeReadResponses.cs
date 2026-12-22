@@ -3,6 +3,10 @@ namespace RecipeApp.Api.Recipes;
 public sealed record RecipeSummaryResponse(
     Guid Id,
     string Name,
+    string? SourceText,
+    IReadOnlyList<RecipeTagResponse> Tags,
+    bool IsFavourite,
+    DateTime? DateAddedAtUtc,
     string? ImageUrl);
 
 public sealed record RecipeListResponse(
@@ -10,6 +14,11 @@ public sealed record RecipeListResponse(
     int TotalCount,
     int Page,
     int PageSize);
+
+public sealed record RecipeFilterOptionsResponse(
+    IReadOnlyList<string> Sources,
+    IReadOnlyList<string> Tags,
+    bool HasNoSource);
 
 public enum RecipeReadItemKind
 {

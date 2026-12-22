@@ -60,6 +60,16 @@ Feature: Recipe list API
     When I filter recipes by tag "vegetarian"
     Then the recipe list contains the names "Green Bowl,Tofu Salad"
 
+  Scenario: Recipe list combines source, multiple tags, and sorting
+    Given a logged in user
+    And the user owns active recipes tagged:
+      | name        | tag        | source |
+      | Quick Vegan | Vegetarian,Quick | Family |
+      | Slow Vegan  | Vegetarian | Family |
+      | Quick Meat  | Meat       | Family |
+    When I filter recipes by source "family" and tags "vegetarian,quick"
+    Then the recipe list contains the names "Quick Vegan"
+
   Scenario: Recipe list includes only the current owner's active recipes
     Given a logged in user
     And the user owns one active recipe named "My Recipe"

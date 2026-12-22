@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { mockAuthApi } from '../support/mockAuthApi.ts';
+import { recipeSummary } from '../support/mockRecipeApi.ts';
 
 const start = '2026-12-19';
 const end = '2026-12-25';
@@ -194,18 +195,16 @@ async function installApiMocks(page: Page, options: MockOptions = {}) {
     if (url.pathname === '/api/recipes') {
       const currentPage = Number(url.searchParams.get('page') ?? '1');
       const items = currentPage === 1
-        ? Array.from({ length: 25 }, (_, index) => ({
+        ? Array.from({ length: 25 }, (_, index) => recipeSummary({
           id: index === 0
             ? recipeId
             : `019a0000-0000-7000-8000-${String(index + 100).padStart(12, '0')}`,
           name: index === 0 ? 'tomato soup' : `recipe ${index + 1}`,
-          imageUrl: null,
         }))
-        : [{
+        : [recipeSummary({
           id: '019a0000-0000-7000-8000-000000000126',
           name: 'recipe 26',
-          imageUrl: null,
-        }];
+        })];
       await route.fulfill({ json: {
         items,
         totalCount: 26,

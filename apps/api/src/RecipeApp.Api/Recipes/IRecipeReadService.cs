@@ -6,6 +6,9 @@ public interface IRecipeReadService
         RecipeListQuery query,
         CancellationToken cancellationToken);
 
+    Task<RecipeFilterOptionsResponse> GetFilterOptionsAsync(
+        CancellationToken cancellationToken);
+
     Task<RecipeDetailResponse?> GetByIdAsync(
         Guid id,
         CancellationToken cancellationToken);

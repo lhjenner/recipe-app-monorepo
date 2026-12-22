@@ -10,6 +10,17 @@ export interface RecipeSummary {
   imageUrl?: string | null;
 }
 
+export function recipeSummary(summary: RecipeSummary) {
+  return {
+    sourceText: null,
+    tags: [],
+    isFavourite: false,
+    dateAddedAtUtc: null,
+    ...summary,
+    imageUrl: summary.imageUrl ?? null,
+  };
+}
+
 export interface RecipeDetail {
   id: string;
   name: string;
@@ -180,7 +191,7 @@ export async function mockRecipeApi(
       contentType: 'application/json',
       json: {
         items: matched.slice((pageNumber - 1) * pageSize, pageNumber * pageSize)
-          .map((item) => ({ ...item, imageUrl: item.imageUrl ?? null })),
+          .map(recipeSummary),
         totalCount: matched.length,
         page: pageNumber,
         pageSize,

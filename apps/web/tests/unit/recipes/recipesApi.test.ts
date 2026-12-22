@@ -86,7 +86,15 @@ const nutritionSettings = {
 
 test('requests and validates a paged Recipe list', async () => {
   const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-    items: [{ id: recipeId, name: 'Tofu bowl', imageUrl: `/api/recipes/${recipeId}/image` }],
+    items: [{
+      id: recipeId,
+      name: 'Tofu bowl',
+      sourceText: 'Family',
+      tags: [{ position: 0, text: 'Quick' }],
+      isFavourite: false,
+      dateAddedAtUtc: null,
+      imageUrl: `/api/recipes/${recipeId}/image`,
+    }],
     totalCount: 1,
     page: 2,
     pageSize: 25,
@@ -107,10 +115,21 @@ test('requests and validates a paged Recipe list', async () => {
   expect(list.page).toBe(2);
 });
 
+const validSummary = {
+  id: recipeId,
+  name: 'Tofu bowl',
+  sourceText: null,
+  tags: [],
+  isFavourite: false,
+  dateAddedAtUtc: null,
+  imageUrl: null,
+};
+
 test.each([
-  [{ id: 'legacy-id', name: 'Not a GUID', imageUrl: null }],
-  [{ id: recipeId, name: 7, imageUrl: null }],
-  [{ id: recipeId, name: 'Tofu bowl', imageUrl: 'https://example.test/image.png' }],
+  [{ ...validSummary, id: 'legacy-id' }],
+  [{ ...validSummary, name: 7 }],
+  [{ ...validSummary, imageUrl: 'https://example.test/image.png' }],
+  [{ ...validSummary, isFavourite: undefined }],
 ])('rejects invalid Recipe list response data', async (item) => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
     items: [item],

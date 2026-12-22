@@ -137,6 +137,10 @@ test('surfaces a later catalogue-page failure without publishing an incomplete l
       items: Array.from({ length: 100 }, (_, index) => ({
         id: `019a0000-0000-7000-8000-${String(index + 1).padStart(12, '0')}`,
         name: `Recipe ${index + 1}`,
+        sourceText: null,
+        tags: [],
+        isFavourite: false,
+        dateAddedAtUtc: null,
         imageUrl: null,
       })),
       totalCount: 101, page: 1, pageSize: 100,
@@ -176,6 +180,10 @@ test.each([
     const food = {
       id: '019a0000-0000-7000-8000-000000000004',
       name: 'Sample Food',
+      sourceText: null,
+      tags: [],
+      isFavourite: false,
+      dateAddedAtUtc: null,
       imageUrl: null,
     };
     vi.mocked(getIngredientList).mockResolvedValue({
