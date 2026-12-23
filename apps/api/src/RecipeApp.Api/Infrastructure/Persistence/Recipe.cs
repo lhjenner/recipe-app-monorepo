@@ -23,4 +23,13 @@ public sealed class Recipe
     public ICollection<RecipeTag> Tags { get; } = new List<RecipeTag>();
     public RecipeImage? Image { get; set; }
     public RecipeImportProvenance? ImportProvenance { get; set; }
+
+    public void SetArchived(bool archived)
+    {
+        IsArchived = archived;
+        if (archived)
+        {
+            IsFavourite = false;
+        }
+    }
 }

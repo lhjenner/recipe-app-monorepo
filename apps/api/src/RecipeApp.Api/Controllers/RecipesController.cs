@@ -109,7 +109,9 @@ public sealed class RecipesController(
 
     [HttpPut("{id:guid}/favourite")]
     [EndpointSummary("Update recipe favourite state")]
+    [EndpointDescription("Updates an active owned recipe using its current concurrency version.")]
     [ProducesResponseType<RecipeFavouriteResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<RecipeFavouriteResponse>> UpdateFavourite(

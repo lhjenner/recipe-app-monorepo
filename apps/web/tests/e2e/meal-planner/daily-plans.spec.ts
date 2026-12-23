@@ -222,6 +222,8 @@ async function installApiMocks(page: Page, options: MockOptions = {}) {
       prepTimeText: null,
       cookTimeText: null,
       dateAddedAtUtc: null,
+      isFavourite: false,
+      version: 1,
       tags: [],
       steps: [],
       image: null,

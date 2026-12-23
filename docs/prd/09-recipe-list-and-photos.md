@@ -6,6 +6,7 @@
 - Epic: [#137 - Recipe List, favourites, archive and photos](https://github.com/lhjenner/recipe-app-monorepo/issues/137).
 - Implementation stories: [#138 (S1)](https://github.com/lhjenner/recipe-app-monorepo/issues/138), [#139 (S2)](https://github.com/lhjenner/recipe-app-monorepo/issues/139), [#140 (S3)](https://github.com/lhjenner/recipe-app-monorepo/issues/140), [#141 (S4)](https://github.com/lhjenner/recipe-app-monorepo/issues/141), [#142 (S5)](https://github.com/lhjenner/recipe-app-monorepo/issues/142), and [#143 (S6)](https://github.com/lhjenner/recipe-app-monorepo/issues/143). All are native sub-issues of #137 and are in the [Recipe App project](https://github.com/users/lhjenner/projects/1).
 - PRD pull request: [#144 - Publish Recipe List PRD](https://github.com/lhjenner/recipe-app-monorepo/pull/144). Each implementation issue and pull request should reference this PRD and its acceptance criteria.
+- S3 implementation pull request: [#147 - Recipe favourites](https://github.com/lhjenner/recipe-app-monorepo/pull/147).
 - Depends on [PRD01 - Authentication](./01-authentication-and-login.md), [PRD02 - App Shell](./02-app-shell-and-navigation.md), [PRD04 - Recipe Foundation & Browsing](./04-recipe-foundation-and-browsing.md), and [PRD07 - Recipe Authoring & Editing](./07-recipe-authoring-and-editing.md).
 - Related: [PRD05 - Grocery List](./05-grocery-list-and-purchase-history.md) and [PRD08 - Meal Planner](./08-meal-planner.md).
 - This PRD extends the scope of PRD04 and PRD07 to cover list enhancements, archive/restore, archived editing, and image management. Their earlier non-goals apply to those releases, not this feature.
@@ -108,6 +109,7 @@ Provide a desktop list/grid choice, a mobile grid, richer recipe summaries, filt
 ### Favourites, archive, and navigation
 
 - Persist each user's favourite state with the recipe, independently of local display preferences. Favourite state and archive state must remain consistent under concurrent updates; archiving and clearing a favourite are one database operation.
+- The archive/restore implementation uses `Recipe.SetArchived` and saves the recipe with its concurrency version; archiving clears the favourite in that same save, while restoring leaves it cleared.
 - Only the owner may read or change the recipe, its state, or its image. Archived recipes must be addressable by the owner through archived list, detail, edit, and image reads; they remain absent from the active list.
 - Confirmation dialogs use the shared `ConfirmDialog`: confirm first, Cancel second, with initial focus on Cancel. Give icon-only actions accessible names and stop their clicks from opening the card.
 - After successful archive/restore, update the affected list and show the actual state. If an action fails or encounters a conflict, keep or reload the authoritative state and explain the error.

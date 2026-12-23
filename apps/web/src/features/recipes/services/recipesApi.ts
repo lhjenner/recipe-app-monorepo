@@ -18,7 +18,7 @@ const recipeSummarySchema = z.object({
   isFavourite: z.boolean(),
   dateAddedAtUtc: z.string().nullable(),
   imageUrl: z.string().nullable(),
-  version: z.number().int().nonnegative().default(0),
+  version: z.number().int().nonnegative(),
 }).superRefine((recipe, context) => {
   if (recipe.imageUrl && recipe.imageUrl !== `/api/recipes/${recipe.id}/image`) {
     context.addIssue({
@@ -53,8 +53,8 @@ const recipeDetailSchema = z.object({
   prepTimeText: z.string().nullable(),
   cookTimeText: z.string().nullable(),
   dateAddedAtUtc: z.iso.datetime({ offset: true }).nullable(),
-  isFavourite: z.boolean().default(false),
-  version: z.number().int().nonnegative().default(0),
+  isFavourite: z.boolean(),
+  version: z.number().int().nonnegative(),
   tags: z.array(z.object({
     position: z.number().int().nonnegative(),
     text: z.string(),
@@ -406,7 +406,11 @@ export async function setRecipeFavourite(
       problem?.errors,
     );
   }
-  return getJsonResponse(response, recipeFavouriteSchema);
+  const result = await getJsonResponse(response, recipeFavouriteSchema);
+  if (result.id !== id || result.isFavourite !== isFavourite) {
+    throw invalidResponse(response.status);
+  }
+  return result;
 }
 
 async function getJsonResponse<T>(

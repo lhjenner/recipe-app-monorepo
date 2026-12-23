@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Archive, Star } from 'lucide-react';
 import { toTitleCase } from '../../../shared/utils/titleCase';
-import { setRecipeFavourite, type RecipeSummary } from '../services/recipesApi';
+import { setRecipeFavourite, type RecipeFavourite, type RecipeSummary } from '../services/recipesApi';
 import RecipeSummaryImage from './RecipeSummaryImage';
 
 interface Props {
@@ -10,16 +10,20 @@ interface Props {
   listSearch: string;
   grid: boolean;
   favouritesOnly: boolean;
+  onFavouriteChanged?: (result: RecipeFavourite) => void;
+  onRefreshRequested?: () => void;
 }
 
 function RecipeActions({
   recipe,
   name,
   onFavouriteChanged,
+  onRefreshRequested,
 }: {
   recipe: RecipeSummary;
   name: string;
-  onFavouriteChanged?: (recipeId: string, isFavourite: boolean) => void;
+  onFavouriteChanged: (result: RecipeFavourite) => void;
+  onRefreshRequested?: () => void;
 }) {
   const [isFavourite, setIsFavourite] = useState(recipe.isFavourite);
   const [version, setVersion] = useState(recipe.version);
@@ -35,7 +39,7 @@ function RecipeActions({
       const result = await setRecipeFavourite(recipe.id, nextValue, version);
       setIsFavourite(result.isFavourite);
       setVersion(result.version);
-      onFavouriteChanged?.(recipe.id, result.isFavourite);
+      onFavouriteChanged(result);
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : 'Unable to update favourite state.');
     } finally {
@@ -59,7 +63,19 @@ function RecipeActions({
       >
         <Star aria-hidden="true" />
       </button>
-      {error && <span className="recipe-favourite-error" role="alert">{error}</span>}
+      {error && (
+        <span className="recipe-favourite-error" role="alert">
+          {error}
+          {onRefreshRequested && (
+            <button type="button" className="btn btn-secondary" onClick={() => {
+              setError(null);
+              onRefreshRequested();
+            }}>
+              Reload recipes
+            </button>
+          )}
+        </span>
+      )}
       <button type="button" className="recipe-archive" aria-label={`Archive ${name}`} disabled>
         <Archive aria-hidden="true" />
         <span>Archive</span>
@@ -73,18 +89,24 @@ export default function RecipeListViews({
   listSearch,
   grid,
   favouritesOnly,
+  onFavouriteChanged,
+  onRefreshRequested,
 }: Props) {
-  const [removedFavourites, setRemovedFavourites] = useState<Set<string>>(() => new Set());
+  const [removedFavourites, setRemovedFavourites] = useState<Map<string, number>>(() => new Map());
 
-  function favouriteChanged(recipeId: string, isFavourite: boolean) {
-    if (favouritesOnly && !isFavourite) {
-      setRemovedFavourites((current) => new Set(current).add(recipeId));
+  function favouriteChanged(result: RecipeFavourite) {
+    if (favouritesOnly && !result.isFavourite) {
+      const previous = recipes.find((recipe) => recipe.id === result.id);
+      if (previous) {
+        setRemovedFavourites((current) => new Map(current).set(result.id, previous.version));
+      }
     }
+    onFavouriteChanged?.(result);
   }
 
   return (
     <ul className={grid ? 'recipe-grid-items' : 'recipe-list-items'}>
-      {recipes.filter((recipe) => !favouritesOnly || !removedFavourites.has(recipe.id)).map((recipe) => {
+      {recipes.filter((recipe) => !favouritesOnly || removedFavourites.get(recipe.id) !== recipe.version).map((recipe) => {
         const name = toTitleCase(recipe.name);
         const tags = recipe.tags.map((tag) => tag.text).filter(Boolean);
         return (
@@ -105,7 +127,7 @@ export default function RecipeListViews({
                     </span>
                   )}
                 </Link>
-                <RecipeActions key={`${recipe.version}:${recipe.isFavourite}`} recipe={recipe} name={name} onFavouriteChanged={favouriteChanged} />
+                <RecipeActions key={`${recipe.version}:${recipe.isFavourite}`} recipe={recipe} name={name} onFavouriteChanged={favouriteChanged} onRefreshRequested={onRefreshRequested} />
               </article>
             ) : (
               <div className="recipe-list-row">
@@ -123,7 +145,7 @@ export default function RecipeListViews({
                     )}
                   </span>
                 </Link>
-                <RecipeActions key={`${recipe.version}:${recipe.isFavourite}`} recipe={recipe} name={name} onFavouriteChanged={favouriteChanged} />
+                <RecipeActions key={`${recipe.version}:${recipe.isFavourite}`} recipe={recipe} name={name} onFavouriteChanged={favouriteChanged} onRefreshRequested={onRefreshRequested} />
               </div>
             )}
           </li>

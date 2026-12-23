@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { mockAuthApi } from '../support/mockAuthApi.ts';
+import { mockIngredientApi } from '../support/mockIngredientListApi.ts';
 import {
   mockRecipeApi,
   recipeDetail,
@@ -364,6 +365,7 @@ test('shows a neutral placeholder without image requests when a recipe has no im
 
 test('rejects legacy identifiers and malformed detail URLs without capturing reserved recipe routes', async ({ page }) => {
   await mockRecipeApi(page);
+  await mockIngredientApi(page, []);
   await page.goto('/recipes/legacy-recipe-id');
   await expect(page.getByRole('heading', { name: /not found/i })).toBeVisible();
 

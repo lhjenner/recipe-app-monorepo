@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
 import RecipeListViews from '../../../src/features/recipes/components/RecipeListViews';
 import {
+  RecipeApiError,
   setRecipeFavourite,
   type RecipeSummary,
 } from '../../../src/features/recipes/services/recipesApi';
@@ -84,4 +85,46 @@ test('removes the card locally when unfavouriting under the favourites-only filt
   }));
 
   await waitFor(() => expect(screen.queryByLabelText('Tofu Bowl')).not.toBeInTheDocument());
+});
+
+test('reports favourite changes so filtered results can reconcile', async () => {
+  const onFavouriteChanged = vi.fn();
+  setFavouriteMock.mockResolvedValue({ id: recipe.id, isFavourite: false, version: 8 });
+  render(
+    <MemoryRouter>
+      <RecipeListViews
+        recipes={[{ ...recipe, isFavourite: true }]}
+        listSearch=""
+        grid={false}
+        favouritesOnly
+        onFavouriteChanged={onFavouriteChanged}
+      />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Tofu Bowl from favourites' }));
+  await waitFor(() => expect(onFavouriteChanged).toHaveBeenCalledWith(
+    expect.objectContaining({ id: recipe.id, isFavourite: false, version: 8 }),
+  ));
+});
+
+test('keeps the existing star and offers a reload when a favourite conflicts', async () => {
+  const onRefreshRequested = vi.fn();
+  setFavouriteMock.mockRejectedValue(new RecipeApiError('Recipe changed elsewhere.', 409));
+  render(
+    <MemoryRouter>
+      <RecipeListViews
+        recipes={[recipe]}
+        listSearch=""
+        grid={false}
+        favouritesOnly={false}
+        onRefreshRequested={onRefreshRequested}
+      />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Add Tofu Bowl to favourites' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Recipe changed elsewhere.');
+  expect(screen.getByRole('button', { name: 'Add Tofu Bowl to favourites' }))
+    .toHaveAttribute('aria-pressed', 'false');
+  fireEvent.click(screen.getByRole('button', { name: 'Reload recipes' }));
+  expect(onRefreshRequested).toHaveBeenCalledOnce();
 });

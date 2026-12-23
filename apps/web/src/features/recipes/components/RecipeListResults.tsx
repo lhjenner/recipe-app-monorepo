@@ -26,7 +26,7 @@ export default function RecipeListResults({
   const totalCount = recipeList.data?.totalCount ?? 0;
   const pageCount = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
   const isPastLastPage = !recipeList.isLoading && recipeList.data !== null && page > pageCount;
-  const canShowList = !recipeList.isLoading && !recipeList.error && !isPastLastPage;
+  const canShowList = !recipeList.isLoading && recipeList.data !== null && !isPastLastPage;
 
   useEffect(() => {
     if (isPastLastPage) setPage(pageCount, { replace: true });
@@ -60,6 +60,10 @@ export default function RecipeListResults({
             listSearch={listSearch}
             grid={false}
             favouritesOnly={favouritesOnly}
+            onFavouriteChanged={() => {
+              if (favouritesOnly) recipeList.reload();
+            }}
+            onRefreshRequested={recipeList.reload}
           />
           <Pagination label="Recipe pages" page={page} pageCount={pageCount} onPageChange={setPage} />
         </>

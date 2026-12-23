@@ -135,6 +135,7 @@ test.each([
   [{ ...validSummary, name: 7 }],
   [{ ...validSummary, imageUrl: 'https://example.test/image.png' }],
   [{ ...validSummary, isFavourite: undefined }],
+  [{ ...validSummary, version: undefined }],
 ])('rejects invalid Recipe list response data', async (item) => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
     items: [item],
@@ -166,6 +167,14 @@ test('updates favourite state with a concurrency version', async () => {
     }),
   );
   expect(result).toEqual({ id: recipeId, isFavourite: true, version: 8 });
+});
+
+test.each([
+  { ...validDetail, isFavourite: undefined },
+  { ...validDetail, version: undefined },
+])('rejects detail responses missing favourite concurrency data', async (detail) => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(detail), { status: 200 })));
+  await expect(getRecipe(recipeId)).rejects.toBeInstanceOf(RecipeApiError);
 });
 
 test('validates ordered detail data and rejects non-GUID lookup keys before fetching', async () => {

@@ -144,7 +144,15 @@ function RecipeDetailPage() {
                     <Star aria-hidden="true" />
                   </button>
                   {favouriteError && (
-                    <p className="recipe-favourite-error" role="alert">{favouriteError}</p>
+                    <div className="recipe-favourite-error" role="alert">
+                      <p>{favouriteError}</p>
+                      <button type="button" className="btn btn-secondary" onClick={() => {
+                        setFavouriteError(null);
+                        recipe.reload();
+                      }}>
+                        Reload recipe
+                      </button>
+                    </div>
                   )}
                   {details.tags.length > 0 && (
                     <ul className="recipe-tags" aria-label="Recipe tags">
