@@ -29,6 +29,7 @@ export default function RecipeGridResults({
   const sentinel = useRef<HTMLDivElement>(null);
   const controller = useRef<AbortController | null>(null);
   const pending = useRef(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
 
   const loadPage = useCallback((page: number) => {
     if (pending.current) return;
@@ -70,6 +71,44 @@ export default function RecipeGridResults({
     });
   }, [batchSize, favouritesOnly, search, sort, source, tags]);
 
+  function refreshLoadedPages() {
+    controller.current?.abort();
+    const request = new AbortController();
+    controller.current = request;
+    pending.current = true;
+    setRefreshError(null);
+    void (async () => {
+      try {
+        const items: RecipeSummary[] = [];
+        let totalCount = 0;
+        let page = 1;
+        let lastPage = 1;
+        do {
+          const result = await getRecipeList({
+            search, source: source ?? undefined, tags, favouritesOnly, sort,
+            page, pageSize: batchSize,
+          }, request.signal);
+          if (request.signal.aborted) return;
+          items.push(...result.items);
+          totalCount = result.totalCount;
+          lastPage = page;
+          page += 1;
+        } while (page <= state.page && (page - 1) * batchSize < totalCount);
+        setState({ items, page: lastPage, totalCount, loading: false, error: null });
+      } catch (error) {
+        if (!request.signal.aborted) {
+          setState((current) => ({ ...current, loading: false }));
+          setRefreshError(error instanceof Error ? error.message : 'Unable to refresh recipes. Please try again.');
+        }
+      } finally {
+        if (controller.current === request) {
+          controller.current = null;
+          pending.current = false;
+        }
+      }
+    })();
+  }
+
   useEffect(() => {
     const timeout = window.setTimeout(() => loadPage(1), search.trim() ? 300 : 0);
     return () => {
@@ -82,13 +121,13 @@ export default function RecipeGridResults({
 
   const hasMore = state.page * batchSize < state.totalCount;
   useEffect(() => {
-    if (!sentinel.current || state.loading || state.error || !hasMore) return;
+    if (!sentinel.current || state.loading || state.error || refreshError || !hasMore) return;
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) loadPage(state.page + 1);
     });
     observer.observe(sentinel.current);
     return () => observer.disconnect();
-  }, [hasMore, loadPage, state.error, state.loading, state.page]);
+  }, [hasMore, loadPage, refreshError, state.error, state.loading, state.page]);
 
   return (
     <>
@@ -97,7 +136,16 @@ export default function RecipeGridResults({
           <p className="recipe-list-result-count" role="status">
             Showing {state.items.length} of {state.totalCount}
           </p>
-          <RecipeListViews recipes={state.items} listSearch={listSearch} grid />
+          <RecipeListViews
+            recipes={state.items}
+            listSearch={listSearch}
+            grid
+            favouritesOnly={favouritesOnly}
+            onFavouriteChanged={() => {
+              if (favouritesOnly) refreshLoadedPages();
+            }}
+            onRefreshRequested={refreshLoadedPages}
+          />
         </>
       )}
       {!state.loading && !state.error && state.items.length === 0 && (
@@ -106,6 +154,14 @@ export default function RecipeGridResults({
         </p>
       )}
       <div ref={sentinel} className="recipe-grid-load-more" aria-label="Load more recipes">
+        {refreshError && (
+          <div className="recipe-list-error" role="alert">
+            <p>{refreshError}</p>
+            <button type="button" className="btn btn-secondary" onClick={refreshLoadedPages}>
+              Retry recipes
+            </button>
+          </div>
+        )}
         {state.loading && (
           <p className={state.page === 0 ? 'recipe-initial-loading' : undefined} role="status">
             {state.page ? 'Loading more recipes…' : search.trim() ? 'Searching recipes…' : 'Loading recipes…'}

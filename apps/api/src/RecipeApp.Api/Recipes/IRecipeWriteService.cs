@@ -17,4 +17,9 @@ public interface IRecipeWriteService
         Guid id,
         RecipeUpdateRequest request,
         CancellationToken cancellationToken);
+
+    Task<RecipeFavouriteOutcome> UpdateFavouriteAsync(
+        Guid id,
+        UpdateRecipeFavouriteRequest request,
+        CancellationToken cancellationToken);
 }

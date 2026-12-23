@@ -44,7 +44,7 @@ internal static class RecipeEntityMapper
         target.PrepTimeText = source.PrepTimeText;
         target.CookTimeText = source.CookTimeText;
         target.DateAddedAtUtc = source.DateAddedAtUtc;
-        target.IsArchived = source.IsArchived;
+        target.SetArchived(source.IsArchived);
         target.UpdatedAtUtc = now;
 
         db.RecipeTags.RemoveRange(target.Tags);

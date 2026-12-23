@@ -7,6 +7,7 @@ import {
   getRecipeImage,
   getRecipeList,
   RecipeApiError,
+  setRecipeFavourite,
   updateRecipe,
 } from '../../../src/features/recipes/services/recipesApi';
 import {
@@ -28,6 +29,8 @@ const validDetail = {
   prepTimeText: null,
   cookTimeText: null,
   dateAddedAtUtc: null,
+  isFavourite: false,
+  version: 7,
   tags: [{ position: 0, text: 'quick' }],
   steps: [{
     position: 0,
@@ -94,6 +97,7 @@ test('requests and validates a paged Recipe list', async () => {
       isFavourite: false,
       dateAddedAtUtc: null,
       imageUrl: `/api/recipes/${recipeId}/image`,
+      version: 7,
     }],
     totalCount: 1,
     page: 2,
@@ -123,6 +127,7 @@ const validSummary = {
   isFavourite: false,
   dateAddedAtUtc: null,
   imageUrl: null,
+  version: 7,
 };
 
 test.each([
@@ -130,6 +135,7 @@ test.each([
   [{ ...validSummary, name: 7 }],
   [{ ...validSummary, imageUrl: 'https://example.test/image.png' }],
   [{ ...validSummary, isFavourite: undefined }],
+  [{ ...validSummary, version: undefined }],
 ])('rejects invalid Recipe list response data', async (item) => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
     items: [item],
@@ -140,6 +146,35 @@ test.each([
 
   await expect(getRecipeList({ search: '', page: 1, pageSize: 25 }))
     .rejects.toBeInstanceOf(RecipeApiError);
+});
+
+test('updates favourite state with a concurrency version', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    id: recipeId,
+    isFavourite: true,
+    version: 8,
+  }), { status: 200 }));
+  vi.stubGlobal('fetch', fetchMock);
+
+  const result = await setRecipeFavourite(recipeId, true, 7);
+
+  expect(fetchMock).toHaveBeenCalledWith(
+    `/api/recipes/${recipeId}/favourite`,
+    expect.objectContaining({
+      method: 'PUT',
+      credentials: 'same-origin',
+      body: JSON.stringify({ isFavourite: true, version: 7 }),
+    }),
+  );
+  expect(result).toEqual({ id: recipeId, isFavourite: true, version: 8 });
+});
+
+test.each([
+  { ...validDetail, isFavourite: undefined },
+  { ...validDetail, version: undefined },
+])('rejects detail responses missing favourite concurrency data', async (detail) => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(detail), { status: 200 })));
+  await expect(getRecipe(recipeId)).rejects.toBeInstanceOf(RecipeApiError);
 });
 
 test('validates ordered detail data and rejects non-GUID lookup keys before fetching', async () => {

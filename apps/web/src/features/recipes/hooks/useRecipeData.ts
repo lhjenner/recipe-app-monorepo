@@ -68,7 +68,7 @@ export function useRecipeList(parameters: RecipeListParameters): AsyncData<Recip
   const { search, page, pageSize, source, tags, favouritesOnly, sort } = parameters;
   const [result, setResult] = useState<RequestResult<RecipeList> | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
-  const requestKey = JSON.stringify([search, page, pageSize, source, tags, favouritesOnly, sort, reloadToken]);
+  const requestKey = JSON.stringify([search, page, pageSize, source, tags, favouritesOnly, sort]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -81,12 +81,12 @@ export function useRecipeList(parameters: RecipeListParameters): AsyncData<Recip
         })
         .catch((error: unknown) => {
           if (!controller.signal.aborted) {
-            setResult({
+            setResult((current) => ({
               key: requestKey,
-              data: null,
+              data: current?.key === requestKey ? current.data : null,
               error: errorMessage(error, 'Unable to load recipes. Please try again.'),
               status: errorStatus(error),
-            });
+            }));
           }
         });
     }, search.trim() ? 300 : 0);
@@ -95,7 +95,7 @@ export function useRecipeList(parameters: RecipeListParameters): AsyncData<Recip
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [favouritesOnly, page, pageSize, requestKey, search, sort, source, tags]);
+  }, [favouritesOnly, page, pageSize, reloadToken, requestKey, search, sort, source, tags]);
 
   const isCurrentResult = result?.key === requestKey;
   return {

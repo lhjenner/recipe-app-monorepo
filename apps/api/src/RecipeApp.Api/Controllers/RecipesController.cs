@@ -107,6 +107,35 @@ public sealed class RecipesController(
         return ToWriteActionResult(outcome, id);
     }
 
+    [HttpPut("{id:guid}/favourite")]
+    [EndpointSummary("Update recipe favourite state")]
+    [EndpointDescription("Updates an active owned recipe using its current concurrency version.")]
+    [ProducesResponseType<RecipeFavouriteResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<RecipeFavouriteResponse>> UpdateFavourite(
+        Guid id,
+        UpdateRecipeFavouriteRequest request,
+        CancellationToken cancellationToken)
+    {
+        var outcome = await recipeWrites.UpdateFavouriteAsync(id, request, cancellationToken);
+        if (outcome.StatusCode == StatusCodes.Status404NotFound)
+        {
+            return NotFound();
+        }
+        if (outcome.StatusCode == StatusCodes.Status409Conflict)
+        {
+            return Conflict(new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = outcome.Title,
+                Detail = outcome.Detail
+            });
+        }
+        return Ok(outcome.Response);
+    }
+
     [HttpGet("{id:guid}/nutrition-settings")]
     [EndpointSummary("Get Recipe nutrition settings")]
     [ProducesResponseType<RecipeNutritionSettingsResponse>(StatusCodes.Status200OK)]

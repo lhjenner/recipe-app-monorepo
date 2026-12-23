@@ -114,7 +114,8 @@ public sealed class RecipeReadService(
                 .ToArray(),
             recipe.IsFavourite,
             recipe.DateAddedAtUtc,
-            recipe.Image is null ? null : $"/api/recipes/{recipe.Id:D}/image")).ToArray();
+            recipe.Image is null ? null : $"/api/recipes/{recipe.Id:D}/image",
+            recipe.Version)).ToArray();
         return new RecipeListResponse(summaries, totalCount, query.Page, query.PageSize);
     }
 
@@ -212,6 +213,8 @@ public sealed class RecipeReadService(
             recipe.PrepTimeText,
             recipe.CookTimeText,
             recipe.DateAddedAtUtc,
+            recipe.IsFavourite,
+            recipe.Version,
             tags,
             steps,
             image);

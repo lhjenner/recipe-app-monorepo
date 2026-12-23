@@ -8,6 +8,7 @@ export interface RecipeSummary {
   id: string;
   name: string;
   imageUrl?: string | null;
+  version?: number;
 }
 
 export function recipeSummary(summary: RecipeSummary) {
@@ -18,6 +19,7 @@ export function recipeSummary(summary: RecipeSummary) {
     dateAddedAtUtc: null,
     ...summary,
     imageUrl: summary.imageUrl ?? null,
+    version: summary.version ?? 1,
   };
 }
 
@@ -30,6 +32,8 @@ export interface RecipeDetail {
   prepTimeText: string | null;
   cookTimeText: string | null;
   dateAddedAtUtc: string | null;
+  isFavourite: boolean;
+  version: number;
   tags: { position: number; text: string }[];
   steps: {
     position: number;
@@ -57,6 +61,8 @@ export const recipeDetail: RecipeDetail = {
   prepTimeText: 'about 15 minutes',
   cookTimeText: null,
   dateAddedAtUtc: '2026-10-25T00:00:00Z',
+  isFavourite: false,
+  version: 7,
   tags: [{ position: 0, text: 'quick' }, { position: 1, text: 'weeknight' }],
   steps: [
     {

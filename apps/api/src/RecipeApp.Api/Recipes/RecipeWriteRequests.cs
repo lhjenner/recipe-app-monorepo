@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace RecipeApp.Api.Recipes;
 
 public sealed record RecipeWriteTagRequest(
@@ -39,6 +41,17 @@ public sealed record RecipeUpdateRequest(
     string? CookTimeText,
     IReadOnlyList<RecipeWriteTagRequest> Tags,
     IReadOnlyList<RecipeWriteStepRequest> Steps,
+    uint Version);
+
+/// <summary>Changes favourite state using the version returned by a recipe read.</summary>
+public sealed record UpdateRecipeFavouriteRequest(
+    [property: JsonRequired] bool IsFavourite,
+    [property: JsonRequired] uint Version);
+
+/// <summary>Returns the saved favourite state and its current recipe version.</summary>
+public sealed record RecipeFavouriteResponse(
+    Guid Id,
+    bool IsFavourite,
     uint Version);
 
 public sealed record RecipeEditTagResponse(
@@ -85,3 +98,9 @@ public sealed record RecipeWriteOutcome(
     string? Title = null,
     string? Detail = null,
     Dictionary<string, string[]>? Errors = null);
+
+public sealed record RecipeFavouriteOutcome(
+    RecipeFavouriteResponse? Response,
+    int StatusCode,
+    string? Title = null,
+    string? Detail = null);

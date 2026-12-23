@@ -18,6 +18,7 @@ const recipeSummarySchema = z.object({
   isFavourite: z.boolean(),
   dateAddedAtUtc: z.string().nullable(),
   imageUrl: z.string().nullable(),
+  version: z.number().int().nonnegative(),
 }).superRefine((recipe, context) => {
   if (recipe.imageUrl && recipe.imageUrl !== `/api/recipes/${recipe.id}/image`) {
     context.addIssue({
@@ -52,6 +53,8 @@ const recipeDetailSchema = z.object({
   prepTimeText: z.string().nullable(),
   cookTimeText: z.string().nullable(),
   dateAddedAtUtc: z.iso.datetime({ offset: true }).nullable(),
+  isFavourite: z.boolean(),
+  version: z.number().int().nonnegative(),
   tags: z.array(z.object({
     position: z.number().int().nonnegative(),
     text: z.string(),
@@ -359,6 +362,67 @@ export function updateRecipe(
     request,
     signal,
   );
+}
+
+const recipeFavouriteSchema = z.object({
+  id: recipeIdSchema,
+  isFavourite: z.boolean(),
+  version: z.number().int().nonnegative(),
+});
+
+export type RecipeFavourite = z.infer<typeof recipeFavouriteSchema>;
+
+export async function setRecipeFavourite(
+  id: string,
+  isFavourite: boolean,
+  version: number,
+  signal?: AbortSignal,
+): Promise<RecipeFavourite> {
+  if (!isRecipeId(id)) {
+    return Promise.reject(new RecipeApiError('Recipe ID must be a UUID.', 0));
+  }
+
+  let response: Response;
+  try {
+    response = await apiFetch(`/api/recipes/${encodeURIComponent(id)}/favourite`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isFavourite, version }),
+      signal,
+      requiresSession: true,
+    });
+  } catch (error) {
+    if (signal?.aborted) {
+      throw error;
+    }
+    throw new RecipeApiError('Unable to reach the recipe service. Please try again.', 0);
+  }
+
+  if (!response.ok) {
+    const problem = await responseProblem(response);
+    throw new RecipeApiError(
+      problem?.detail ?? problem?.title ?? 'Unable to update favourite state. Please try again.',
+      response.status,
+      problem?.errors,
+    );
+  }
+  const result = await getJsonResponse(response, recipeFavouriteSchema);
+  if (result.id !== id || result.isFavourite !== isFavourite) {
+    throw invalidResponse(response.status);
+  }
+  return result;
+}
+
+async function getJsonResponse<T>(
+  response: Response,
+  schema: z.ZodType<T>,
+): Promise<T> {
+  const payload: unknown = await response.json().catch(() => undefined);
+  const parsed = schema.safeParse(payload);
+  if (!parsed.success) {
+    throw invalidResponse(response.status);
+  }
+  return parsed.data;
 }
 
 const recipeImagePathSchema = z.string().regex(

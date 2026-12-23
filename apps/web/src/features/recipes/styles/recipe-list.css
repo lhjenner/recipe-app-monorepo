@@ -290,6 +290,10 @@
   opacity: 0.65;
 }
 
+.recipe-summary-actions .recipe-favourite:disabled {
+  opacity: 1;
+}
+
 .recipe-favourite {
   width: 36px;
   padding: 7px;
