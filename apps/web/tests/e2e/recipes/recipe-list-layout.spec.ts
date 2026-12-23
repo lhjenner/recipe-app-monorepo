@@ -301,7 +301,13 @@ test('lays out summaries and provides a checkbox tags dropdown and inline view s
   const gridTags = await cards.first().getByLabel('Tags').boundingBox();
   expect(gridTags!.y).toBeGreaterThanOrEqual(gridThumbnail!.y + gridThumbnail!.height);
   expect(gridTags!.x).toBeLessThanOrEqual(gridThumbnail!.x + 16);
+  const mobileLoad = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/recipes' && url.searchParams.get('pageSize') === '25';
+  });
   await page.setViewportSize({ width: 375, height: 900 });
+  await mobileLoad;
+  await expect(cards).toHaveCount(5);
   const mobileThumbnail = await cards.first().locator('.recipe-summary-thumbnail').boundingBox();
   const mobileTags = await cards.first().getByLabel('Tags').boundingBox();
   expect(mobileTags!.y).toBeGreaterThanOrEqual(mobileThumbnail!.y + mobileThumbnail!.height);
