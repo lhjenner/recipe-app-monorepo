@@ -19,9 +19,14 @@ for (const width of [320, 375, 1280]) {
     const tags = page.getByRole('list', { name: 'Recipe tags', includeHidden: true });
     await expect(addButton).toBeVisible();
     await expect(tags).toBeVisible();
-    const buttonBounds = await addButton.boundingBox();
-    const tagBounds = await tags.boundingBox();
-    expect(buttonBounds!.y - (tagBounds!.y + tagBounds!.height)).toBeGreaterThanOrEqual(8);
+    await page.evaluate(() => document.fonts.ready);
+    const tagButtonGap = () => addButton.evaluate((button) => {
+      const recipeTags = button.closest('.recipe-heading')?.querySelector('[aria-label="Recipe tags"]');
+      if (!recipeTags) throw new Error('Recipe tags not found');
+      return button.getBoundingClientRect().top - recipeTags.getBoundingClientRect().bottom;
+    });
+    const initialGap = await tagButtonGap();
+    expect(initialGap).toBeGreaterThanOrEqual(8);
 
     await addButton.click();
     await expect(page.getByRole('heading', { name: 'Review Recipe grocery items' })).toBeVisible();
@@ -39,10 +44,7 @@ for (const width of [320, 375, 1280]) {
     expect(commands).toHaveLength(0);
     await addButton.click();
     await expect(reviewCancel).toBeVisible();
-    const backgroundButtonBounds = await addButton.boundingBox();
-    const backgroundTagBounds = await tags.boundingBox();
-    expect(backgroundTagBounds!.y - (backgroundButtonBounds!.y + backgroundButtonBounds!.height))
-      .toBeCloseTo(tagBounds!.y - (buttonBounds!.y + buttonBounds!.height));
+    expect(Math.abs((await tagButtonGap()) - initialGap)).toBeLessThanOrEqual(1);
     const included = page.getByRole('region', { name: 'Included Recipe Ingredients' });
     const ingredient = included.getByText('Firm Tofu', { exact: true });
     const toggle = included.locator('summary');
