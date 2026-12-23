@@ -332,9 +332,18 @@ test('shares tag and toggle styling and makes the full tag option clickable', as
   const listTag = page.getByRole('link', { name: /recipe 001/i }).getByText('Quick');
   const badgeStyle = await listTag.evaluate((element) => {
     const style = getComputedStyle(element);
-    return [style.borderWidth, style.borderColor, style.padding, style.borderRadius, style.backgroundColor];
+    return [style.borderWidth, style.padding, style.borderRadius, style.backgroundImage, style.color];
   });
-  expect(badgeStyle[0]).toBe('1px');
+  expect(badgeStyle[0]).toBe('0px');
+  expect(badgeStyle[3]).toBe(await page.locator('.recipe-image-placeholder').first()
+    .evaluate((element) => getComputedStyle(element).backgroundImage));
+  expect(badgeStyle[4]).toBe('rgb(49, 91, 70)');
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await expect(listTag).toHaveCSS('color', 'rgb(180, 225, 193)');
+  expect(await listTag.evaluate((element) => getComputedStyle(element).backgroundImage))
+    .toBe(await page.locator('.recipe-image-placeholder').first()
+      .evaluate((element) => getComputedStyle(element).backgroundImage));
+  await page.evaluate(() => { delete document.documentElement.dataset.theme; });
 
   const toggle = page.getByRole('checkbox', { name: 'Favourites only' });
   await expect(toggle).toHaveCSS('appearance', 'none');
@@ -365,14 +374,14 @@ test('shares tag and toggle styling and makes the full tag option clickable', as
   const gridTag = page.getByRole('article').first().getByText('Quick');
   expect(await gridTag.evaluate((element) => {
     const style = getComputedStyle(element);
-    return [style.borderWidth, style.borderColor, style.padding, style.borderRadius, style.backgroundColor];
+    return [style.borderWidth, style.padding, style.borderRadius, style.backgroundImage, style.color];
   })).toEqual(badgeStyle);
   await page.goto(`/recipes/${recipes[0].id}`);
   const detailTag = page.getByLabel('Recipe tags').getByText('quick', { exact: true });
   await expect(detailTag).toBeVisible();
   expect(await detailTag.evaluate((element) => {
     const style = getComputedStyle(element);
-    return [style.borderWidth, style.borderColor, style.padding, style.borderRadius, style.backgroundColor];
+    return [style.borderWidth, style.padding, style.borderRadius, style.backgroundImage, style.color];
   })).toEqual(badgeStyle);
 });
 

@@ -1,9 +1,8 @@
 .recipe-tag {
   padding: 4px 10px;
-  border: 1px solid var(--color-primary);
   border-radius: 999px;
-  background: var(--color-muted-surface);
-  color: var(--color-text);
+  background: linear-gradient(135deg, var(--color-muted-surface), var(--color-surface));
+  color: var(--color-link);
   font-size: var(--font-size-sm);
 }
 
