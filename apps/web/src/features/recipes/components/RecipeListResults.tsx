@@ -41,7 +41,7 @@ export default function RecipeListResults({
         </div>
       )}
       {recipeList.isLoading && (
-        <p className="recipe-list-status" role="status">
+        <p className="recipe-list-status recipe-initial-loading" role="status">
           {search.trim() ? 'Searching recipes…' : 'Loading recipes…'}
         </p>
       )}

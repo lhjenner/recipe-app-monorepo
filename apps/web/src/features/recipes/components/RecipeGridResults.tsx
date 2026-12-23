@@ -107,7 +107,9 @@ export default function RecipeGridResults({
       )}
       <div ref={sentinel} className="recipe-grid-load-more" aria-label="Load more recipes">
         {state.loading && (
-          <p role="status">{state.page ? 'Loading more recipes…' : search.trim() ? 'Searching recipes…' : 'Loading recipes…'}</p>
+          <p className={state.page === 0 ? 'recipe-initial-loading' : undefined} role="status">
+            {state.page ? 'Loading more recipes…' : search.trim() ? 'Searching recipes…' : 'Loading recipes…'}
+          </p>
         )}
         {state.error && (
           <div className="recipe-list-error" role="alert">

@@ -59,6 +59,16 @@ function RecipeListPage() {
   const filterOptions = useRecipeFilterOptions();
   const resultQuery = { search, source, tags, favouritesOnly, sort, listSearch: location.search };
   const gridKey = JSON.stringify([search, source, tags, favouritesOnly, sort, gridBatchSize]);
+  const favouritesToggle = (
+    <label className="toggle recipe-favourites-toggle">
+      <input
+        type="checkbox"
+        checked={favouritesOnly}
+        onChange={(event) => setFavouritesOnly(event.currentTarget.checked)}
+      />
+      <span>Favourites only</span>
+    </label>
+  );
 
   function changeDesktopView(view: RecipeView) {
     setDesktopView(view);
@@ -84,9 +94,12 @@ function RecipeListPage() {
       <main className="app-main">
         <section className="app-page recipe-list-page" aria-labelledby="recipe-list-heading">
           <h1 id="recipe-list-heading">Recipe List</h1>
-          <Link className="btn btn-primary" to="/recipes/new" state={{ returnTo: `/recipes${location.search}` }}>
-            Add Recipe
-          </Link>
+          <div className="recipe-list-primary-actions">
+            <Link className="btn btn-primary" to="/recipes/new" state={{ returnTo: `/recipes${location.search}` }}>
+              Add Recipe
+            </Link>
+            {isMobile && favouritesToggle}
+          </div>
 
           <div className="recipe-list-controls">
             <label className="recipe-search">
@@ -121,14 +134,7 @@ function RecipeListPage() {
 
               <RecipeTagFilter options={filterOptions.data?.tags ?? []} selected={tags} onChange={setTags} />
 
-              <label className="toggle recipe-favourites-toggle">
-                <input
-                  type="checkbox"
-                  checked={favouritesOnly}
-                  onChange={(event) => setFavouritesOnly(event.currentTarget.checked)}
-                />
-                <span>Favourites only</span>
-              </label>
+              {!isMobile && favouritesToggle}
 
               <label>
                 <span>Sort</span>

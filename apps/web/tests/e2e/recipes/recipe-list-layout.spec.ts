@@ -11,6 +11,175 @@ test.beforeEach(async ({ page }) => {
   await mockAuthApi(page, { hasSession: true });
 });
 
+test('grid cards have equal heights across rows with and without tags', async ({ page }) => {
+  await mockRecipeApi(page, {
+    listResponse: (url) => ({
+      status: 200,
+      body: {
+        items: recipes.slice(0, 8).map((recipe, index) => ({
+          ...recipe,
+          name: index === 6 ? 'A much longer recipe name with several words' : recipe.name,
+          tags: index === 1 || index === 6
+            ? (index === 1 ? ['breakfast'] : ['breakfast', 'dinner', 'vegetarian', 'quick'])
+              .map((text, position) => ({ position, text }))
+            : [],
+        })),
+        totalCount: 8,
+        page: 1,
+        pageSize: Number(url.searchParams.get('pageSize')),
+      },
+    }),
+  });
+  await page.addInitScript(() => localStorage.setItem('recipe-list-view', 'grid'));
+  await page.goto('/recipes');
+  const cards = page.getByRole('article');
+  await expect(cards).toHaveCount(8);
+
+  for (const width of [1920, 1280, 375]) {
+    const mobileLoad = width === 375
+      ? page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/recipes' && url.searchParams.get('pageSize') === '25';
+      })
+      : null;
+    await page.setViewportSize({ width, height: 900 });
+    if (mobileLoad) await mobileLoad;
+    await expect(cards).toHaveCount(8);
+    const boxes = await Promise.all((await cards.all()).map((card) => card.boundingBox()));
+    for (const box of boxes) {
+      expect(box).not.toBeNull();
+      expect(Math.abs(box!.height - boxes[0]!.height)).toBeLessThan(1);
+    }
+    for (const index of [1, 6]) {
+      const card = cards.nth(index);
+      const tags = await card.getByLabel('Tags').boundingBox();
+      const content = await card.locator('.recipe-grid-card-content').boundingBox();
+      expect(Math.abs(tags!.x - boxes[index]!.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(tags!.y + tags!.height - boxes[index]!.y - boxes[index]!.height)).toBeLessThanOrEqual(1);
+      expect(content!.y + content!.height).toBeLessThanOrEqual(tags!.y);
+    }
+    const longCard = cards.nth(6);
+    const lastTag = await longCard.getByText('Quick', { exact: true }).boundingBox();
+    expect(lastTag!.y + lastTag!.height).toBeLessThanOrEqual(boxes[6]!.y + boxes[6]!.height);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+
+  const emptyCardLink = cards.first().getByRole('link');
+  const linkBox = await emptyCardLink.boundingBox();
+  await emptyCardLink.click({ position: { x: 10, y: linkBox!.height - 4 } });
+  await expect(page).toHaveURL(`/recipes/${recipes[0].id}`);
+});
+
+for (const { width, grid } of [
+  { width: 375, grid: true },
+  { width: 1280, grid: false },
+  { width: 1280, grid: true },
+]) {
+  test(`initial loading is spaced below filters at ${width}px in ${grid ? 'grid' : 'list'} view`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    await mockRecipeApi(page, {
+      listResponse: async (url) => {
+        await gate;
+        return {
+          status: 200,
+          body: {
+            items: [recipes[0]],
+            totalCount: 1,
+            page: 1,
+            pageSize: Number(url.searchParams.get('pageSize')),
+          },
+        };
+      },
+    });
+    if (grid && width > 700) {
+      await page.addInitScript(() => localStorage.setItem('recipe-list-view', 'grid'));
+    }
+    await page.goto('/recipes');
+    const loading = page.getByText('Loading recipes…');
+    await expect(loading).toBeVisible();
+    const filters = await page.locator('.recipe-filter-row').boundingBox();
+    const message = await loading.boundingBox();
+    expect(message!.y - (filters!.y + filters!.height)).toBeGreaterThanOrEqual(32);
+    release();
+    await expect(page.getByRole('link', { name: /recipe 001/i })).toBeVisible();
+  });
+}
+
+test('uses the Tags dropdown font for Source and Sort controls and options', async ({ page }) => {
+  await mockRecipeApi(page);
+  await page.route('**/api/recipes/filter-options', (route) => route.fulfill({
+    json: { sources: ['Family'], tags: ['quick'], hasNoSource: false },
+  }));
+  await page.goto('/recipes');
+
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const tagFont = await page.getByRole('button', { name: 'Tags' }).evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [style.fontFamily, style.fontSize, style.fontWeight, style.lineHeight];
+    });
+    for (const name of ['Source', 'Sort']) {
+      const select = page.getByRole('combobox', { name });
+      for (const control of [select, select.locator('option').nth(1)]) {
+        expect(await control.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return [style.fontFamily, style.fontSize, style.fontWeight, style.lineHeight];
+        })).toEqual(tagFont);
+      }
+    }
+  }
+});
+
+test('places mobile recipe controls in paired rows without changing desktop layout', async ({ page }) => {
+  await mockRecipeApi(page);
+  await page.route('**/api/recipes/filter-options', (route) => route.fulfill({
+    json: { sources: ['Family'], tags: ['quick'], hasNoSource: false },
+  }));
+  await page.goto('/recipes');
+
+  for (const width of [320, 375, 700]) {
+    await page.setViewportSize({ width, height: 900 });
+    const add = await page.getByRole('main').getByRole('link', { name: 'Add Recipe' }).boundingBox();
+    const favourite = await page.getByRole('checkbox', { name: 'Favourites only' }).boundingBox();
+    const source = await page.getByRole('combobox', { name: 'Source' }).boundingBox();
+    const tags = await page.getByRole('button', { name: 'Tags' }).boundingBox();
+    const sort = await page.getByRole('combobox', { name: 'Sort' }).boundingBox();
+    const clear = await page.getByRole('button', { name: 'Clear Filters' }).boundingBox();
+    for (const [left, right] of [[add, favourite], [source, tags], [sort, clear]]) {
+      expect(left).not.toBeNull();
+      expect(right).not.toBeNull();
+      expect(left!.x + left!.width).toBeLessThanOrEqual(right!.x);
+      expect(Math.abs((left!.y + left!.height / 2) - (right!.y + right!.height / 2))).toBeLessThan(12);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+
+  await page.getByRole('searchbox', { name: 'Search recipes' }).fill('tofu');
+  await page.getByRole('combobox', { name: 'Source' }).selectOption('Family');
+  await page.getByRole('button', { name: 'Tags' }).click();
+  await page.getByRole('checkbox', { name: 'Quick' }).check();
+  await page.getByRole('combobox', { name: 'Sort' }).selectOption('name-desc');
+  await page.getByRole('checkbox', { name: 'Favourites only' }).check();
+  await page.getByRole('button', { name: 'Clear Filters' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Favourites only' })).not.toBeChecked();
+  await expect(page.getByRole('combobox', { name: 'Source' })).toHaveValue('');
+  await expect(page.getByRole('combobox', { name: 'Sort' })).toHaveValue('name-desc');
+  await expect(page.getByRole('searchbox', { name: 'Search recipes' })).toHaveValue('tofu');
+  await expect(page).not.toHaveURL(/tag=quick/);
+  await page.getByRole('checkbox', { name: 'Favourites only' }).check();
+
+  for (const width of [701, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.getByRole('checkbox', { name: 'Favourites only' })).toBeChecked();
+    const desktopAdd = await page.getByRole('main').getByRole('link', { name: 'Add Recipe' }).boundingBox();
+    const desktopFavourite = await page.getByRole('checkbox', { name: 'Favourites only' }).boundingBox();
+    expect(desktopFavourite!.y).toBeGreaterThan(desktopAdd!.y + desktopAdd!.height);
+    await expect(page.getByRole('group', { name: 'Recipe view' })).toBeVisible();
+  }
+});
+
 for (const width of [375, 1920]) {
   test(`grid retains cards and loads fixed-size pages at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
