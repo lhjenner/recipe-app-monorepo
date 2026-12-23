@@ -797,7 +797,7 @@ function RecipeEditorPage() {
     selectedTags: form.tags.length > 0 ? (
       <div className="recipe-authoring-tag-list" aria-label="Recipe tags" key="selectedTags">
         {form.tags.map((tag, position) => (
-          <span className="recipe-authoring-tag" key={`${tag}-${position}`}>
+          <span className="recipe-tag recipe-authoring-tag" key={`${tag}-${position}`}>
             {tag}
             <button type="button" aria-label={`Remove tag ${tag}`} onClick={() => updateField(
               'tags',

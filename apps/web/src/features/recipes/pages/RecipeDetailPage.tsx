@@ -106,7 +106,7 @@ function RecipeDetailPage() {
                     <ul className="recipe-tags" aria-label="Recipe tags">
                       {[...details.tags]
                         .sort((first, second) => first.position - second.position)
-                        .map((tag) => <li key={tag.position}>{tag.text}</li>)}
+                        .map((tag) => <li className="recipe-tag" key={tag.position}>{tag.text}</li>)}
                     </ul>
                   )}
                   <div className="recipe-detail-actions">

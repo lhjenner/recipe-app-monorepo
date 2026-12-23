@@ -137,6 +137,14 @@ export async function mockRecipeApi(
 
   await page.route('**/api/recipes**', async (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname === '/api/recipes/filter-options') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        json: { sources: [], tags: [], hasNoSource: false },
+      });
+      return;
+    }
     if (url.pathname.endsWith('/nutrition-settings')) {
       const id = url.pathname.split('/').at(-2) ?? '';
       await route.fulfill({ json: completeSettings(null, 0, id) });

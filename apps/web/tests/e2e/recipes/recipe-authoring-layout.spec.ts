@@ -977,6 +977,23 @@ test('Recipe authoring single-line fields and dropdowns have matching heights', 
   }
 });
 
+test('uses the shared gradient badge for editable recipe tags', async ({ page }) => {
+  await setupEditor(page);
+  const tagInput = page.getByRole('combobox', { name: 'Recipe tag' });
+  await tagInput.fill('qui');
+  await page.getByRole('option', { name: 'quick' }).click();
+  const remove = page.getByRole('button', { name: 'Remove tag quick' });
+  const badge = remove.locator('..');
+  await expect(badge).toHaveCSS('border-top-width', '0px');
+  await expect(badge).toHaveCSS('color', 'rgb(49, 91, 70)');
+  await expect(badge).toHaveCSS('background-image', 'linear-gradient(135deg, rgb(238, 241, 237), rgb(255, 255, 255))');
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await expect(badge).toHaveCSS('color', 'rgb(180, 225, 193)');
+  await expect(remove).toHaveCSS('color', 'rgb(180, 225, 193)');
+  await remove.click();
+  await expect(remove).toHaveCount(0);
+});
+
 for (const width of [375, 1280]) {
   test(`step accordion headers use primary button colours at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

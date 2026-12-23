@@ -57,12 +57,12 @@ test('resets on refresh, leaving the page, and another recipe', async ({ page })
   await expect(step).not.toHaveClass(/recipe-step-done/);
   await step.dblclick();
   await page.getByRole('link', { name: 'Recipe List', exact: true }).click();
-  await page.getByRole('link', { name: 'Tofu Bowl', exact: true }).click();
+  await page.getByRole('link', { name: /Tofu Bowl/i }).click();
   await expect(step).toBeVisible();
   await expect(step).not.toHaveClass(/recipe-step-done/);
   await step.dblclick();
   await page.getByRole('link', { name: 'Recipe List', exact: true }).click();
-  await page.getByRole('link', { name: 'Another Recipe', exact: true }).click();
+  await page.getByRole('link', { name: /Another Recipe/i }).click();
   await expect(step).toBeVisible();
   await expect(step).not.toHaveClass(/recipe-step-done/);
 });

@@ -41,7 +41,7 @@ test('renders ordered recipe metadata, tags, typed items, instructions, and its 
   expect(api.imageRequests.every((path) => path === `/api/recipes/${recipeId}/image`)).toBe(true);
 });
 
-test('shows the back link only on mobile and gives tags a primary-colour border', async ({ page }) => {
+test('shows the back link only on mobile and applies the shared tag style', async ({ page }) => {
   await mockRecipeApi(page);
   await page.goto(`/recipes/${recipeId}`);
   const backLink = page.locator('.recipe-back-link');
@@ -54,11 +54,12 @@ test('shows the back link only on mobile and gives tags a primary-colour border'
     }
   }
   const badge = page.getByRole('list', { name: 'Recipe tags' }).getByRole('listitem').first();
-  await expect(badge).toHaveCSS('border-top-width', '1px');
-  await expect(badge).toHaveCSS('border-top-style', 'solid');
-  await expect(badge).toHaveCSS('border-top-color', 'rgb(74, 124, 89)');
-  await expect(badge).toHaveCSS('color', 'rgb(30, 30, 30)');
-  await expect(badge).toHaveCSS('background-color', 'rgb(238, 241, 237)');
+  await expect(badge).toHaveCSS('border-top-width', '0px');
+  await expect(badge).toHaveCSS('color', 'rgb(49, 91, 70)');
+  await expect(badge).toHaveCSS('background-image', 'linear-gradient(135deg, rgb(238, 241, 237), rgb(255, 255, 255))');
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await expect(badge).toHaveCSS('color', 'rgb(180, 225, 193)');
+  await expect(badge).toHaveCSS('background-image', 'linear-gradient(135deg, rgb(54, 61, 56), rgb(44, 44, 44))');
 });
 
 test('places tags above Edit and grocery actions on desktop and mobile', async ({ page }) => {

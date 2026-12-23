@@ -1,28 +1,92 @@
-import { useEffect } from 'react';
+import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { LayoutGrid, List } from 'lucide-react';
 import PageTitle from '../../../shared/components/PageTitle';
-import Pagination from '../../../shared/components/Pagination';
-import { useRecipeList } from '../hooks/useRecipeData';
+import { useIsMobile } from '../../../shared/hooks/useIsMobile';
+import { useRecipeFilterOptions } from '../hooks/useRecipeData';
 import { useRecipeListParams } from '../hooks/useRecipeListParams';
-import { toTitleCase } from '../../../shared/utils/titleCase';
+import RecipeGridResults from '../components/RecipeGridResults';
+import RecipeListResults from '../components/RecipeListResults';
+import RecipeTagFilter from '../components/RecipeTagFilter';
 
-const PAGE_SIZE = 25;
+const VIEW_STORAGE_KEY = 'recipe-list-view';
+const SORT_STORAGE_KEY = 'recipe-list-sort';
+
+type RecipeView = 'list' | 'grid';
+type RecipeSort = 'name-asc' | 'name-desc' | 'date-added-asc' | 'date-added-desc';
+
+function readStoredView(): RecipeView {
+  try {
+    return window.localStorage.getItem(VIEW_STORAGE_KEY) === 'grid' ? 'grid' : 'list';
+  } catch {
+    return 'list';
+  }
+}
+
+function readStoredSort(): RecipeSort {
+  try {
+    const sort = window.localStorage.getItem(SORT_STORAGE_KEY);
+    return sort === 'name-desc'
+      || sort === 'date-added-asc'
+      || sort === 'date-added-desc'
+      ? sort
+      : 'name-asc';
+  } catch {
+    return 'name-asc';
+  }
+}
 
 function RecipeListPage() {
-  const { search, page, setSearch, setPage } = useRecipeListParams();
+  const {
+    search,
+    page,
+    source,
+    tags,
+    favouritesOnly,
+    setSearch,
+    setPage,
+    setSource,
+    setTags,
+    setFavouritesOnly,
+    clearFilters,
+  } = useRecipeListParams();
   const location = useLocation();
-  const recipeList = useRecipeList({ search, page, pageSize: PAGE_SIZE });
-  const recipes = recipeList.data?.items ?? [];
-  const totalCount = recipeList.data?.totalCount ?? 0;
-  const pageCount = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
-  const isPastLastPage = !recipeList.isLoading && recipeList.data !== null && page > pageCount;
-  const canShowList = !recipeList.isLoading && !recipeList.error && !isPastLastPage;
+  const isMobile = useIsMobile();
+  const [desktopView, setDesktopView] = useState<RecipeView>(readStoredView);
+  const [sort, setSort] = useState<RecipeSort>(readStoredSort);
+  const grid = isMobile || desktopView === 'grid';
+  const gridBatchSize = isMobile ? 25 : 50;
+  const filterOptions = useRecipeFilterOptions();
+  const resultQuery = { search, source, tags, favouritesOnly, sort, listSearch: location.search };
+  const gridKey = JSON.stringify([search, source, tags, favouritesOnly, sort, gridBatchSize]);
+  const favouritesToggle = (
+    <label className="toggle recipe-favourites-toggle">
+      <input
+        type="checkbox"
+        checked={favouritesOnly}
+        onChange={(event) => setFavouritesOnly(event.currentTarget.checked)}
+      />
+      <span>Favourites only</span>
+    </label>
+  );
 
-  useEffect(() => {
-    if (isPastLastPage) {
-      setPage(pageCount, { replace: true });
+  function changeDesktopView(view: RecipeView) {
+    setDesktopView(view);
+    try {
+      window.localStorage.setItem(VIEW_STORAGE_KEY, view);
+    } catch {
+      // The in-memory view remains usable if browser storage is unavailable.
     }
-  }, [isPastLastPage, pageCount, setPage]);
+  }
+
+  function changeSort(nextSort: RecipeSort) {
+    setSort(nextSort);
+    try {
+      window.localStorage.setItem(SORT_STORAGE_KEY, nextSort);
+    } catch {
+      // The in-memory sort remains usable if browser storage is unavailable.
+    }
+  }
 
   return (
     <>
@@ -30,72 +94,89 @@ function RecipeListPage() {
       <main className="app-main">
         <section className="app-page recipe-list-page" aria-labelledby="recipe-list-heading">
           <h1 id="recipe-list-heading">Recipe List</h1>
-          <Link className="btn btn-primary" to="/recipes/new" state={{ returnTo: `/recipes${location.search}` }}>
-            Add Recipe
-          </Link>
+          <div className="recipe-list-primary-actions">
+            <Link className="btn btn-primary" to="/recipes/new" state={{ returnTo: `/recipes${location.search}` }}>
+              Add Recipe
+            </Link>
+            {isMobile && favouritesToggle}
+          </div>
 
-          <label className="recipe-search">
-            <span>Search recipes</span>
-            <input
-              type="search"
-              aria-label="Search recipes"
-              aria-describedby="recipe-search-help"
-              value={search}
-              onChange={(event) => setSearch(event.currentTarget.value)}
-            />
-            <span id="recipe-search-help" className="recipe-search-help">
-              Search by recipe name or Ingredient name.
-            </span>
-          </label>
-
-          {recipeList.error && (
-            <div className="recipe-list-error" role="alert">
-              <p>{recipeList.error}</p>
-              <button className="btn btn-secondary" type="button" onClick={recipeList.reload}>
-                Retry recipes
-              </button>
-            </div>
-          )}
-
-          {recipeList.isLoading && (
-            <p className="recipe-list-status" role="status">
-              {search.trim() ? 'Searching recipes…' : 'Loading recipes…'}
-            </p>
-          )}
-
-          {canShowList && recipes.length === 0 && (
-            <p className="recipe-list-status" role="status">
-              {search.trim()
-                ? `No recipes match '${search.trim()}'`
-                : 'No recipes yet'}
-            </p>
-          )}
-
-          {canShowList && recipes.length > 0 && (
-            <>
-              <p className="recipe-list-result-count" role="status">
-                Showing {((page - 1) * PAGE_SIZE) + 1}–{Math.min(page * PAGE_SIZE, totalCount)} of {totalCount}
-              </p>
-              <ul className="recipe-list-items">
-                {recipes.map((recipe) => (
-                  <li key={recipe.id}>
-                    <Link
-                      to={`/recipes/${recipe.id}`}
-                      state={{ listSearch: location.search }}
-                    >
-                      {toTitleCase(recipe.name)}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              <Pagination
-                label="Recipe pages"
-                page={page}
-                pageCount={pageCount}
-                onPageChange={(nextPage) => setPage(nextPage)}
+          <div className="recipe-list-controls">
+            <label className="recipe-search">
+              <span>Search recipes</span>
+              <input
+                type="search"
+                aria-label="Search recipes"
+                aria-describedby="recipe-search-help"
+                value={search}
+                onChange={(event) => setSearch(event.currentTarget.value)}
               />
-            </>
-          )}
+              <span id="recipe-search-help" className="recipe-search-help">
+                Search by recipe name or Ingredient name.
+              </span>
+            </label>
+
+            <div className="recipe-filter-row">
+              <label>
+                <span>Source</span>
+                <select
+                  className="dropdown"
+                  value={source ?? ''}
+                  onChange={(event) => setSource(event.currentTarget.value || null)}
+                >
+                  <option value="">All sources</option>
+                  {filterOptions.data?.hasNoSource && <option value="__none__">No source</option>}
+                  {filterOptions.data?.sources.map((option) => (
+                    <option key={option} value={option}>{option}</option>
+                  ))}
+                </select>
+              </label>
+
+              <RecipeTagFilter options={filterOptions.data?.tags ?? []} selected={tags} onChange={setTags} />
+
+              {!isMobile && favouritesToggle}
+
+              <label>
+                <span>Sort</span>
+                <select className="dropdown" value={sort} onChange={(event) => changeSort(event.currentTarget.value as RecipeSort)}>
+                  <option value="name-asc">Name A-Z</option>
+                  <option value="name-desc">Name Z-A</option>
+                  <option value="date-added-asc">Date added oldest first</option>
+                  <option value="date-added-desc">Date added newest first</option>
+                </select>
+              </label>
+
+              <div className="recipe-filter-actions">
+                <button type="button" className="btn btn-secondary" onClick={clearFilters}>
+                  Clear Filters
+                </button>
+                {!isMobile && (
+                  <div className="recipe-view-toggle" role="group" aria-label="Recipe view">
+                    <button
+                      type="button"
+                      aria-pressed={desktopView === 'list'}
+                      className={desktopView === 'list' ? 'is-active' : ''}
+                      onClick={() => changeDesktopView('list')}
+                    >
+                      <List aria-hidden="true" /> List
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={desktopView === 'grid'}
+                      className={desktopView === 'grid' ? 'is-active' : ''}
+                      onClick={() => changeDesktopView('grid')}
+                    >
+                      <LayoutGrid aria-hidden="true" /> Grid
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {grid
+            ? <RecipeGridResults key={gridKey} {...resultQuery} batchSize={gridBatchSize} />
+            : <RecipeListResults {...resultQuery} page={page} setPage={setPage} />}
         </section>
       </main>
     </>

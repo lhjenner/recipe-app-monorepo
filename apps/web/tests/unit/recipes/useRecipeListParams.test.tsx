@@ -44,3 +44,24 @@ test('adopts search and page when browser navigation changes the URL', () => {
 
   expect(result.current.params).toMatchObject({ search: 'pasta', page: 4 });
 });
+
+test('preserves source, tags, and favourites-only in the URL and clears only filters', () => {
+  const { result } = renderAt('/recipes?search=tofu&source=Family&tag=Quick&tag=Weeknight&favourites=true');
+
+  expect(result.current.params).toMatchObject({
+    search: 'tofu',
+    source: 'Family',
+    tags: ['Quick', 'Weeknight'],
+    favouritesOnly: true,
+  });
+
+  act(() => result.current.params.clearFilters());
+
+  expect(result.current.params).toMatchObject({
+    search: 'tofu',
+    source: null,
+    tags: [],
+    favouritesOnly: false,
+  });
+  expect(result.current.search).toBe('?search=tofu');
+});

@@ -1,3 +1,11 @@
+.recipe-tag {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--color-muted-surface), var(--color-surface));
+  color: var(--color-link);
+  font-size: var(--font-size-sm);
+}
+
 .ingredient-missing {
   display: inline-block;
   padding: 2px 7px;
