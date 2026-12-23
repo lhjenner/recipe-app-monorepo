@@ -41,6 +41,15 @@ public sealed record RecipeUpdateRequest(
     IReadOnlyList<RecipeWriteStepRequest> Steps,
     uint Version);
 
+public sealed record UpdateRecipeFavouriteRequest(
+    bool IsFavourite,
+    uint Version);
+
+public sealed record RecipeFavouriteResponse(
+    Guid Id,
+    bool IsFavourite,
+    uint Version);
+
 public sealed record RecipeEditTagResponse(
     int Position,
     string Text);
@@ -85,3 +94,9 @@ public sealed record RecipeWriteOutcome(
     string? Title = null,
     string? Detail = null,
     Dictionary<string, string[]>? Errors = null);
+
+public sealed record RecipeFavouriteOutcome(
+    RecipeFavouriteResponse? Response,
+    int StatusCode,
+    string? Title = null,
+    string? Detail = null);

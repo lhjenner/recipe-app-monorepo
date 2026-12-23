@@ -185,6 +185,57 @@ public sealed class RecipeWriteService(
         return new RecipeWriteOutcome(ToEditResponse(recipe), StatusCodes.Status200OK);
     }
 
+    public async Task<RecipeFavouriteOutcome> UpdateFavouriteAsync(
+        Guid id,
+        UpdateRecipeFavouriteRequest request,
+        CancellationToken cancellationToken)
+    {
+        await using var database = await databaseFactory.CreateDbContextAsync(cancellationToken);
+        var recipe = await LoadRecipeAsync(database, id, cancellationToken);
+        if (recipe is null)
+        {
+            return new RecipeFavouriteOutcome(null, StatusCodes.Status404NotFound);
+        }
+        if (recipe.Version != request.Version)
+        {
+            return new RecipeFavouriteOutcome(
+                null,
+                StatusCodes.Status409Conflict,
+                "Recipe favourite conflict",
+                "This recipe changed elsewhere. Reload the recipe before changing its favourite state.");
+        }
+
+        if (recipe.IsFavourite == request.IsFavourite)
+        {
+            return new RecipeFavouriteOutcome(
+                new RecipeFavouriteResponse(recipe.Id, recipe.IsFavourite, recipe.Version),
+                StatusCodes.Status200OK);
+        }
+
+        recipe.IsFavourite = request.IsFavourite;
+        recipe.UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            database.Entry(recipe).Property(row => row.Version).OriginalValue = request.Version;
+            await database.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return new RecipeFavouriteOutcome(
+                null,
+                StatusCodes.Status409Conflict,
+                "Recipe favourite conflict",
+                "This recipe changed elsewhere. Reload the recipe before changing its favourite state.");
+        }
+
+        await database.Entry(recipe).ReloadAsync(cancellationToken);
+        return new RecipeFavouriteOutcome(
+            new RecipeFavouriteResponse(recipe.Id, recipe.IsFavourite, recipe.Version),
+            StatusCodes.Status200OK);
+    }
+
     private async Task<Recipe?> LoadRecipeAsync(
         AppDbContext database,
         Guid id,

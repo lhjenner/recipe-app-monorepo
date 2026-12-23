@@ -29,6 +29,8 @@ const detail: RecipeDetail = {
   prepTimeText: null,
   cookTimeText: null,
   dateAddedAtUtc: null,
+  isFavourite: false,
+  version: 7,
   tags: [],
   steps: [],
   image: null,

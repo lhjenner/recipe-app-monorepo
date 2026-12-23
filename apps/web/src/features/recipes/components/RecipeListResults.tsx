@@ -55,7 +55,12 @@ export default function RecipeListResults({
           <p className="recipe-list-result-count" role="status">
             Showing {((page - 1) * PAGE_SIZE) + 1}–{Math.min(page * PAGE_SIZE, totalCount)} of {totalCount}
           </p>
-          <RecipeListViews recipes={recipes} listSearch={listSearch} grid={false} />
+          <RecipeListViews
+            recipes={recipes}
+            listSearch={listSearch}
+            grid={false}
+            favouritesOnly={favouritesOnly}
+          />
           <Pagination label="Recipe pages" page={page} pageCount={pageCount} onPageChange={setPage} />
         </>
       )}

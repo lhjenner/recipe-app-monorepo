@@ -97,7 +97,12 @@ export default function RecipeGridResults({
           <p className="recipe-list-result-count" role="status">
             Showing {state.items.length} of {state.totalCount}
           </p>
-          <RecipeListViews recipes={state.items} listSearch={listSearch} grid />
+          <RecipeListViews
+            recipes={state.items}
+            listSearch={listSearch}
+            grid
+            favouritesOnly={favouritesOnly}
+          />
         </>
       )}
       {!state.loading && !state.error && state.items.length === 0 && (

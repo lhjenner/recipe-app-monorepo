@@ -7,7 +7,8 @@ public sealed record RecipeSummaryResponse(
     IReadOnlyList<RecipeTagResponse> Tags,
     bool IsFavourite,
     DateTime? DateAddedAtUtc,
-    string? ImageUrl);
+    string? ImageUrl,
+    uint Version);
 
 public sealed record RecipeListResponse(
     IReadOnlyList<RecipeSummaryResponse> Items,
@@ -61,6 +62,8 @@ public sealed record RecipeDetailResponse(
     string? PrepTimeText,
     string? CookTimeText,
     DateTime? DateAddedAtUtc,
+    bool IsFavourite,
+    uint Version,
     IReadOnlyList<RecipeTagResponse> Tags,
     IReadOnlyList<RecipeStepResponse> Steps,
     RecipeImageMetadataResponse? Image);

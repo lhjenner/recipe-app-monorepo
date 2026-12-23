@@ -142,6 +142,7 @@ test('surfaces a later catalogue-page failure without publishing an incomplete l
         isFavourite: false,
         dateAddedAtUtc: null,
         imageUrl: null,
+        version: 7,
       })),
       totalCount: 101, page: 1, pageSize: 100,
     })
@@ -185,6 +186,7 @@ test.each([
       isFavourite: false,
       dateAddedAtUtc: null,
       imageUrl: null,
+      version: 7,
     };
     vi.mocked(getIngredientList).mockResolvedValue({
       items: [{ ...food, categoryName: null, excludeFromGroceryList: false, archived: false, stores: [] }],

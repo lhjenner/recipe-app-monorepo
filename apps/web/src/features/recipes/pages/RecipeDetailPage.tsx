@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
+import { Star } from 'lucide-react';
 import PageTitle from '../../../shared/components/PageTitle';
 import { useRecipe, useRecipeImage } from '../hooks/useRecipeData';
 import { readListSearch } from '../../ingredients/models/ingredientListLocation';
-import { isRecipeId, type RecipeDetail } from '../services/recipesApi';
+import { isRecipeId, setRecipeFavourite, type RecipeDetail } from '../services/recipesApi';
 import { toTitleCase } from '../../../shared/utils/titleCase';
 import { RecipeMetadata, RecipeSource } from '../components/RecipeMetadata';
 import RecipeStep from '../components/RecipeStep';
@@ -64,6 +66,35 @@ function RecipeDetailPage() {
   const grocery = useRecipeGroceryStatus(details?.id ?? null);
   const backToRecipes = `/recipes${readListSearch(location.state)}`;
   const isNotFound = !id || !isRecipeId(id) || recipe.status === 404;
+  const [favouriteState, setFavouriteState] = useState<{
+    id: string;
+    sourceVersion: number;
+    isFavourite: boolean;
+    version: number;
+  } | null>(null);
+  const [isFavouriteSaving, setIsFavouriteSaving] = useState(false);
+  const [favouriteError, setFavouriteError] = useState<string | null>(null);
+  const currentFavourite = favouriteState !== null && details !== null
+    && favouriteState.id === details.id
+    && favouriteState.sourceVersion === details.version
+    ? favouriteState
+    : details;
+  const isFavourite = currentFavourite?.isFavourite ?? false;
+
+  async function toggleFavourite() {
+    if (!details || isFavouriteSaving) return;
+    setIsFavouriteSaving(true);
+    setFavouriteError(null);
+    try {
+      const result = await setRecipeFavourite(details.id, !isFavourite, currentFavourite!.version);
+      setFavouriteState({ ...result, sourceVersion: details.version });
+    } catch (error) {
+      setFavouriteError(error instanceof Error ? error.message : 'Unable to update favourite state.');
+    } finally {
+      setIsFavouriteSaving(false);
+    }
+  }
+
   const pageTitle = details
     ? toTitleCase(details.name)
     : isNotFound
@@ -102,6 +133,19 @@ function RecipeDetailPage() {
                   <Link className="recipe-back-link" to={backToRecipes}>Back to recipes</Link>
                   <h1 id="recipe-detail-heading">{toTitleCase(details.name)}</h1>
                   <RecipeSource value={details.sourceUrl} />
+                  <button
+                    type="button"
+                    className={isFavourite ? 'recipe-favourite is-favourite' : 'recipe-favourite'}
+                    aria-label={`${isFavourite ? 'Remove' : 'Add'} ${toTitleCase(details.name)} ${isFavourite ? 'from' : 'to'} favourites`}
+                    aria-pressed={isFavourite}
+                    disabled={isFavouriteSaving}
+                    onClick={() => void toggleFavourite()}
+                  >
+                    <Star aria-hidden="true" />
+                  </button>
+                  {favouriteError && (
+                    <p className="recipe-favourite-error" role="alert">{favouriteError}</p>
+                  )}
                   {details.tags.length > 0 && (
                     <ul className="recipe-tags" aria-label="Recipe tags">
                       {[...details.tags]
