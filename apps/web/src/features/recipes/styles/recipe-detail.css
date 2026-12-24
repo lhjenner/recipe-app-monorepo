@@ -5,10 +5,6 @@
   margin-bottom: 20px;
 }
 
-.recipe-heading > .recipe-back-link {
-  margin-bottom: 12px;
-}
-
 .recipe-detail-page h1 {
   overflow-wrap: anywhere;
 }
@@ -68,7 +64,108 @@
 
 @media (max-width: 700px) {
   .recipe-heading {
+    position: relative;
     margin-bottom: 16px;
+  }
+
+  .recipe-heading > h1 {
+    max-width: calc(100% - 48px);
+  }
+
+  .recipe-heading-links {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+
+  .recipe-heading-links .recipe-back-link,
+  .recipe-heading-links .recipe-source {
+    margin: 0;
+  }
+
+  .recipe-heading-links .recipe-back-link {
+    display: inline-flex;
+  }
+
+  .recipe-heading-links .recipe-source {
+    min-width: 0;
+  }
+
+  .recipe-heading-links:has(.recipe-source a) > .recipe-back-link,
+  .recipe-heading-links:has(.recipe-source a) > .recipe-source {
+    box-sizing: border-box;
+    flex: 0 0 calc((100% - 8px) / 2);
+    min-width: 0;
+  }
+
+  .recipe-heading-links:has(.recipe-source a) > .recipe-source {
+    display: flex;
+  }
+
+  .recipe-heading-links:has(.recipe-source a) .btn {
+    min-width: 0;
+    padding-inline: 8px;
+    text-align: center;
+  }
+
+  .recipe-heading-links .recipe-source > .btn {
+    flex: 1;
+  }
+
+  .recipe-mobile-actions {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    right: 0;
+  }
+
+  .recipe-mobile-actions-trigger {
+    display: grid;
+    width: 40px;
+    height: 40px;
+    padding: 8px;
+    place-items: center;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--color-link);
+    cursor: pointer;
+  }
+
+  .recipe-mobile-actions-trigger:hover,
+  .recipe-mobile-action-item:not(:disabled):hover {
+    background: var(--color-focus);
+  }
+
+  .recipe-mobile-actions-menu {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    padding: 6px;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 5px;
+    background: var(--color-surface);
+    box-shadow: 0 6px 16px var(--color-card-shadow);
+  }
+
+  .recipe-mobile-action-item {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .recipe-mobile-action-item:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .recipe-mobile-action-item.recipe-mobile-action-danger {
+    color: var(--color-danger);
   }
 
   .recipe-detail-actions > .recipe-grocery-actions {

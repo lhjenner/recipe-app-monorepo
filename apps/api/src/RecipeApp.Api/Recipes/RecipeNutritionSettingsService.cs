@@ -164,8 +164,7 @@ public sealed class RecipeNutritionSettingsService(
         CancellationToken cancellationToken) =>
         await database.Recipes
             .Where(item => item.Id == recipeId
-                && item.OwnerUserId == currentUser.UserId
-                && !item.IsArchived)
+                && item.OwnerUserId == currentUser.UserId)
             .Include(item => item.Steps)
                 .ThenInclude(step => step.Items)
                     .ThenInclude(stepItem => stepItem.Ingredient)

@@ -118,6 +118,12 @@ test('keeps the recipe list keyboard-accessible and free of horizontal overflow 
     await expect(recipeLink).toBeVisible();
     await page.getByRole('searchbox', { name: 'Search recipes' }).focus();
     await page.keyboard.press('Tab');
+    if (width > 700) {
+      await expect(page.getByRole('button', { name: 'List', exact: true })).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('button', { name: 'Grid', exact: true })).toBeFocused();
+      await page.keyboard.press('Tab');
+    }
     await expect(page.getByRole('combobox', { name: 'Source' })).toBeFocused();
     expect(await page.evaluate(() =>
       document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);

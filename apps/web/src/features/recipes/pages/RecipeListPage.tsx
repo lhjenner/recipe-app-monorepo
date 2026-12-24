@@ -94,14 +94,13 @@ function RecipeListPage() {
       <main className="app-main">
         <section className="app-page recipe-list-page" aria-labelledby="recipe-list-heading">
           <h1 id="recipe-list-heading">Recipe List</h1>
-          <div className="recipe-list-primary-actions">
-            <Link className="btn btn-primary" to="/recipes/new" state={{ returnTo: `/recipes${location.search}` }}>
-              Add Recipe
-            </Link>
-            {isMobile && favouritesToggle}
-          </div>
-
-          <div className="recipe-list-controls">
+          <div className="recipe-list-search-row">
+            <div className="recipe-list-primary-actions">
+              <Link className="btn btn-primary" to="/recipes/new" state={{ returnTo: `/recipes${location.search}` }}>
+                Add Recipe
+              </Link>
+              {isMobile && favouritesToggle}
+            </div>
             <label className="recipe-search">
               <span>Search recipes</span>
               <input
@@ -115,7 +114,29 @@ function RecipeListPage() {
                 Search by recipe name or Ingredient name.
               </span>
             </label>
+            {!isMobile && (
+              <div className="recipe-view-toggle" role="group" aria-label="Recipe view">
+                <button
+                  type="button"
+                  aria-pressed={desktopView === 'list'}
+                  className={desktopView === 'list' ? 'is-active' : ''}
+                  onClick={() => changeDesktopView('list')}
+                >
+                  <List aria-hidden="true" /> List
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={desktopView === 'grid'}
+                  className={desktopView === 'grid' ? 'is-active' : ''}
+                  onClick={() => changeDesktopView('grid')}
+                >
+                  <LayoutGrid aria-hidden="true" /> Grid
+                </button>
+              </div>
+            )}
+          </div>
 
+          <div className="recipe-list-controls">
             <div className="recipe-filter-row">
               <label>
                 <span>Source</span>
@@ -150,26 +171,6 @@ function RecipeListPage() {
                 <button type="button" className="btn btn-secondary" onClick={clearFilters}>
                   Clear Filters
                 </button>
-                {!isMobile && (
-                  <div className="recipe-view-toggle" role="group" aria-label="Recipe view">
-                    <button
-                      type="button"
-                      aria-pressed={desktopView === 'list'}
-                      className={desktopView === 'list' ? 'is-active' : ''}
-                      onClick={() => changeDesktopView('list')}
-                    >
-                      <List aria-hidden="true" /> List
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={desktopView === 'grid'}
-                      className={desktopView === 'grid' ? 'is-active' : ''}
-                      onClick={() => changeDesktopView('grid')}
-                    >
-                      <LayoutGrid aria-hidden="true" /> Grid
-                    </button>
-                  </div>
-                )}
               </div>
             </div>
           </div>

@@ -19,7 +19,7 @@ function safeSourceUrl(value: string): string | null {
   }
 }
 
-export function RecipeSource({ value }: { value: string | null }) {
+export function RecipeSource({ value, isMobile }: { value: string | null; isMobile: boolean }) {
   if (!value) {
     return null;
   }
@@ -29,8 +29,9 @@ export function RecipeSource({ value }: { value: string | null }) {
     <p className="recipe-source">
       {sourceUrl
         ? (
-          <a href={sourceUrl} target="_blank" rel="noopener noreferrer">
-            View original recipe source
+          <a className={isMobile ? 'btn btn-secondary' : undefined}
+            href={sourceUrl} target="_blank" rel="noopener noreferrer">
+            {isMobile ? 'Original Recipe' : 'View original recipe source'}
           </a>
         )
         : (

@@ -32,6 +32,11 @@
     background-color: var(--color-focus);
 }
 
+.btn-secondary:not(:disabled):hover {
+    border-color: var(--color-input-border);
+    background-color: var(--color-muted-surface);
+}
+
 .btn-link {
     min-height: 44px;
     padding: 0 calc(0.5rem - var(--button-border-width));

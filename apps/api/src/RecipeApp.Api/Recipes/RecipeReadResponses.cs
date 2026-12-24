@@ -6,6 +6,7 @@ public sealed record RecipeSummaryResponse(
     string? SourceText,
     IReadOnlyList<RecipeTagResponse> Tags,
     bool IsFavourite,
+    bool IsArchived,
     DateTime? DateAddedAtUtc,
     string? ImageUrl,
     uint Version);
@@ -63,6 +64,7 @@ public sealed record RecipeDetailResponse(
     string? CookTimeText,
     DateTime? DateAddedAtUtc,
     bool IsFavourite,
+    bool IsArchived,
     uint Version,
     IReadOnlyList<RecipeTagResponse> Tags,
     IReadOnlyList<RecipeStepResponse> Steps,

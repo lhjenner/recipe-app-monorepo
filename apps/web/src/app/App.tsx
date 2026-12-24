@@ -21,6 +21,7 @@ import GroceryListPage from '../features/grocery-list/pages/GroceryListPage';
 import GroceryHistoryPage from '../features/grocery-list/pages/GroceryHistoryPage';
 import FoodDiaryPage from '../features/food-diary/pages/FoodDiaryPage';
 import MealPlannerPage from '../features/meal-planner/pages/MealPlannerPage';
+import ArchivedRecipesPage from '../features/recipes/pages/ArchivedRecipesPage';
 
 function App() {
   return <RouterProvider router={router} />;
@@ -129,6 +130,7 @@ function ApplicationRoutes() {
         <Route path="/ingredient-maintenance/new" element={<IngredientEditorPage />} />
         <Route path="/ingredient-maintenance/:id" element={<IngredientEditorPage />} />
         <Route path="/recipes" element={<RecipeListPage />} />
+        <Route path="/recipes/archived" element={<ArchivedRecipesPage />} />
         <Route path="/recipes/new" element={<RecipeEditorPage />} />
         <Route path="/recipes/:id/edit" element={<RecipeEditorPage />} />
         <Route path="/recipes/:id" element={<RecipeDetailPage />} />
@@ -138,6 +140,7 @@ function ApplicationRoutes() {
         <Route path="/meal-planner" element={<MealPlannerPage />} />
         {stubItems.filter((item) => item.route !== '/ingredient-maintenance'
           && item.route !== '/recipes'
+          && item.route !== '/recipes/archived'
           && item.route !== '/grocery-list'
           && item.route !== '/meal-planner'
           && item.route !== '/food-diary').map((item) => (

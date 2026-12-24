@@ -53,6 +53,15 @@ public sealed class PrivateImageSteps(ApiAuthContext context)
         context.Storage.Content = SyntheticObjectStorage.ImageBytes;
     }
 
+    [Given("the image recipe is archived")]
+    public async Task ArchiveRecipeAsync()
+    {
+        await using var scope = context.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.Recipes.SingleAsync(row => row.Id == _recipeId)).IsArchived = true;
+        await db.SaveChangesAsync();
+    }
+
     [Given("the recipe image is inaccessible because it is (.*)")]
     public async Task MakeInaccessibleAsync(string reason)
     {
@@ -78,9 +87,7 @@ public sealed class PrivateImageSteps(ApiAuthContext context)
         }
         await using var scope = context.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        if (reason == "archived")
-            (await db.Recipes.SingleAsync(row => row.Id == _recipeId)).IsArchived = true;
-        else if (reason == "absent")
+        if (reason == "absent")
             db.RecipeImages.Remove(await db.RecipeImages.SingleAsync(row => row.RecipeId == _recipeId));
         else
             throw new InvalidOperationException($"Unknown synthetic scenario: {reason}");

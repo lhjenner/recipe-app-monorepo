@@ -8,25 +8,77 @@ test.beforeEach(async ({ page }) => {
   await mockRecipeApi(page);
 });
 
+test('mobile recipe actions menu uses flyout text styles and opens grocery review', async ({ page }) => {
+  const commands: Array<{ method: string; body: Record<string, unknown> }> = [];
+  await mockRecipeGroceryApi(page, commands, false);
+  await page.setViewportSize({ width: 375, height: 900 });
+  await page.goto(`/recipes/${recipeId}`);
+
+  const trigger = page.getByRole('button', { name: 'Recipe actions' });
+  const title = page.getByRole('heading', { name: 'Tofu Bowl', level: 1 });
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  const [triggerBox, titleBox] = await Promise.all([trigger.boundingBox(), title.boundingBox()]);
+  expect(triggerBox).not.toBeNull();
+  expect(titleBox).not.toBeNull();
+  expect(triggerBox!.x).toBeGreaterThanOrEqual(titleBox!.x + titleBox!.width);
+  expect(Math.abs(triggerBox!.y - titleBox!.y)).toBeLessThan(3);
+
+  await page.getByTestId('mobile-menu-button').click();
+  const navigationLink = page.getByTestId('mobile-flyout').getByRole('link', { name: 'Recipe List' });
+  const navigationStyle = await navigationLink.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { color: style.color, font: style.fontFamily, size: style.fontSize, weight: style.fontWeight };
+  });
+  await page.keyboard.press('Escape');
+  await trigger.click();
+  const actions = page.getByRole('group', { name: 'Recipe actions' });
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(actions.locator('a, button')).toHaveText([
+    'Edit', 'Add Favourite', 'Add to Grocery List', 'Remove from Grocery List', 'Archive',
+  ]);
+  const add = actions.getByRole('button', { name: 'Add to Grocery List' });
+  await expect(add).toHaveCSS('color', navigationStyle.color);
+  await expect(add).toHaveCSS('font-family', navigationStyle.font);
+  await expect(add).toHaveCSS('font-size', navigationStyle.size);
+  await expect(add).toHaveCSS('font-weight', navigationStyle.weight);
+  const archive = actions.getByRole('button', { name: 'Archive', exact: true });
+  await expect(archive).toHaveCSS('color', 'rgb(201, 74, 74)');
+  await expect(actions.getByRole('button', { name: 'Remove from Grocery List' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await trigger.press('Enter');
+  await expect(actions).toBeVisible();
+  await page.locator('.mobile-page-title').click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+  await trigger.click();
+  await add.click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Review Recipe grocery items' })).toBeVisible();
+  await page.setViewportSize({ width: 701, height: 900 });
+  await expect(dialog).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 900 });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(trigger).toBeFocused();
+  expect(commands).toHaveLength(0);
+});
+
 for (const width of [320, 375, 1280]) {
   test(`reviews and adds Recipe requirements from the read-only Recipe view at ${width}px`, async ({ page }) => {
     const commands: Array<{ method: string; body: Record<string, unknown> }> = [];
     await mockRecipeGroceryApi(page, commands, false);
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`/recipes/${recipeId}`);
+    const trigger = page.getByRole('button', { name: 'Recipe actions' });
+    if (width <= 700) await trigger.click();
     const addButton = page.locator('.recipe-grocery-actions')
       .getByRole('button', { name: 'Add to Grocery List', exact: true, includeHidden: true });
     const tags = page.getByRole('list', { name: 'Recipe tags', includeHidden: true });
     await expect(addButton).toBeVisible();
     await expect(tags).toBeVisible();
-    await page.evaluate(() => document.fonts.ready);
-    const tagButtonGap = () => addButton.evaluate((button) => {
-      const recipeTags = button.closest('.recipe-heading')?.querySelector('[aria-label="Recipe tags"]');
-      if (!recipeTags) throw new Error('Recipe tags not found');
-      return button.getBoundingClientRect().top - recipeTags.getBoundingClientRect().bottom;
-    });
-    const initialGap = await tagButtonGap();
-    expect(initialGap).toBeGreaterThanOrEqual(8);
 
     await addButton.click();
     await expect(page.getByRole('heading', { name: 'Review Recipe grocery items' })).toBeVisible();
@@ -42,9 +94,9 @@ for (const width of [320, 375, 1280]) {
     expect(Math.abs(reviewCancelBounds!.y - reviewConfirmBounds!.y)).toBeLessThan(2);
     await reviewCancel.click();
     expect(commands).toHaveLength(0);
+    if (width <= 700) await trigger.click();
     await addButton.click();
     await expect(reviewCancel).toBeVisible();
-    expect(Math.abs((await tagButtonGap()) - initialGap)).toBeLessThanOrEqual(1);
     const included = page.getByRole('region', { name: 'Included Recipe Ingredients' });
     const ingredient = included.getByText('Firm Tofu', { exact: true });
     const toggle = included.locator('summary');
@@ -67,7 +119,6 @@ for (const width of [320, 375, 1280]) {
       .getByRole('button', { name: 'Confirm', exact: true })
       .click();
     await expect(page.getByRole('link', { name: 'View Grocery List' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Remove from Grocery List', exact: true })).toBeVisible();
     await expect(page.getByText('On Grocery List', { exact: true })).toBeVisible();
     const groceryCommand = commands.at(-1);
     expect(groceryCommand?.method).toBe('POST');
@@ -79,14 +130,8 @@ for (const width of [320, 375, 1280]) {
     });
 
     const removeButton = page.getByRole('button', { name: 'Remove from Grocery List', exact: true });
-    if (width <= 700) {
-      const addBounds = await addButton.boundingBox();
-      const removeBounds = await removeButton.boundingBox();
-      expect(removeBounds!.x).toBeCloseTo(addBounds!.x);
-      expect(removeBounds!.width).toBeCloseTo(addBounds!.width);
-      expect(removeBounds!.y - (addBounds!.y + addBounds!.height)).toBeGreaterThanOrEqual(8);
-    }
-
+    if (width <= 700) await trigger.click();
+    await expect(removeButton).toBeEnabled();
     await addButton.click();
     const dialog = page.getByRole('dialog');
     const confirm = dialog.getByRole('button', { name: 'Confirm', exact: true });
@@ -100,7 +145,7 @@ for (const width of [320, 375, 1280]) {
     expect(Math.abs(cancelBounds!.y - confirmBounds!.y)).toBeLessThan(2);
     await cancel.click();
     expect(commands).toHaveLength(1);
-
+    if (width <= 700) await trigger.click();
     await removeButton.click();
     await expect(confirm).toBeVisible();
     await expect(cancel).toHaveClass(/btn-danger-secondary/);
@@ -111,6 +156,13 @@ for (const width of [320, 375, 1280]) {
     expect(Math.abs(removeCancelBounds!.y - removeConfirmBounds!.y)).toBeLessThan(2);
     await cancel.click();
     expect(commands).toHaveLength(1);
+    if (width <= 700) {
+      await trigger.click();
+      await removeButton.click();
+      await confirm.click();
+      await expect(page.getByRole('link', { name: 'View Grocery List' }).locator('..')).toContainText('removed');
+      expect(commands.at(-1)?.method).toBe('DELETE');
+    }
   });
 }
 
@@ -118,6 +170,7 @@ test('requires explicit repeat confirmation and removes only outstanding Recipe 
   const commands: Array<{ method: string; body: Record<string, unknown> }> = [];
   await mockRecipeGroceryApi(page, commands, true, true);
   await page.goto(`/recipes/${recipeId}`);
+  await page.getByRole('region', { name: 'Nutrition per serving' }).locator('summary').click();
   await expect(page.getByText('Nutrition information is incomplete.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Add to Grocery List', exact: true }).click();

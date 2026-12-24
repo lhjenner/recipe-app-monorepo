@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import type { ReactNode, RefObject } from 'react';
 import ModalContainer from '../../../shared/components/ModalContainer';
 import { ShoppingBasket } from '../../../shared/components/icons';
 import { toTitleCase } from '../../../shared/utils/titleCase';
@@ -10,6 +11,11 @@ interface RecipeGroceryActionsProps {
   onChanged?: () => void;
   mealPlanRecipeOccurrenceId?: string;
   responsiveIconButtons?: boolean;
+  returnFocusRef?: RefObject<HTMLElement | null>;
+  renderActions?: (actions: {
+    locked: boolean;
+    openReview: (intent?: 'add' | 'remove') => void;
+  }) => ReactNode;
 }
 
 function RecipeGroceryActions({
@@ -18,6 +24,8 @@ function RecipeGroceryActions({
   onChanged,
   mealPlanRecipeOccurrenceId,
   responsiveIconButtons = false,
+  returnFocusRef,
+  renderActions,
 }: RecipeGroceryActionsProps) {
   const {
     isOpen,
@@ -44,22 +52,26 @@ function RecipeGroceryActions({
   return (
     <>
       <div className="recipe-grocery-actions">
-        <button
-          className={`btn btn-primary${responsiveIconButtons ? ' btn-responsive-icon' : ''}`}
-          type="button"
-          aria-label={responsiveIconButtons ? 'Add to Grocery List' : undefined}
-          onClick={() => openReview()}
-          disabled={locked}
-        >
-          {responsiveIconButtons && <ShoppingBasket aria-hidden="true" />}
-          {responsiveIconButtons
-            ? <span className="icon-button-label">Add to Grocery List</span>
-            : 'Add to Grocery List'}
-        </button>
-        {hasOutstandingAddition && (
-          <button className="btn btn-danger-secondary" type="button" onClick={() => openReview('remove')} disabled={locked}>
-            Remove from Grocery List
-          </button>
+        {renderActions ? renderActions({ locked, openReview }) : (
+          <>
+            <button
+              className={`btn btn-primary${responsiveIconButtons ? ' btn-responsive-icon' : ''}`}
+              type="button"
+              aria-label={responsiveIconButtons ? 'Add to Grocery List' : undefined}
+              onClick={() => openReview()}
+              disabled={locked}
+            >
+              {responsiveIconButtons && <ShoppingBasket aria-hidden="true" />}
+              {responsiveIconButtons
+                ? <span className="icon-button-label">Add to Grocery List</span>
+                : 'Add to Grocery List'}
+            </button>
+            {hasOutstandingAddition && (
+              <button className="btn btn-danger-secondary" type="button" onClick={() => openReview('remove')} disabled={locked}>
+                Remove from Grocery List
+              </button>
+            )}
+          </>
         )}
         {notice && (
           <p role="status">
@@ -72,6 +84,7 @@ function RecipeGroceryActions({
           labelledBy="recipe-grocery-review-heading"
           className="grocery-entry-dialog"
           initialFocusSelector="button"
+          returnFocusRef={returnFocusRef}
           locked={locked}
           onClose={closeReview}
         >

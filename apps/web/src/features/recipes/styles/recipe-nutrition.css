@@ -8,11 +8,33 @@
 }
 
 .recipe-nutrition-settings h2 {
-  margin: 0 0 12px;
+  margin: 0;
   font-size: var(--font-size-lg);
 }
 
-.recipe-nutrition-settings > p {
+.recipe-nutrition-settings > details > summary {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.recipe-nutrition-settings > details[open] > summary {
+  margin-bottom: 12px;
+}
+
+.recipe-nutrition-summary-warning {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--color-warning);
+}
+
+.recipe-nutrition-settings.is-incomplete:has(> details:not([open])) {
+  border-color: var(--color-information-banner-border);
+  background: var(--color-warning-surface);
+  color: var(--color-warning);
+}
+
+.recipe-nutrition-settings > details > p {
   margin-bottom: 12px;
 }
 

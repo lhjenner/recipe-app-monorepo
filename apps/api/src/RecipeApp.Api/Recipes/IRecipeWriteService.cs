@@ -22,4 +22,14 @@ public interface IRecipeWriteService
         Guid id,
         UpdateRecipeFavouriteRequest request,
         CancellationToken cancellationToken);
+
+    Task<RecipeArchiveOutcome> ArchiveAsync(
+        Guid id,
+        UpdateRecipeArchiveRequest request,
+        CancellationToken cancellationToken);
+
+    Task<RecipeArchiveOutcome> RestoreAsync(
+        Guid id,
+        UpdateRecipeArchiveRequest request,
+        CancellationToken cancellationToken);
 }

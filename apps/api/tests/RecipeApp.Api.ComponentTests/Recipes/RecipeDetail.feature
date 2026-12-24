@@ -20,9 +20,15 @@ Feature: Recipe detail API
     When I request a recipe detail without signing in
     Then the recipe detail response is unauthorized
 
-  Scenario: Missing, archived, and other-owner recipe details are indistinguishable
+  Scenario: An owner can view an archived recipe
     Given a logged in user
-    And there are active recipes owned by another user and an archived recipe owned by me
+    And there are active and archived recipes owned by another user and an archived recipe owned by me
+    When I request that recipe's detail
+    Then the archived recipe detail is returned
+
+  Scenario: Missing and other-owner recipe details are indistinguishable
+    Given a logged in user
+    And there are active and archived recipes owned by another user and an archived recipe owned by me
     When I request the inaccessible recipe details
     Then every recipe detail response is not found
 

@@ -63,6 +63,7 @@ export default function RecipeListResults({
             onFavouriteChanged={() => {
               if (favouritesOnly) recipeList.reload();
             }}
+            onArchiveChanged={() => recipeList.reload()}
             onRefreshRequested={recipeList.reload}
           />
           <Pagination label="Recipe pages" page={page} pageCount={pageCount} onPageChange={setPage} />
