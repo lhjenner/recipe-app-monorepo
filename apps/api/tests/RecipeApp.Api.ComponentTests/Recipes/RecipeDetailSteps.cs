@@ -116,7 +116,7 @@ public sealed class RecipeDetailSteps(ApiAuthContext context)
         _recipeId = recipe.Id;
     }
 
-    [Given("there are active recipes owned by another user and an archived recipe owned by me")]
+    [Given("there are active and archived recipes owned by another user and an archived recipe owned by me")]
     public async Task SeedInaccessibleRecipesAsync()
     {
         await using var scope = context.Services.CreateAsyncScope();
@@ -125,11 +125,13 @@ public sealed class RecipeDetailSteps(ApiAuthContext context)
         var otherOwner = RecipePersistenceTestData.CreateUser("detail-other-owner");
         var archived = CreateRecipe(owner.Id, "Archived Detail", archived: true);
         var other = CreateRecipe(otherOwner.Id, "Private Detail", archived: false);
-        db.AddRange(otherOwner, archived, other);
+        var otherArchived = CreateRecipe(otherOwner.Id, "Private Archived Detail", archived: true);
+        db.AddRange(otherOwner, archived, other, otherArchived);
         await db.SaveChangesAsync();
+        _recipeId = archived.Id;
         _inaccessibleIds.Add(Guid.CreateVersion7());
-        _inaccessibleIds.Add(archived.Id);
         _inaccessibleIds.Add(other.Id);
+        _inaccessibleIds.Add(otherArchived.Id);
     }
 
     [When("I request that recipe's detail")]
@@ -215,6 +217,17 @@ public sealed class RecipeDetailSteps(ApiAuthContext context)
         context.Response!.StatusCode.Should().Be(HttpStatusCode.OK);
         using var document = await ReadResponseAsync();
         document.RootElement.GetProperty("image").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [Then("the archived recipe detail is returned")]
+    public async Task AssertArchivedDetailAsync()
+    {
+        context.Response!.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var document = await ReadResponseAsync();
+        document.RootElement.GetProperty("id").GetGuid().Should().Be(_recipeId);
+        document.RootElement.GetProperty("name").GetString().Should().Be("Archived Detail");
+        document.RootElement.GetProperty("isArchived").GetBoolean().Should().BeTrue();
+        document.RootElement.TryGetProperty("ownerUserId", out _).Should().BeFalse();
     }
 
     [Then("the recipe detail response is unauthorized")]

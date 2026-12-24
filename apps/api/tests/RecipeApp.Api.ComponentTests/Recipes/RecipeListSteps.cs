@@ -209,9 +209,11 @@ public sealed class RecipeListSteps(ApiAuthContext context)
                     "sourceText",
                     "tags",
                     "isFavourite",
+                    "isArchived",
                     "dateAddedAtUtc",
                     "imageUrl",
                     "version");
+            item.GetProperty("isArchived").GetBoolean().Should().BeFalse();
             item.GetProperty("imageUrl").ValueKind.Should().Be(JsonValueKind.Null);
             Guid.TryParse(item.GetProperty("id").GetString(), out var id).Should().BeTrue();
             id.Version.Should().Be(7);

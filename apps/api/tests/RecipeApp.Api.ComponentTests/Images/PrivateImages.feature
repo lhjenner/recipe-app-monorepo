@@ -6,6 +6,19 @@ Feature: Private recipe image delivery
     When the recipe image is requested
     Then the exact synthetic bytes and private image headers are returned
 
+  Scenario: An owner reads their archived recipe image
+    Given a signed-in synthetic image owner with an active recipe image
+    And the image recipe is archived
+    When the recipe image is requested
+    Then the exact synthetic bytes and private image headers are returned
+
+  Scenario: Another user cannot read an archived recipe image
+    Given a signed-in synthetic image owner with an active recipe image
+    And the image recipe is archived
+    And the recipe image is inaccessible because it is another owner
+    When the recipe image is requested
+    Then the image response is 404 and storage has not been read
+
   Scenario Outline: Inaccessible images never reach storage
     Given a signed-in synthetic image owner with an active recipe image
     And the recipe image is inaccessible because it is <reason>
@@ -15,7 +28,6 @@ Feature: Private recipe image delivery
       | reason        | status |
       | anonymous     | 401    |
       | another owner | 404    |
-      | archived      | 404    |
       | absent        | 404    |
       | missing       | 404    |
 
