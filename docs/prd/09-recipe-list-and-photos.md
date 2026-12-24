@@ -60,7 +60,7 @@ Provide a desktop list/grid choice, a mobile grid, richer recipe summaries, filt
 
 ### List, grid, search, and sort
 
-1. Desktop defaults to List and offers a segmented control or equivalent to switch to Grid. Store the desktop choice in `localStorage` on that device/browser, not as a user-account preference.
+1. Desktop defaults to List and offers a segmented control or equivalent to switch to Grid. Add Recipe, the search box, and the view switch sit together in that order on the same row. Store the desktop choice in `localStorage` on that device/browser, not as a user-account preference.
 2. Mobile shows Grid only, one card per row, at the existing breakpoint of 700px or less. Mobile must not overwrite the remembered desktop choice.
 3. List rows show a small photo thumbnail next to the recipe title, plus Source, Tags, favourites, and Archive controls. Existing list pagination remains 25 recipes per page.
 4. Grid cards show a larger thumbnail, title, source, tags, a favourite star, and an Archive action. Clicking the card opens Recipe View; action controls perform their action instead.
@@ -75,8 +75,8 @@ Provide a desktop list/grid choice, a mobile grid, richer recipe summaries, filt
 
 11. A star adds/removes an active recipe from favourites on the list, grid, and Recipe View. Save star changes immediately without confirmation. A toggle switches between all active recipes and favourites only.
 12. Archive and restore require confirmation. Archiving removes the recipe from favourites and from the active list; archived recipes appear on Archived Recipes. Restoring does not re-favourite the recipe.
-13. Archived Recipes uses the same card appearance as Grid, with Restore instead of Archive and no favourite control. It is A-Z with no user-facing pagination, search, filters, or sort controls. Restoring from this page leaves the user on the Archived Recipes page.
-14. Recipe View shows Archive for active recipes and Restore for archived recipes. Archived recipes can be opened and edited. After confirming an action from Recipe View, stay on the page and switch the action to the appropriate new state.
+13. Archived Recipes uses the active List view's rows on desktop and Grid cards on mobile, with Restore instead of Archive and no favourite control. It is A-Z with no user-facing pagination, search, filters, or sort controls. Restoring from this page leaves the user on the Archived Recipes page.
+14. Recipe View shows Archive for active recipes and Restore for archived recipes. Archived recipes can be opened and edited. After confirming an action from Recipe View, stay on the page and switch the action to the appropriate new state. On mobile, these actions, editing, favourites, and grocery actions are in a three-dot menu beside the recipe title; unavailable grocery removal is disabled. A Back to Recipes button appears beneath the title alongside an equally sized Original Recipe button when a valid source exists.
 15. Archiving preserves existing Meal Planner entries and Grocery List contributions. Exclude archived recipes from new Meal Planner selections and prevent new Grocery List additions until restored; retain and identify existing planned occurrences.
 
 ### Photos
@@ -151,8 +151,8 @@ Provide a desktop list/grid choice, a mobile grid, richer recipe summaries, filt
 | AC-10 | Active recipes include favourites | A list/grid or Recipe View star and favourites-only toggle are used | Star changes save immediately without confirmation and only matching favourites appear when requested | BDD, E2E |
 | AC-11 | A favourited active recipe is archived after confirmation | The action succeeds | It disappears from the active list, loses favourite status, and appears in Archived Recipes | BDD, E2E |
 | AC-12 | Archive or Restore confirmation is shown | The user cancels or confirms | Cancel changes nothing; confirm performs the requested operation and errors are reported | BDD, E2E |
-| AC-13 | Archived recipes exist | Archived Recipes is opened | Cards are A-Z, show Restore rather than Archive, omit stars, and have no search/filter/sort/pagination controls | BDD, E2E |
-| AC-14 | An archived card is restored | The operation succeeds | The card disappears from Archived Recipes, the active list includes it unfavourited, and the user remains on Archived Recipes | BDD, E2E |
+| AC-13 | Archived recipes exist | Archived Recipes is opened | Desktop rows and mobile grid cards are A-Z, show Restore rather than Archive, omit stars, and have no search/filter/sort/pagination controls | BDD, E2E |
+| AC-14 | An archived recipe is restored | The operation succeeds | It disappears from Archived Recipes, the active list includes it unfavourited, and the user remains on Archived Recipes | BDD, E2E |
 | AC-15 | An active or archived recipe is opened | Recipe View is displayed and archive/restore is confirmed | The user stays on Recipe View, the action switches to the new state, and archived recipes can be edited and saved | BDD, E2E |
 | AC-16 | A recipe is created, edited, or viewed | The user selects/captures and crops a valid photo | One photo is saved and displayed in Recipe View and summaries; desktop and mobile offer their specified input modes | BDD, E2E |
 | AC-17 | A recipe has a photo | The user cancels replacement or removal | The original association and photo remain unchanged | BDD, E2E |

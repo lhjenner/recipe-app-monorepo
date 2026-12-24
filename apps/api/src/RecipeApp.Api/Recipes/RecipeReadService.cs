@@ -113,6 +113,7 @@ public sealed class RecipeReadService(
                 .Select(tag => new RecipeTagResponse(tag.Position, tag.Text))
                 .ToArray(),
             recipe.IsFavourite,
+            recipe.IsArchived,
             recipe.DateAddedAtUtc,
             recipe.Image is null ? null : $"/api/recipes/{recipe.Id:D}/image",
             recipe.Version)).ToArray();
@@ -121,6 +122,36 @@ public sealed class RecipeReadService(
 
     private static string EscapeLikePattern(string value) =>
         value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+
+    public async Task<RecipeListResponse> GetArchivedListAsync(
+        CancellationToken cancellationToken)
+    {
+        await using var database = await databaseFactory.CreateDbContextAsync(cancellationToken);
+        var recipes = await database.Recipes
+            .AsNoTracking()
+            .Where(recipe => recipe.OwnerUserId == currentUser.UserId && recipe.IsArchived)
+            .Include(recipe => recipe.Tags)
+            .Include(recipe => recipe.Image)
+            .OrderBy(recipe => recipe.NormalizedName)
+            .ThenBy(recipe => recipe.Id)
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+
+        var summaries = recipes.Select(recipe => new RecipeSummaryResponse(
+            recipe.Id,
+            recipe.Name,
+            recipe.SourceText,
+            recipe.Tags
+                .OrderBy(tag => tag.Position)
+                .Select(tag => new RecipeTagResponse(tag.Position, tag.Text))
+                .ToArray(),
+            false,
+            true,
+            recipe.DateAddedAtUtc,
+            recipe.Image is null ? null : $"/api/recipes/{recipe.Id:D}/image",
+            recipe.Version)).ToArray();
+        return new RecipeListResponse(summaries, summaries.Length, 1, Math.Max(1, summaries.Length));
+    }
 
     public async Task<RecipeFilterOptionsResponse> GetFilterOptionsAsync(
         CancellationToken cancellationToken)
@@ -161,7 +192,7 @@ public sealed class RecipeReadService(
             .AsNoTracking()
             .Where(item => item.Id == id
                 && item.OwnerUserId == currentUser.UserId
-                && !item.IsArchived)
+                )
             .Include(item => item.Tags)
             .Include(item => item.Steps)
                 .ThenInclude(step => step.Items)
@@ -214,6 +245,7 @@ public sealed class RecipeReadService(
             recipe.CookTimeText,
             recipe.DateAddedAtUtc,
             recipe.IsFavourite,
+            recipe.IsArchived,
             recipe.Version,
             tags,
             steps,

@@ -196,6 +196,10 @@ public sealed class RecipeWriteService(
         {
             return new RecipeFavouriteOutcome(null, StatusCodes.Status404NotFound);
         }
+        if (recipe.IsArchived)
+        {
+            return new RecipeFavouriteOutcome(null, StatusCodes.Status404NotFound);
+        }
         if (recipe.Version != request.Version)
         {
             return new RecipeFavouriteOutcome(
@@ -236,14 +240,76 @@ public sealed class RecipeWriteService(
             StatusCodes.Status200OK);
     }
 
+    public Task<RecipeArchiveOutcome> ArchiveAsync(
+        Guid id,
+        UpdateRecipeArchiveRequest request,
+        CancellationToken cancellationToken) =>
+        SetArchivedAsync(id, request, archived: true, cancellationToken);
+
+    public Task<RecipeArchiveOutcome> RestoreAsync(
+        Guid id,
+        UpdateRecipeArchiveRequest request,
+        CancellationToken cancellationToken) =>
+        SetArchivedAsync(id, request, archived: false, cancellationToken);
+
+    private async Task<RecipeArchiveOutcome> SetArchivedAsync(
+        Guid id,
+        UpdateRecipeArchiveRequest request,
+        bool archived,
+        CancellationToken cancellationToken)
+    {
+        await using var database = await databaseFactory.CreateDbContextAsync(cancellationToken);
+        var recipe = await LoadRecipeAsync(database, id, cancellationToken);
+        if (recipe is null)
+        {
+            return new RecipeArchiveOutcome(null, StatusCodes.Status404NotFound);
+        }
+        if (recipe.Version != request.Version)
+        {
+            return new RecipeArchiveOutcome(
+                null,
+                StatusCodes.Status409Conflict,
+                "Recipe archive conflict",
+                "This recipe changed elsewhere. Reload the recipe before changing its archive state.");
+        }
+        if (recipe.IsArchived == archived)
+        {
+            return new RecipeArchiveOutcome(
+                new RecipeArchiveResponse(recipe.Id, recipe.IsArchived, recipe.IsFavourite, recipe.Version),
+                StatusCodes.Status200OK);
+        }
+
+        recipe.SetArchived(archived);
+        recipe.UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            database.Entry(recipe).Property(row => row.Version).OriginalValue = request.Version;
+            await database.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return new RecipeArchiveOutcome(
+                null,
+                StatusCodes.Status409Conflict,
+                "Recipe archive conflict",
+                "This recipe changed elsewhere. Reload the recipe before changing its archive state.");
+        }
+
+        await database.Entry(recipe).ReloadAsync(cancellationToken);
+        return new RecipeArchiveOutcome(
+            new RecipeArchiveResponse(recipe.Id, recipe.IsArchived, recipe.IsFavourite, recipe.Version),
+            StatusCodes.Status200OK);
+    }
+
     private async Task<Recipe?> LoadRecipeAsync(
         AppDbContext database,
         Guid id,
         CancellationToken cancellationToken) =>
         await database.Recipes
             .Where(recipe => recipe.Id == id
-                && recipe.OwnerUserId == currentUser.UserId
-                && !recipe.IsArchived)
+                && recipe.OwnerUserId == currentUser.UserId)
             .Include(recipe => recipe.Tags)
             .Include(recipe => recipe.Steps)
                 .ThenInclude(step => step.Items)
@@ -700,6 +766,7 @@ public sealed class RecipeWriteService(
             recipe.PrepTimeText,
             recipe.CookTimeText,
             recipe.DateAddedAtUtc,
+            recipe.IsArchived,
             recipe.Version,
             recipe.Tags
                 .OrderBy(tag => tag.Position)

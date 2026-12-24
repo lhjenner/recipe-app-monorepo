@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Archive, Star } from 'lucide-react';
+import { Archive, RotateCcw, Star } from 'lucide-react';
 import { toTitleCase } from '../../../shared/utils/titleCase';
-import { setRecipeFavourite, type RecipeFavourite, type RecipeSummary } from '../services/recipesApi';
+import { archiveRecipe, setRecipeFavourite, type RecipeArchive, type RecipeFavourite, type RecipeSummary } from '../services/recipesApi';
 import RecipeSummaryImage from './RecipeSummaryImage';
+import { useConfirmDialog } from '../../../shared/hooks/useConfirmDialog';
 
 interface Props {
   recipes: RecipeSummary[];
@@ -11,7 +12,10 @@ interface Props {
   grid: boolean;
   favouritesOnly: boolean;
   onFavouriteChanged?: (result: RecipeFavourite) => void;
+  onArchiveChanged?: (result: RecipeArchive) => void;
   onRefreshRequested?: () => void;
+  onRestore?: (recipe: RecipeSummary) => void;
+  restoringId?: string | null;
 }
 
 function RecipeActions({
@@ -19,16 +23,25 @@ function RecipeActions({
   name,
   onFavouriteChanged,
   onRefreshRequested,
+  onArchiveChanged,
+  onRestore,
+  restoringId,
+  iconOnly = false,
 }: {
   recipe: RecipeSummary;
   name: string;
   onFavouriteChanged: (result: RecipeFavourite) => void;
   onRefreshRequested?: () => void;
+  onArchiveChanged?: (result: RecipeArchive) => void;
+  onRestore?: (recipe: RecipeSummary) => void;
+  restoringId?: string | null;
+  iconOnly?: boolean;
 }) {
   const [isFavourite, setIsFavourite] = useState(recipe.isFavourite);
   const [version, setVersion] = useState(recipe.version);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { confirm, confirmDialog } = useConfirmDialog();
 
   async function toggleFavourite() {
     if (isSaving) return;
@@ -47,9 +60,30 @@ function RecipeActions({
     }
   }
 
+  async function archive() {
+    if (isSaving) return;
+    if (!await confirm({
+      title: `Archive ${name}?`,
+      message: 'This recipe will leave the active list and its favourite status will be cleared.',
+      confirmLabel: 'Archive',
+      tone: 'danger',
+    })) return;
+    setIsSaving(true);
+    setError(null);
+    try {
+      const result = await archiveRecipe(recipe.id, version);
+      setVersion(result.version);
+      onArchiveChanged?.(result);
+    } catch (updateError) {
+      setError(updateError instanceof Error ? updateError.message : 'Unable to archive recipe.');
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   return (
     <span className="recipe-summary-actions">
-      <button
+      {!onRestore && <button
         type="button"
         className={isFavourite ? 'recipe-favourite is-favourite' : 'recipe-favourite'}
         aria-label={`${isFavourite ? 'Remove' : 'Add'} ${name} ${isFavourite ? 'from' : 'to'} favourites`}
@@ -62,7 +96,7 @@ function RecipeActions({
         }}
       >
         <Star aria-hidden="true" />
-      </button>
+      </button>}
       {error && (
         <span className="recipe-favourite-error" role="alert">
           {error}
@@ -76,10 +110,22 @@ function RecipeActions({
           )}
         </span>
       )}
-      <button type="button" className="recipe-archive" aria-label={`Archive ${name}`} disabled>
-        <Archive aria-hidden="true" />
-        <span>Archive</span>
+      <button
+        type="button"
+        className={onRestore ? 'btn btn-secondary recipe-archive' : 'btn btn-danger-secondary recipe-archive'}
+        aria-label={`${onRestore ? 'Restore' : 'Archive'} ${name}`}
+        disabled={isSaving || Boolean(restoringId)}
+        onClick={(event) => {
+          event.stopPropagation();
+          event.preventDefault();
+          if (onRestore) onRestore(recipe);
+          else void archive();
+        }}
+      >
+        {iconOnly && (onRestore ? <RotateCcw aria-hidden="true" /> : <Archive aria-hidden="true" />)}
+        <span>{onRestore ? 'Restore' : 'Archive'}</span>
       </button>
+      {confirmDialog}
     </span>
   );
 }
@@ -91,6 +137,9 @@ export default function RecipeListViews({
   favouritesOnly,
   onFavouriteChanged,
   onRefreshRequested,
+  onArchiveChanged,
+  onRestore,
+  restoringId,
 }: Props) {
   const [removedFavourites, setRemovedFavourites] = useState<Map<string, number>>(() => new Map());
 
@@ -127,7 +176,7 @@ export default function RecipeListViews({
                     </span>
                   )}
                 </Link>
-                <RecipeActions key={`${recipe.version}:${recipe.isFavourite}`} recipe={recipe} name={name} onFavouriteChanged={favouriteChanged} onRefreshRequested={onRefreshRequested} />
+                <RecipeActions key={`${recipe.version}:${recipe.isFavourite}`} recipe={recipe} name={name} onFavouriteChanged={favouriteChanged} onRefreshRequested={onRefreshRequested} onArchiveChanged={onArchiveChanged} onRestore={onRestore} restoringId={restoringId} iconOnly />
               </article>
             ) : (
               <div className="recipe-list-row">
@@ -145,7 +194,7 @@ export default function RecipeListViews({
                     )}
                   </span>
                 </Link>
-                <RecipeActions key={`${recipe.version}:${recipe.isFavourite}`} recipe={recipe} name={name} onFavouriteChanged={favouriteChanged} onRefreshRequested={onRefreshRequested} />
+                <RecipeActions key={`${recipe.version}:${recipe.isFavourite}`} recipe={recipe} name={name} onFavouriteChanged={favouriteChanged} onRefreshRequested={onRefreshRequested} onArchiveChanged={onArchiveChanged} onRestore={onRestore} restoringId={restoringId} />
               </div>
             )}
           </li>

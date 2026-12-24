@@ -54,6 +54,17 @@ public sealed record RecipeFavouriteResponse(
     bool IsFavourite,
     uint Version);
 
+/// <summary>Changes archive state using the version returned by a recipe read.</summary>
+public sealed record UpdateRecipeArchiveRequest(
+    [property: JsonRequired] uint Version);
+
+/// <summary>Returns the saved archive state and its current recipe version.</summary>
+public sealed record RecipeArchiveResponse(
+    Guid Id,
+    bool IsArchived,
+    bool IsFavourite,
+    uint Version);
+
 public sealed record RecipeEditTagResponse(
     int Position,
     string Text);
@@ -83,6 +94,7 @@ public sealed record RecipeEditResponse(
     string? PrepTimeText,
     string? CookTimeText,
     DateTime? DateAddedAtUtc,
+    bool IsArchived,
     uint Version,
     IReadOnlyList<RecipeEditTagResponse> Tags,
     IReadOnlyList<RecipeEditStepResponse> Steps);
@@ -101,6 +113,12 @@ public sealed record RecipeWriteOutcome(
 
 public sealed record RecipeFavouriteOutcome(
     RecipeFavouriteResponse? Response,
+    int StatusCode,
+    string? Title = null,
+    string? Detail = null);
+
+public sealed record RecipeArchiveOutcome(
+    RecipeArchiveResponse? Response,
     int StatusCode,
     string? Title = null,
     string? Detail = null);

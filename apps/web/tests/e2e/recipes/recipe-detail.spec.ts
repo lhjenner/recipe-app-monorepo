@@ -25,7 +25,7 @@ test('renders ordered recipe metadata, tags, typed items, instructions, and its 
   await expect(page.locator('.recipe-steps')).toHaveCSS('list-style-type', 'none');
   await expect(page.getByRole('heading', { name: 'Step 1', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Step 2', exact: true })).toBeVisible();
-  await expect(page.locator('#recipe-detail-heading + .recipe-source')
+  await expect(page.locator('#recipe-detail-heading + .recipe-heading-links .recipe-source')
     .getByRole('link', { name: 'View original recipe source' })).toBeVisible();
   await expect(page.locator('.recipe-metadata')).not.toContainText('Source URL');
 
@@ -63,18 +63,59 @@ test('shows the back link only on mobile and applies the shared tag style', asyn
   await expect(badge).toHaveCSS('background-image', 'linear-gradient(135deg, rgb(54, 61, 56), rgb(44, 44, 44))');
 });
 
-test('places tags above Edit and grocery actions on desktop and mobile', async ({ page }) => {
+test('places mobile actions beside the heading and desktop actions below tags', async ({ page }) => {
+  test.slow();
   const details = { [recipeId]: { ...recipeDetail, name: 'Soup' } };
   await mockRecipeApi(page, { details });
   for (const width of [320, 375, 700, 701, 1280, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     for (const name of ['Soup', 'Superlong'.repeat(20)]) {
       details[recipeId] = { ...recipeDetail, name };
-      await page.goto(`/recipes/${recipeId}`);
+      await page.goto(`/recipes/${recipeId}`, { waitUntil: 'domcontentloaded' });
       const title = page.getByRole('heading', { level: 1 });
       const edit = page.getByRole('link', { name: 'Edit', exact: true });
       const add = page.getByRole('button', { name: 'Add to Grocery List', exact: true });
       const tags = page.getByRole('list', { name: 'Recipe tags' });
+      if (width <= 700) {
+        const trigger = page.getByRole('button', { name: 'Recipe actions' });
+        await expect(trigger).toBeVisible();
+        await expect(edit).toHaveCount(0);
+        const [triggerBox, titleBox] = await Promise.all([trigger.boundingBox(), title.boundingBox()]);
+        expect(Math.abs(triggerBox!.y - titleBox!.y)).toBeLessThan(3);
+        expect(titleBox!.x + titleBox!.width).toBeLessThanOrEqual(triggerBox!.x);
+        const recipes = page.getByRole('link', { name: 'Back to Recipes', exact: true });
+        const source = page.getByRole('link', { name: 'Original Recipe', exact: true });
+        await expect(recipes).toHaveClass(/btn-secondary/);
+        await expect(recipes).toHaveAttribute('href', '/recipes');
+        await expect(source).toHaveClass(/btn-secondary/);
+        await expect(source).toHaveAttribute('href', recipeDetail.sourceUrl!);
+        await expect(source).toHaveAttribute('target', '_blank');
+        await expect(source).toHaveAttribute('rel', 'noopener noreferrer');
+        const [recipesBox, sourceBox, currentTitleBox] = await Promise.all([
+          recipes.boundingBox(), source.boundingBox(), title.boundingBox(),
+        ]);
+        expect(recipesBox!.y).toBeGreaterThanOrEqual(currentTitleBox!.y + currentTitleBox!.height);
+        expect(Math.abs(recipesBox!.y - sourceBox!.y)).toBeLessThan(2);
+        expect(recipesBox!.x + recipesBox!.width).toBeLessThanOrEqual(sourceBox!.x);
+        const buttonLayout = await page.locator('.recipe-heading-links').evaluate((element) => {
+          const buttons = Array.from(element.querySelectorAll('a'));
+          const bounds = buttons.map((button) => button.getBoundingClientRect());
+          const container = element.getBoundingClientRect();
+          return {
+            left: bounds[0]!.left - container.left,
+            right: container.right - bounds[1]!.right,
+            widths: bounds.map((box) => box.width),
+            heights: bounds.map((box) => box.height),
+            fits: buttons.every((button) => button.scrollWidth <= button.clientWidth),
+          };
+        });
+        expect(buttonLayout.left).toBeCloseTo(0, 0);
+        expect(buttonLayout.right).toBeCloseTo(0, 0);
+        expect(buttonLayout.widths[0]).toBeCloseTo(buttonLayout.widths[1]!, 0);
+        expect(buttonLayout.heights[0]).toBeCloseTo(buttonLayout.heights[1]!, 0);
+        expect(buttonLayout.fits).toBe(true);
+        await trigger.click();
+      }
       await expect(edit).toBeInViewport();
       await expect(edit).toHaveAttribute('href', `/recipes/${recipeId}/edit`);
       const [titleBox, editBox, addBox, tagsBox] = await Promise.all([
@@ -85,16 +126,13 @@ test('places tags above Edit and grocery actions on desktop and mobile', async (
       expect(addBox).not.toBeNull();
       expect(tagsBox).not.toBeNull();
       expect(tagsBox!.y).toBeGreaterThanOrEqual(titleBox!.y + titleBox!.height);
-      expect(editBox!.y).toBeGreaterThanOrEqual(tagsBox!.y + tagsBox!.height);
-      expect(editBox!.x + editBox!.width).toBeLessThanOrEqual(addBox!.x);
-      expect(Math.abs(editBox!.y - addBox!.y)).toBeLessThan(2);
-      expect(await tags.evaluate((element) => {
-        const editLink = document.querySelector('.recipe-detail-actions a');
-        const addButton = document.querySelector('.recipe-grocery-actions button');
-        return Boolean(editLink && addButton
-          && (element.compareDocumentPosition(editLink) & Node.DOCUMENT_POSITION_FOLLOWING)
-          && (editLink.compareDocumentPosition(addButton) & Node.DOCUMENT_POSITION_FOLLOWING));
-      })).toBe(true);
+      if (width > 700) {
+        expect(editBox!.y).toBeGreaterThanOrEqual(tagsBox!.y + tagsBox!.height);
+        expect(editBox!.x + editBox!.width).toBeLessThanOrEqual(addBox!.x);
+        expect(Math.abs(editBox!.y - addBox!.y)).toBeLessThan(2);
+      } else {
+        expect(editBox!.y + editBox!.height).toBeLessThanOrEqual(addBox!.y);
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     }
   }
@@ -103,6 +141,20 @@ test('places tags above Edit and grocery actions on desktop and mobile', async (
   await expect(page.getByRole('list', { name: 'Recipe tags' })).toHaveCount(0);
   await page.getByRole('link', { name: 'Edit', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/recipes/${recipeId}/edit$`));
+});
+
+test('mobile heading handles missing and unsafe original recipe sources', async ({ page }) => {
+  const details = { [recipeId]: { ...recipeDetail, sourceUrl: null as string | null } };
+  await mockRecipeApi(page, { details });
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto(`/recipes/${recipeId}`);
+  await expect(page.getByRole('link', { name: 'Back to Recipes', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Original Recipe' })).toHaveCount(0);
+  details[recipeId] = { ...recipeDetail, sourceUrl: 'javascript:unsafe' };
+  await page.goto(`/recipes/${recipeId}`);
+  await expect(page.getByText('Link unavailable')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Original Recipe' })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
 for (const width of [375, 1280]) {
@@ -148,7 +200,7 @@ test('title-cases recipe and current Ingredient names while preserving other rec
   await expect(page.getByText('Serve warm.')).toBeVisible();
   await expect(page.getByText('<script>not executable</script>')).toBeVisible();
   await expect(page.locator('.recipe-detail-page script')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /edit|delete|archive|scale|duplicate/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /delete|scale|duplicate/i })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'View original recipe source' }))
     .toHaveAttribute('href', recipeDetail.sourceUrl!);
   await expect(page.getByRole('link', { name: 'View original recipe source' }))

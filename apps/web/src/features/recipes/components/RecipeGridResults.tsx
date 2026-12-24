@@ -144,6 +144,7 @@ export default function RecipeGridResults({
             onFavouriteChanged={() => {
               if (favouritesOnly) refreshLoadedPages();
             }}
+            onArchiveChanged={refreshLoadedPages}
             onRefreshRequested={refreshLoadedPages}
           />
         </>

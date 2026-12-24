@@ -14,8 +14,8 @@ public sealed class RecipeImageReadService(
     {
         await using var db = await databaseFactory.CreateDbContextAsync(cancellationToken);
         var image = await db.RecipeImages.AsNoTracking()
-            .Where(row => row.RecipeId == recipeId && row.Recipe!.OwnerUserId == currentUser.UserId
-                && !row.Recipe.IsArchived)
+            .Where(row => row.RecipeId == recipeId
+                && row.Recipe!.OwnerUserId == currentUser.UserId)
             .SingleOrDefaultAsync(cancellationToken);
         if (image is null) return null;
 

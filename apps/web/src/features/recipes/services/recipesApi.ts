@@ -16,6 +16,7 @@ const recipeSummarySchema = z.object({
     text: z.string(),
   })),
   isFavourite: z.boolean(),
+  isArchived: z.boolean().optional(),
   dateAddedAtUtc: z.string().nullable(),
   imageUrl: z.string().nullable(),
   version: z.number().int().nonnegative(),
@@ -54,6 +55,7 @@ const recipeDetailSchema = z.object({
   cookTimeText: z.string().nullable(),
   dateAddedAtUtc: z.iso.datetime({ offset: true }).nullable(),
   isFavourite: z.boolean(),
+  isArchived: z.boolean().optional(),
   version: z.number().int().nonnegative(),
   tags: z.array(z.object({
     position: z.number().int().nonnegative(),
@@ -98,6 +100,7 @@ const recipeEditSchema = z.object({
   prepTimeText: z.string().nullable(),
   cookTimeText: z.string().nullable(),
   dateAddedAtUtc: z.iso.datetime({ offset: true }).nullable(),
+  isArchived: z.boolean().optional(),
   version: z.number().int().nonnegative(),
   tags: z.array(z.object({
     position: z.number().int().nonnegative(),
@@ -411,6 +414,69 @@ export async function setRecipeFavourite(
     throw invalidResponse(response.status);
   }
   return result;
+}
+
+const recipeArchiveSchema = z.object({
+  id: recipeIdSchema,
+  isArchived: z.boolean(),
+  isFavourite: z.boolean(),
+  version: z.number().int().nonnegative(),
+});
+
+export type RecipeArchive = z.infer<typeof recipeArchiveSchema>;
+
+async function setRecipeArchive(
+  id: string,
+  archived: boolean,
+  version: number,
+  signal?: AbortSignal,
+): Promise<RecipeArchive> {
+  if (!isRecipeId(id)) {
+    return Promise.reject(new RecipeApiError('Recipe ID must be a UUID.', 0));
+  }
+
+  let response: Response;
+  try {
+    response = await apiFetch(
+      `/api/recipes/${encodeURIComponent(id)}${archived ? '/archive' : '/restore'}`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ version }),
+        signal,
+        requiresSession: true,
+      },
+    );
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new RecipeApiError('Unable to reach the recipe service. Please try again.', 0);
+  }
+
+  if (!response.ok) {
+    const problem = await responseProblem(response);
+    throw new RecipeApiError(
+      problem?.detail ?? problem?.title ?? 'Unable to change recipe archive state. Please try again.',
+      response.status,
+      problem?.errors,
+    );
+  }
+  const result = await getJsonResponse(response, recipeArchiveSchema);
+  if (result.id !== id || result.isArchived !== archived) {
+    throw invalidResponse(response.status);
+  }
+  return result;
+}
+
+export function archiveRecipe(id: string, version: number, signal?: AbortSignal): Promise<RecipeArchive> {
+  return setRecipeArchive(id, true, version, signal);
+}
+
+export function restoreRecipe(id: string, version: number, signal?: AbortSignal): Promise<RecipeArchive> {
+  return setRecipeArchive(id, false, version, signal);
+}
+
+export function getArchivedRecipeList(signal?: AbortSignal): Promise<RecipeList> {
+  return getJson('/api/recipes/archived', recipeListSchema, signal);
 }
 
 async function getJsonResponse<T>(

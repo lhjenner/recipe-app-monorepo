@@ -26,6 +26,7 @@ test('confirms a numeric yield without showing a consumed-servings preview', asy
   await page.goto(`/recipes/${recipeId}`);
 
   await expect(page.getByRole('heading', { name: 'Nutrition per serving' })).toBeVisible();
+  await page.getByRole('region', { name: 'Nutrition per serving' }).locator('summary').click();
   await expect(page.getByRole('spinbutton', { name: 'Yield in servings' })).toHaveCount(0);
   await page.getByRole('button', { name: 'View missing information', exact: true }).click();
   await page.getByText('Edit nutrition settings', { exact: true }).click();
@@ -52,6 +53,11 @@ test('confirms a numeric yield without showing a consumed-servings preview', asy
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText(/Calories per serve: 300 kcal/)).toBeVisible();
   await expect(page.getByText('Nutrition information is incomplete.', { exact: true })).toHaveCount(0);
+  const nutritionPanel = page.getByRole('region', { name: 'Nutrition per serving' });
+  await expect(nutritionPanel.locator('summary').getByRole('img')).toHaveCount(0);
+  await nutritionPanel.locator('summary').click();
+  await expect(nutritionPanel.locator('details')).not.toHaveAttribute('open');
+  await expect(nutritionPanel).not.toHaveClass(/is-incomplete/);
 });
 
 test('keeps explicit line input and displays field errors until the resolution reason is supplied', async ({ page }) => {
@@ -118,6 +124,7 @@ test('keeps explicit line input and displays field errors until the resolution r
   });
   await page.goto(`/recipes/${recipeId}`);
 
+  await page.getByRole('region', { name: 'Nutrition per serving' }).locator('summary').click();
   await page.getByRole('button', { name: 'View missing information', exact: true }).click();
   await page.getByText('Edit nutrition settings', { exact: true }).click();
   await page.getByRole('spinbutton', { name: 'Yield in servings' }).fill('1');
@@ -150,6 +157,7 @@ test('shows only per-serving energy until the complete recipe settings are reque
   });
   await page.goto(`/recipes/${recipeId}`);
 
+  await page.getByRole('region', { name: 'Nutrition per serving' }).locator('summary').click();
   await expect(page.getByText(/Calories per serve: 300 kcal/)).toBeVisible();
   await expect(page.getByText('Nutrition information is incomplete.', { exact: true })).toHaveCount(0);
   await expect(page.getByText(/1,?200 kcal/)).toHaveCount(0);
@@ -190,6 +198,7 @@ test('opens a missing-information list without showing resolved ingredients or e
   for (const width of [320, 375, 700, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`/recipes/${recipeId}`);
+    await page.getByRole('region', { name: 'Nutrition per serving' }).locator('summary').click();
     await expect(page.getByText(/Calories per serve: 300 kcal/)).toBeVisible();
     const panel = page.getByRole('region', { name: 'Nutrition per serving' });
     expect((await panel.boundingBox())!.height).toBeLessThan(320);
@@ -259,6 +268,7 @@ test('keeps wholly unknown nutrition unknown and reports stale yield and resolut
   await mockRecipeApi(page);
   await page.route('**/nutrition-settings', (route) => route.fulfill({ json: settings }));
   await page.goto(`/recipes/${recipeId}`);
+  await page.getByRole('region', { name: 'Nutrition per serving' }).locator('summary').click();
   await expect(page.getByText('Calories per serve: Unavailable')).toBeVisible();
   await expect(page.getByText(/0 kcal/)).toHaveCount(0);
   await page.getByRole('button', { name: 'View missing information', exact: true }).click();

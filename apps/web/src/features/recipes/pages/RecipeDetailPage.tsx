@@ -1,97 +1,93 @@
 import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { Star } from 'lucide-react';
 import PageTitle from '../../../shared/components/PageTitle';
-import { useRecipe, useRecipeImage } from '../hooks/useRecipeData';
+import { useRecipe } from '../hooks/useRecipeData';
 import { readListSearch } from '../../ingredients/models/ingredientListLocation';
-import { isRecipeId, setRecipeFavourite, type RecipeDetail } from '../services/recipesApi';
+import { archiveRecipe, isRecipeId, restoreRecipe, setRecipeFavourite } from '../services/recipesApi';
 import { toTitleCase } from '../../../shared/utils/titleCase';
+import { useConfirmDialog } from '../../../shared/hooks/useConfirmDialog';
+import { useIsMobile } from '../../../shared/hooks/useIsMobile';
 import { RecipeMetadata, RecipeSource } from '../components/RecipeMetadata';
 import RecipeStep from '../components/RecipeStep';
 import { useRecipeStepCompletion } from '../hooks/useRecipeStepCompletion';
-import RecipeGroceryActions from '../components/RecipeGroceryActions';
 import { useRecipeGroceryStatus } from '../hooks/useRecipeGroceryStatus';
 import RecipeNutritionSettingsPanel from '../components/RecipeNutritionSettingsPanel';
 import RecipeImagePlaceholder from '../components/RecipeImagePlaceholder';
-
-function RecipeImage({
-  recipeName,
-  image,
-}: {
-  recipeName: string;
-  image: NonNullable<RecipeDetail['image']>;
-}) {
-  const imageState = useRecipeImage(image.url);
-
-  return (
-    <div
-      className="recipe-image-frame"
-      style={{ aspectRatio: `${image.width} / ${image.height}` }}
-      aria-busy={imageState.isLoading}
-    >
-      {imageState.isLoading && (
-        <p className="recipe-image-status" role="status">Loading recipe image…</p>
-      )}
-      {imageState.error && (
-        <div className="recipe-image-error" role="alert">
-          <p>Recipe image unavailable. {imageState.error}</p>
-          <button
-            className="btn btn-secondary"
-            type="button"
-            onClick={imageState.reload}
-          >
-            Retry image
-          </button>
-        </div>
-      )}
-      {imageState.url && (
-        <img
-          className="recipe-image"
-          src={imageState.url}
-          alt={`${recipeName} recipe`}
-          width={image.width}
-          height={image.height}
-        />
-      )}
-    </div>
-  );
-}
+import RecipeDetailImage from '../components/RecipeDetailImage';
+import RecipeDetailActions from '../components/RecipeDetailActions';
 
 function RecipeDetailPage() {
   const { id } = useParams();
   const location = useLocation();
+  const isMobile = useIsMobile();
   const recipe = useRecipe(id && isRecipeId(id) ? id : null);
   const { completedSteps, toggleStep } = useRecipeStepCompletion(id);
   const details = recipe.data;
   const grocery = useRecipeGroceryStatus(details?.id ?? null);
   const backToRecipes = `/recipes${readListSearch(location.state)}`;
   const isNotFound = !id || !isRecipeId(id) || recipe.status === 404;
-  const [favouriteState, setFavouriteState] = useState<{
+  const [isFavouriteSaving, setIsFavouriteSaving] = useState(false);
+  const [favouriteError, setFavouriteError] = useState<string | null>(null);
+  const [updatedState, setUpdatedState] = useState<{
     id: string;
     sourceVersion: number;
+    isArchived: boolean;
     isFavourite: boolean;
     version: number;
   } | null>(null);
-  const [isFavouriteSaving, setIsFavouriteSaving] = useState(false);
-  const [favouriteError, setFavouriteError] = useState<string | null>(null);
-  const currentFavourite = favouriteState !== null && details !== null
-    && favouriteState.id === details.id
-    && favouriteState.sourceVersion === details.version
-    ? favouriteState
+  const [isArchiveSaving, setIsArchiveSaving] = useState(false);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
+  const { confirm, confirmDialog } = useConfirmDialog();
+  const currentState = updatedState !== null && details !== null
+    && updatedState.id === details.id
+    && updatedState.sourceVersion === details.version
+    ? updatedState
     : details;
-  const isFavourite = currentFavourite?.isFavourite ?? false;
+  const isArchived = currentState?.isArchived ?? false;
+  const isFavourite = currentState?.isFavourite ?? false;
 
   async function toggleFavourite() {
-    if (!details || isFavouriteSaving) return;
+    if (!details || isFavouriteSaving || isArchiveSaving) return;
     setIsFavouriteSaving(true);
     setFavouriteError(null);
     try {
-      const result = await setRecipeFavourite(details.id, !isFavourite, currentFavourite!.version);
-      setFavouriteState({ ...result, sourceVersion: details.version });
+      const result = await setRecipeFavourite(details.id, !isFavourite, currentState!.version);
+      setUpdatedState({ ...result, isArchived, sourceVersion: details.version });
     } catch (error) {
       setFavouriteError(error instanceof Error ? error.message : 'Unable to update favourite state.');
     } finally {
       setIsFavouriteSaving(false);
+    }
+  }
+
+  async function changeArchiveState() {
+    if (!details || isArchiveSaving || isFavouriteSaving) return;
+    const nextArchived = !isArchived;
+    if (!await confirm({
+      title: `${nextArchived ? 'Archive' : 'Restore'} ${toTitleCase(details.name)}?`,
+      message: nextArchived
+        ? 'The recipe will leave the active list and lose favourite status.'
+        : 'The recipe will return to the active list and remain unfavourited.',
+      confirmLabel: nextArchived ? 'Archive' : 'Restore',
+      tone: nextArchived ? 'danger' : 'primary',
+    })) return;
+    setIsArchiveSaving(true);
+    setArchiveError(null);
+    try {
+      const result = nextArchived
+        ? await archiveRecipe(details.id, currentState!.version)
+        : await restoreRecipe(details.id, currentState!.version);
+      setUpdatedState({
+        id: result.id,
+        sourceVersion: details.version,
+        isArchived: result.isArchived,
+        isFavourite: result.isFavourite,
+        version: result.version,
+      });
+    } catch (error) {
+      setArchiveError(error instanceof Error ? error.message : 'Unable to change recipe archive state.');
+    } finally {
+      setIsArchiveSaving(false);
     }
   }
 
@@ -100,7 +96,6 @@ function RecipeDetailPage() {
     : isNotFound
       ? 'Recipe Not Found'
       : 'Recipe';
-
   return (
     <>
       <PageTitle title={pageTitle} />
@@ -130,19 +125,14 @@ function RecipeDetailPage() {
             <>
               <div className="recipe-overview">
                 <div className="recipe-heading">
-                  <Link className="recipe-back-link" to={backToRecipes}>Back to recipes</Link>
                   <h1 id="recipe-detail-heading">{toTitleCase(details.name)}</h1>
-                  <RecipeSource value={details.sourceUrl} />
-                  <button
-                    type="button"
-                    className={isFavourite ? 'recipe-favourite is-favourite' : 'recipe-favourite'}
-                    aria-label={`${isFavourite ? 'Remove' : 'Add'} ${toTitleCase(details.name)} ${isFavourite ? 'from' : 'to'} favourites`}
-                    aria-pressed={isFavourite}
-                    disabled={isFavouriteSaving}
-                    onClick={() => void toggleFavourite()}
-                  >
-                    <Star aria-hidden="true" />
-                  </button>
+                  <div className="recipe-heading-links">
+                    <Link className={isMobile ? 'recipe-back-link btn btn-secondary' : 'recipe-back-link'}
+                      to={backToRecipes}>
+                      {isMobile ? 'Back to Recipes' : 'Back to recipes'}
+                    </Link>
+                    <RecipeSource value={details.sourceUrl} isMobile={isMobile} />
+                  </div>
                   {favouriteError && (
                     <div className="recipe-favourite-error" role="alert">
                       <p>{favouriteError}</p>
@@ -161,21 +151,29 @@ function RecipeDetailPage() {
                         .map((tag) => <li className="recipe-tag" key={tag.position}>{tag.text}</li>)}
                     </ul>
                   )}
-                  <div className="recipe-detail-actions">
-                    <Link
-                      className="btn btn-secondary"
-                      to={`/recipes/${details.id}/edit`}
-                      state={{ from: location.state }}
-                    >
-                      Edit
-                    </Link>
-                    <RecipeGroceryActions
-                      key={details.id}
-                      recipeId={details.id}
-                      hasOutstandingAddition={grocery.hasOutstandingAddition}
-                      onChanged={grocery.reload}
-                    />
-                  </div>
+                  <RecipeDetailActions
+                    key={details.id}
+                    recipe={details}
+                    editState={location.state}
+                    isArchived={isArchived}
+                    isFavourite={isFavourite}
+                    isSaving={isFavouriteSaving || isArchiveSaving}
+                    hasOutstandingAddition={grocery.hasOutstandingAddition}
+                    onGroceryChanged={grocery.reload}
+                    onFavourite={() => void toggleFavourite()}
+                    onArchive={() => void changeArchiveState()}
+                  />
+                  {archiveError && (
+                    <div role="alert">
+                      <p>{archiveError}</p>
+                      <button type="button" className="btn btn-secondary" onClick={() => {
+                        setArchiveError(null);
+                        recipe.reload();
+                      }}>
+                        Reload recipe
+                      </button>
+                    </div>
+                  )}
                   {grocery.error && (
                     <div role="alert">
                       <p>Unable to check which ingredients are on the Grocery List. {grocery.error}</p>
@@ -190,7 +188,7 @@ function RecipeDetailPage() {
                 <RecipeNutritionSettingsPanel key={details.id} recipeId={details.id} />
 
                 {details.image ? (
-                  <RecipeImage
+                  <RecipeDetailImage
                     recipeName={toTitleCase(details.name)}
                     image={details.image}
                   />
@@ -226,6 +224,7 @@ function RecipeDetailPage() {
           )}
         </section>
       </main>
+      {confirmDialog}
     </>
   );
 }

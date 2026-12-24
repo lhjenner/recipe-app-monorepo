@@ -33,6 +33,16 @@ public sealed class RecipesController(
         return ValidationProblem(ModelState);
     }
 
+    [HttpGet("archived")]
+    [EndpointSummary("List archived recipes")]
+    [ProducesResponseType<RecipeListResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<RecipeListResponse>> GetArchived(
+        CancellationToken cancellationToken)
+    {
+        var response = await recipes.GetArchivedListAsync(cancellationToken);
+        return Ok(response);
+    }
+
     [HttpGet("filter-options")]
     [EndpointSummary("Get recipe filter options")]
     [ProducesResponseType<RecipeFilterOptionsResponse>(StatusCodes.Status200OK)]
@@ -136,6 +146,34 @@ public sealed class RecipesController(
         return Ok(outcome.Response);
     }
 
+    [HttpPut("{id:guid}/archive")]
+    [EndpointSummary("Archive a recipe")]
+    [ProducesResponseType<RecipeArchiveResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<RecipeArchiveResponse>> Archive(
+        Guid id,
+        UpdateRecipeArchiveRequest request,
+        CancellationToken cancellationToken)
+    {
+        var outcome = await recipeWrites.ArchiveAsync(id, request, cancellationToken);
+        return ToArchiveActionResult(outcome);
+    }
+
+    [HttpPut("{id:guid}/restore")]
+    [EndpointSummary("Restore an archived recipe")]
+    [ProducesResponseType<RecipeArchiveResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<RecipeArchiveResponse>> Restore(
+        Guid id,
+        UpdateRecipeArchiveRequest request,
+        CancellationToken cancellationToken)
+    {
+        var outcome = await recipeWrites.RestoreAsync(id, request, cancellationToken);
+        return ToArchiveActionResult(outcome);
+    }
+
     [HttpGet("{id:guid}/nutrition-settings")]
     [EndpointSummary("Get Recipe nutrition settings")]
     [ProducesResponseType<RecipeNutritionSettingsResponse>(StatusCodes.Status200OK)]
@@ -220,5 +258,24 @@ public sealed class RecipesController(
                 outcome.Recipe);
         }
         return Ok(outcome.Recipe);
+    }
+
+    private ActionResult<RecipeArchiveResponse> ToArchiveActionResult(
+        RecipeArchiveOutcome outcome)
+    {
+        if (outcome.StatusCode == StatusCodes.Status404NotFound)
+        {
+            return NotFound();
+        }
+        if (outcome.StatusCode == StatusCodes.Status409Conflict)
+        {
+            return Conflict(new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = outcome.Title,
+                Detail = outcome.Detail
+            });
+        }
+        return Ok(outcome.Response);
     }
 }

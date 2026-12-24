@@ -147,12 +147,14 @@ test('places mobile recipe controls in paired rows without changing desktop layo
     const tags = await page.getByRole('button', { name: 'Tags' }).boundingBox();
     const sort = await page.getByRole('combobox', { name: 'Sort' }).boundingBox();
     const clear = await page.getByRole('button', { name: 'Clear Filters' }).boundingBox();
+    const search = await page.getByRole('searchbox', { name: 'Search recipes' }).boundingBox();
     for (const [left, right] of [[add, favourite], [source, tags], [sort, clear]]) {
       expect(left).not.toBeNull();
       expect(right).not.toBeNull();
       expect(left!.x + left!.width).toBeLessThanOrEqual(right!.x);
       expect(Math.abs((left!.y + left!.height / 2) - (right!.y + right!.height / 2))).toBeLessThan(12);
     }
+    expect(search!.y).toBeGreaterThanOrEqual(add!.y + add!.height);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
 
@@ -177,6 +179,38 @@ test('places mobile recipe controls in paired rows without changing desktop layo
     const desktopFavourite = await page.getByRole('checkbox', { name: 'Favourites only' }).boundingBox();
     expect(desktopFavourite!.y).toBeGreaterThan(desktopAdd!.y + desktopAdd!.height);
     await expect(page.getByRole('group', { name: 'Recipe view' })).toBeVisible();
+  }
+});
+
+test('places Add Recipe, search and view toggle together on desktop in both views', async ({ page }) => {
+  await mockRecipeApi(page);
+  await page.goto('/recipes?search=tofu');
+
+  for (const width of [701, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const view of ['List', 'Grid']) {
+      await page.getByRole('button', { name: view, exact: true }).click();
+      const add = page.getByRole('main').getByRole('link', { name: 'Add Recipe' });
+      const search = page.getByRole('searchbox', { name: 'Search recipes' });
+      await expect(add).toHaveAttribute('href', '/recipes/new');
+      await expect(search).toHaveValue('tofu');
+      await expect(search).toHaveAttribute('aria-describedby', 'recipe-search-help');
+      const toggle = page.getByRole('group', { name: 'Recipe view' });
+      const [addBox, searchBox, toggleBox] = await Promise.all([
+        add.boundingBox(), search.boundingBox(), toggle.boundingBox(),
+      ]);
+      const addGap = searchBox!.x - (addBox!.x + addBox!.width);
+      const toggleGap = toggleBox!.x - (searchBox!.x + searchBox!.width);
+      expect(addGap).toBeGreaterThanOrEqual(0);
+      expect(addGap).toBeLessThanOrEqual(24);
+      expect(toggleGap).toBeGreaterThanOrEqual(0);
+      expect(toggleGap).toBeLessThanOrEqual(24);
+      expect(Math.abs(addBox!.y + addBox!.height / 2 - searchBox!.y - searchBox!.height / 2))
+        .toBeLessThan(4);
+      expect(Math.abs(toggleBox!.y + toggleBox!.height / 2 - searchBox!.y - searchBox!.height / 2))
+        .toBeLessThan(4);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
   }
 });
 
@@ -286,10 +320,11 @@ test('lays out summaries and provides a checkbox tags dropdown and inline view s
   await expect(page.getByRole('checkbox', { name: 'Quick' })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Dinner' })).toBeChecked();
   await page.keyboard.press('Escape');
-  const clearBox = await page.getByRole('button', { name: 'Clear Filters' }).boundingBox();
-  const gridBox = await page.getByRole('button', { name: 'Grid' }).boundingBox();
-  expect(gridBox!.x).toBeGreaterThan(clearBox!.x);
-  expect(Math.abs(gridBox!.y - clearBox!.y)).toBeLessThan(8);
+  const searchBox = await page.getByRole('searchbox', { name: 'Search recipes' }).boundingBox();
+  const viewBox = await page.getByRole('group', { name: 'Recipe view' }).boundingBox();
+  expect(viewBox!.x).toBeGreaterThanOrEqual(searchBox!.x + searchBox!.width);
+  expect(Math.abs(viewBox!.y + viewBox!.height / 2 - searchBox!.y - searchBox!.height / 2))
+    .toBeLessThan(4);
 
   await page.getByRole('button', { name: 'Grid' }).click();
   const cards = page.getByRole('article');
