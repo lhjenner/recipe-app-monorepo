@@ -8,6 +8,7 @@ import ResetPasswordPage from '../features/auth/pages/ResetPasswordPage';
 import RegistrationPage from '../features/auth/pages/RegistrationPage';
 import HomePage from './pages/HomePage';
 import NotFoundPage from './pages/NotFoundPage';
+import RouteErrorPage from './pages/RouteErrorPage';
 import { navigationItems } from './navigation';
 import StubPage from './pages/StubPage';
 import ProtectedRoute from './routes/ProtectedRoute';
@@ -27,7 +28,11 @@ function App() {
   return <RouterProvider router={router} />;
 }
 
-const router = createBrowserRouter([{ path: '*', element: <ApplicationRoutes /> }]);
+const router = createBrowserRouter([{
+  path: '*',
+  element: <ApplicationRoutes />,
+  errorElement: <RouteErrorPage />,
+}]);
 
 function ApplicationRoutes() {
   const [user, setUser] = useState<UserDto | null>(null);

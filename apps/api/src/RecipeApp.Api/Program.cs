@@ -53,6 +53,7 @@ builder.Services.AddScoped<IIngredientReadService, IngredientReadService>();
 builder.Services.AddScoped<IIngredientWriteService, IngredientWriteService>();
 builder.Services.AddScoped<IRecipeReadService, RecipeReadService>();
 builder.Services.AddScoped<IRecipeWriteService, RecipeWriteService>();
+builder.Services.AddScoped<IRecipeImageWriteService, RecipeImageWriteService>();
 builder.Services.AddScoped<IRecipeNutritionSettingsService, RecipeNutritionSettingsService>();
 builder.Services.AddScoped<IGroceryReadService, GroceryReadService>();
 builder.Services.AddScoped<GroceryRecipePreviewService>();

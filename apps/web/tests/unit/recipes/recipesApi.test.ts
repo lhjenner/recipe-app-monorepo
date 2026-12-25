@@ -6,8 +6,10 @@ import {
   getRecipeEdit,
   getRecipeImage,
   getRecipeList,
+  deleteRecipeImage,
   RecipeApiError,
   setRecipeFavourite,
+  uploadRecipeImage,
   updateRecipe,
 } from '../../../src/features/recipes/services/recipesApi';
 import {
@@ -386,6 +388,46 @@ test('updates Recipe nutrition settings with version tokens and field errors', a
       status: 400,
       fieldErrors: { 'Lines[0].Reason': ['A reason is required.'] },
     });
+});
+
+test('uploads and removes a recipe photo with the concurrency version', async () => {
+  const writeResponse = {
+    id: recipeId,
+    url: `/api/recipes/${recipeId}/image`,
+    width: 640,
+    height: 480,
+    sha256: 'a'.repeat(64),
+    version: 8,
+  };
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify(writeResponse), { status: 200 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify({
+      ...writeResponse,
+      width: 0,
+      height: 0,
+      sha256: '',
+    }), { status: 200 }));
+  vi.stubGlobal('fetch', fetchMock);
+
+  await expect(uploadRecipeImage(recipeId, 7, new Blob(['photo'], { type: 'image/jpeg' })))
+    .resolves.toMatchObject({ version: 8, width: 640 });
+  await expect(deleteRecipeImage(recipeId, 8))
+    .resolves.toMatchObject({ version: 8, width: 0 });
+
+  expect(fetchMock).toHaveBeenNthCalledWith(
+    1,
+    `/api/recipes/${recipeId}/image`,
+    expect.objectContaining({ method: 'PUT', credentials: 'same-origin', body: expect.any(FormData) }),
+  );
+  expect(fetchMock).toHaveBeenNthCalledWith(
+    2,
+    `/api/recipes/${recipeId}/image`,
+    expect.objectContaining({
+      method: 'DELETE',
+      credentials: 'same-origin',
+      body: JSON.stringify({ version: 8 }),
+    }),
+  );
 });
 
 test('loads only a same-origin private image endpoint and returns its binary response', async () => {

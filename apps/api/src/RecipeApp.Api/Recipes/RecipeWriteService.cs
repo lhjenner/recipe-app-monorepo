@@ -313,6 +313,7 @@ public sealed class RecipeWriteService(
             .Include(recipe => recipe.Tags)
             .Include(recipe => recipe.Steps)
                 .ThenInclude(step => step.Items)
+            .Include(recipe => recipe.Image)
             .SingleOrDefaultAsync(cancellationToken);
 
     private async Task<Dictionary<string, string[]>> ValidateIngredientReferencesAsync(
@@ -767,6 +768,7 @@ public sealed class RecipeWriteService(
             recipe.CookTimeText,
             recipe.DateAddedAtUtc,
             recipe.IsArchived,
+            recipe.Image is not null,
             recipe.Version,
             recipe.Tags
                 .OrderBy(tag => tag.Position)

@@ -23,6 +23,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<RecipeNutritionResolution> RecipeNutritionResolutions => Set<RecipeNutritionResolution>();
     public DbSet<RecipeTag> RecipeTags => Set<RecipeTag>();
     public DbSet<RecipeImage> RecipeImages => Set<RecipeImage>();
+    public DbSet<RecipeImageCleanupRecord> RecipeImageCleanupRecords => Set<RecipeImageCleanupRecord>();
     public DbSet<RecipeImportProvenance> RecipeImportProvenance => Set<RecipeImportProvenance>();
     public DbSet<GroceryList> GroceryLists => Set<GroceryList>();
     public DbSet<GroceryItem> GroceryItems => Set<GroceryItem>();

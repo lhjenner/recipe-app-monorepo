@@ -95,6 +95,7 @@ public sealed record RecipeEditResponse(
     string? CookTimeText,
     DateTime? DateAddedAtUtc,
     bool IsArchived,
+    bool HasImage,
     uint Version,
     IReadOnlyList<RecipeEditTagResponse> Tags,
     IReadOnlyList<RecipeEditStepResponse> Steps);
