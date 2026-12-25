@@ -8,9 +8,7 @@ namespace RecipeApp.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/recipes/{id:guid}/image")]
-public sealed class RecipeImagesController(
-    IRecipeImageReadService images,
-    IRecipeImageWriteService imageWrites) : ControllerBase
+public sealed class RecipeImagesController(IRecipeImageReadService images) : ControllerBase
 {
     /// <summary>Returns the current owner's active recipe image from private storage.</summary>
     [HttpGet]
@@ -45,6 +43,7 @@ public sealed class RecipeImagesController(
         Guid id,
         [FromForm] uint version,
         [FromForm] IFormFile file,
+        [FromServices] IRecipeImageWriteService imageWrites,
         CancellationToken cancellationToken)
     {
         var outcome = await imageWrites.UploadAsync(id, version, file, cancellationToken);
@@ -59,6 +58,7 @@ public sealed class RecipeImagesController(
     public async Task<IActionResult> Delete(
         Guid id,
         [FromBody] UpdateRecipeImageRequest request,
+        [FromServices] IRecipeImageWriteService imageWrites,
         CancellationToken cancellationToken)
     {
         var outcome = await imageWrites.DeleteAsync(id, request.Version, cancellationToken);

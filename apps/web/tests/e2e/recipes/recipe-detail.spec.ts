@@ -334,16 +334,7 @@ test.describe('photo interaction on touch screens', () => {
     });
     await expect.poll(async () => (await selection.boundingBox())!.width).toBeLessThan(moved!.width - 20);
     await expect(dialog.locator('.ReactCrop')).not.toHaveClass(/ReactCrop--active/);
-    const cancel = dialog.getByRole('button', { name: 'Cancel' });
-    await cancel.scrollIntoViewIfNeeded();
-    const cancelBox = await cancel.boundingBox();
-    expect(cancelBox).not.toBeNull();
-    await client.send('Input.synthesizeTapGesture', {
-      x: cancelBox!.x + cancelBox!.width / 2,
-      y: cancelBox!.y + cancelBox!.height / 2,
-      duration: 250,
-      gestureSourceType: 'touch',
-    });
+    await dialog.getByRole('button', { name: 'Cancel' }).tap();
     await expect(dialog).toHaveCount(0);
     await client.detach();
   });
