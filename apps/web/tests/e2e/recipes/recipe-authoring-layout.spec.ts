@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mockAuthApi } from '../support/mockAuthApi.ts';
 import { ingredient, type IngredientSummary } from '../support/mockIngredientListApi.ts';
+import { syntheticPngBytes } from '../support/mockRecipeApi.ts';
 
 async function setupEditor(page: Page, ingredients: IngredientSummary[] = []) {
   await mockAuthApi(page, { hasSession: true });
@@ -13,6 +14,129 @@ async function setupEditor(page: Page, ingredients: IngredientSummary[] = []) {
   await page.goto('/recipes/new');
   await expect(page.getByRole('heading', { name: 'Add Recipe' })).toBeVisible();
 }
+
+test('shows the photo placeholder beside editor fields on desktop and below them on mobile', async ({ page }) => {
+  await setupEditor(page);
+  for (const width of [701, 1280, 320, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    const fields = await page.locator('.recipe-authoring-grid').boundingBox();
+    const photo = await page.getByRole('button', { name: 'Add photo' }).boundingBox();
+    expect(fields && photo).toBeTruthy();
+    await expect(page.getByRole('img', { name: 'No recipe image' })).toBeVisible();
+    if (width > 700) {
+      expect(photo!.x).toBeGreaterThanOrEqual(fields!.x + fields!.width);
+      expect(photo!.y).toBeCloseTo(fields!.y, 1);
+      expect(photo!.width).toBeCloseTo(200, 1);
+    } else {
+      await expect.poll(async () => {
+        const currentFields = await page.locator('.recipe-authoring-grid').boundingBox();
+        const currentPhoto = await page.getByRole('button', { name: 'Add photo' }).boundingBox();
+        return currentFields !== null && currentPhoto !== null
+          && currentPhoto.y >= currentFields.y + currentFields.height;
+      }).toBe(true);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
+
+test('previews a staged photo and returns to the placeholder when it is removed', async ({ page }) => {
+  let writes = 0;
+  await page.route('**/api/recipes/*/image', async (route) => {
+    if (route.request().method() !== 'GET') writes++;
+    await route.fulfill({ status: 200, contentType: 'image/png', body: syntheticPngBytes });
+  });
+  await setupEditor(page);
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Add photo' }).click();
+  await (await chooser).setFiles({ name: 'photo.png', mimeType: 'image/png', buffer: syntheticPngBytes });
+  await page.getByRole('button', { name: 'Use cropped photo' }).click();
+  await expect(page.getByRole('img', { name: 'recipe recipe' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Replace photo' })).toBeVisible();
+  await page.getByRole('button', { name: 'Replace photo' }).hover();
+  await page.getByRole('button', { name: 'Remove photo' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove photo' }).click();
+  await expect(page.getByRole('img', { name: 'No recipe image' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add photo' })).toBeVisible();
+  expect(writes).toBe(0);
+});
+
+test('shows the saved photo in edit and stages removal without changing storage', async ({ page }) => {
+  const recipeId = '019a0000-0000-7000-8000-000000000001';
+  let writes = 0;
+  let imageAvailable = false;
+  await page.route(`**/api/recipes/${recipeId}/edit`, (route) => route.fulfill({ json: {
+    id: recipeId, name: 'Soup', sourceText: null, sourceUrl: null, hasImage: true,
+    servingsText: null, prepTimeText: null, cookTimeText: null,
+    dateAddedAtUtc: null, version: 1, tags: [], steps: [],
+  } }));
+  await page.route(`**/api/recipes/${recipeId}/image`, async (route) => {
+    if (route.request().method() !== 'GET') writes++;
+    else if (!imageAvailable) {
+      await route.fulfill({ status: 500, json: { title: 'Image unavailable' } });
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: 'image/png', body: syntheticPngBytes });
+  });
+  await setupEditor(page);
+  await page.goto(`/recipes/${recipeId}/edit`);
+  await expect(page.getByRole('alert').getByText(/Recipe image unavailable/)).toBeVisible();
+  imageAvailable = true;
+  await page.getByRole('button', { name: 'Retry image' }).click();
+  await expect(page.getByRole('img', { name: 'Soup recipe' })).toBeVisible();
+  await page.getByRole('button', { name: 'Replace photo' }).hover();
+  await page.getByRole('button', { name: 'Remove photo' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove photo' }).click();
+  await expect(page.getByRole('img', { name: 'No recipe image' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove photo' })).toHaveCount(0);
+  expect(writes).toBe(0);
+});
+
+test('refreshes the saved photo after replacing it and keeps the new version for subsequent saves', async ({ page }) => {
+  const recipeId = '019a0000-0000-7000-8000-000000000001';
+  const edit = {
+    id: recipeId, name: 'Soup', sourceText: null, sourceUrl: null, hasImage: true,
+    servingsText: null, prepTimeText: null, cookTimeText: null,
+    dateAddedAtUtc: null, version: 1, tags: [], steps: [],
+  };
+  const versions: number[] = [];
+  let reads = 0;
+  let uploads = 0;
+  await page.route(`**/api/recipes/${recipeId}/edit`, (route) => route.fulfill({ json: edit }));
+  await page.route(`**/api/recipes/${recipeId}`, async (route) => {
+    versions.push(route.request().postDataJSON().version);
+    await route.fulfill({ json: { ...edit, version: versions.length === 1 ? 2 : 4 } });
+  });
+  await page.route(`**/api/recipes/${recipeId}/image`, async (route) => {
+    if (route.request().method() === 'PUT') {
+      uploads++;
+      await route.fulfill({ json: {
+        id: recipeId, url: `/api/recipes/${recipeId}/image`,
+        width: 1, height: 1, sha256: 'b'.repeat(64), version: 3,
+      } });
+    } else {
+      reads++;
+      await route.fulfill({ status: 200, contentType: 'image/png', body: syntheticPngBytes });
+    }
+  });
+  await setupEditor(page);
+  await page.goto(`/recipes/${recipeId}/edit`);
+  await expect(page.getByRole('img', { name: 'Soup recipe' })).toBeVisible();
+  const initialReads = reads;
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Replace photo' }).click();
+  await (await chooser).setFiles({ name: 'photo.png', mimeType: 'image/png', buffer: syntheticPngBytes });
+  await page.getByRole('button', { name: 'Use cropped photo' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Photo prepared' })).toBeVisible();
+  expect(uploads).toBe(0);
+  await page.getByRole('button', { name: 'Save and continue editing' }).click();
+  await expect.poll(() => uploads).toBe(1);
+  await expect.poll(() => reads).toBeGreaterThan(initialReads);
+  await expect(page.getByRole('img', { name: 'Soup recipe' })).toBeVisible();
+  await page.getByRole('button', { name: 'Save and continue editing' }).click();
+  await expect.poll(() => versions.length).toBe(2);
+  expect(versions).toEqual([1, 3]);
+  expect(uploads).toBe(1);
+});
 
 async function setupIngredientMaintenanceLookups(page: Page) {
   await page.route('**/api/supermarkets', (route) => route.fulfill({ json: [] }));
@@ -202,7 +326,7 @@ test('Steps container fills the form width on desktop and mobile', async ({ page
     const form = await page.locator('.recipe-authoring form').boundingBox();
     const steps = await page.getByRole('group', { name: 'Steps', exact: true }).boundingBox();
     const step = await page.locator('.recipe-authoring-step').first().boundingBox();
-    const fields = await page.locator('.recipe-authoring-grid').boundingBox();
+    const fields = await page.locator('.recipe-authoring-overview').boundingBox();
     expect(form).not.toBeNull();
     expect(steps).not.toBeNull();
     expect(step).not.toBeNull();
@@ -1062,12 +1186,15 @@ test('arranges desktop and mobile controls on the requested rows', async ({ page
       await expect(page.getByLabel(label, { exact: true })).toBeFocused();
     }
   };
-  const desktopRows = [
+  const wideDesktopRows = [
     ['Recipe name', 'Servings', 'Prep time', 'Cook time'],
     ['Recipe tag', 'Source', 'Source URL'],
   ];
-  for (const width of [701, 1280, 1920]) {
+  for (const width of [701, 900, 1100, 1101, 1280, 1920]) {
     await page.setViewportSize({ width, height: 900 });
+    const desktopRows = width <= 1100
+      ? [['Recipe name'], ['Servings', 'Prep time', 'Cook time'], ['Recipe tag', 'Source', 'Source URL']]
+      : wideDesktopRows;
     for (const row of desktopRows) {
       const bounds = await Promise.all(row.map(box));
       for (let index = 1; index < bounds.length; index++) {

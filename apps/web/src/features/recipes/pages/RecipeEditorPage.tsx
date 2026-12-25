@@ -15,14 +15,18 @@ import {
   type RecipeIngredientReturnTarget,
 } from '../../../shared/utils/recipeIngredientReturn';
 import AutoExpandingInstructions from '../components/AutoExpandingInstructions';
+import RecipePhotoManager from '../components/RecipePhotoManager';
+import RecipeEditorPhoto from '../components/RecipeEditorPhoto';
 import RecipeItemActions from '../components/RecipeItemActions';
 import { useRecipePointerDrag } from '../hooks/useRecipePointerDrag';
 import { getRecipeDropTarget, useRecipeDropFeedback, type RecipeDrag, type RecipeDropTarget } from '../hooks/useRecipeDropFeedback';
 import { moveItem, moveItemToStep, reorderSteps } from '../recipeAuthoringOrdering';
 import {
   createRecipe,
+  deleteRecipeImage,
   getRecipeAuthoringOptions,
   getRecipeEdit,
+  uploadRecipeImage,
   updateRecipe,
   type RecipeEdit,
   type RecipeStepItemKind,
@@ -159,6 +163,9 @@ function RecipeEditorPage() {
   const [emptyStepReview, setEmptyStepReview] = useState(false);
   const [saveOnLeave, setSaveOnLeave] = useState(false);
   const [recoveryOffer, setRecoveryOffer] = useState<{ form: EditorForm; pendingTag: string } | null>(null);
+  const [pendingPhoto, setPendingPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const [photoRemoved, setPhotoRemoved] = useState(false);
+  const [hasImage, setHasImage] = useState(false);
   const [draftReturnTo, setDraftReturnTo] = useState('/recipes');
   const [dragging, setDragging] = useState<RecipeDrag | null>(null);
   const { target: dropTarget, completed: dropComplete, updateTarget, setCompleted } = useRecipeDropFeedback();
@@ -169,9 +176,16 @@ function RecipeEditorPage() {
   const addReturnTo = originState ?? draftReturnTo;
   const ingredientReturnResult = getRecipeIngredientReturnResult(location.state);
 
+  useEffect(() => () => {
+    if (pendingPhoto) URL.revokeObjectURL(pendingPhoto.url);
+  }, [pendingPhoto]);
+
   const dirty = useMemo(
-    () => JSON.stringify(form) !== JSON.stringify(baseline) || Boolean(pendingTag.trim()),
-    [form, baseline, pendingTag],
+    () => JSON.stringify(form) !== JSON.stringify(baseline)
+      || Boolean(pendingTag.trim())
+      || pendingPhoto !== null
+      || photoRemoved,
+    [form, baseline, pendingTag, pendingPhoto, photoRemoved],
   );
 
   const blocker = useBlocker(
@@ -208,6 +222,7 @@ function RecipeEditorPage() {
         const next = edit ? fromEdit(edit) : blankForm();
         setBaseline(next);
         setForm(next);
+        setHasImage(edit?.hasImage ?? false);
 
         const stored = sessionStorage.getItem(draftKey);
         if (stored) {
@@ -625,13 +640,41 @@ function RecipeEditorPage() {
       const saved = isEdit && id
         ? await updateRecipe(id, request)
         : await createRecipe(request);
+      let savedVersion = saved.version;
+      if (pendingPhoto) {
+        try {
+          const imageResult = await uploadRecipeImage(saved.id, saved.version, pendingPhoto.blob);
+          setPendingPhoto(null);
+          setPhotoRemoved(false);
+          setHasImage(true);
+          savedVersion = imageResult.version;
+        } catch (error) {
+          setSaveError(error instanceof Error
+            ? error.message
+            : 'The recipe was saved, but the photo could not be saved.');
+          return;
+        }
+      } else if (photoRemoved) {
+        try {
+          const imageResult = await deleteRecipeImage(saved.id, saved.version);
+          setPhotoRemoved(false);
+          setHasImage(false);
+          savedVersion = imageResult.version;
+        } catch (error) {
+          setSaveError(error instanceof Error
+            ? error.message
+            : 'The recipe was saved, but the photo could not be removed.');
+          return;
+        }
+      }
       const savedSource = saved.sourceText;
       if (savedSource && !sourceOptions.some((source) => source.name === savedSource)) {
         setSourceOptions((current) => [...current, { id: savedSource, name: savedSource }]);
       }
       sessionStorage.removeItem(draftKey);
-      setForm(fromEdit(saved));
-      setBaseline(fromEdit(saved));
+      const savedForm = { ...fromEdit(saved), version: savedVersion };
+      setForm(savedForm);
+      setBaseline(savedForm);
       setPendingTag('');
       setEmptyStepReview(false);
       setSaveOnLeave(false);
@@ -903,8 +946,32 @@ function RecipeEditorPage() {
                 </div>
               )}
 
-              <div className="recipe-authoring-grid">
-                {metadataOrder.map((field) => metadataFields[field])}
+              <div className="recipe-authoring-overview">
+                <div className="recipe-authoring-grid">
+                  {metadataOrder.map((field) => metadataFields[field])}
+                </div>
+                <RecipePhotoManager
+                  hasPhoto={pendingPhoto !== null || (hasImage && !photoRemoved)}
+                  recipeName={form.name.trim() || 'recipe'}
+                  busy={isSaving}
+                  image={<RecipeEditorPhoto
+                    pendingPhotoUrl={pendingPhoto?.url ?? null}
+                    savedId={hasImage && !photoRemoved ? id ?? null : null}
+                    recipeName={form.name.trim() || 'recipe'}
+                  />}
+                  onUpload={(file) => {
+                    setPendingPhoto({ blob: file, url: URL.createObjectURL(file) });
+                    setPhotoRemoved(false);
+                    setAnnouncement('Photo prepared. Save the recipe to commit it.');
+                  }}
+                  onRemove={() => {
+                    setPendingPhoto(null);
+                    setPhotoRemoved(hasImage);
+                    setAnnouncement(hasImage
+                      ? 'Photo removal prepared. Save the recipe to commit it.'
+                      : 'Photo removal prepared.');
+                  }}
+                />
               </div>
 
               <fieldset className="recipe-authoring-steps">

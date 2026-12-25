@@ -3,7 +3,14 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import PageTitle from '../../../shared/components/PageTitle';
 import { useRecipe } from '../hooks/useRecipeData';
 import { readListSearch } from '../../ingredients/models/ingredientListLocation';
-import { archiveRecipe, isRecipeId, restoreRecipe, setRecipeFavourite } from '../services/recipesApi';
+import {
+  archiveRecipe,
+  deleteRecipeImage,
+  isRecipeId,
+  restoreRecipe,
+  setRecipeFavourite,
+  uploadRecipeImage,
+} from '../services/recipesApi';
 import { toTitleCase } from '../../../shared/utils/titleCase';
 import { useConfirmDialog } from '../../../shared/hooks/useConfirmDialog';
 import { useIsMobile } from '../../../shared/hooks/useIsMobile';
@@ -15,6 +22,7 @@ import RecipeNutritionSettingsPanel from '../components/RecipeNutritionSettingsP
 import RecipeImagePlaceholder from '../components/RecipeImagePlaceholder';
 import RecipeDetailImage from '../components/RecipeDetailImage';
 import RecipeDetailActions from '../components/RecipeDetailActions';
+import RecipePhotoManager from '../components/RecipePhotoManager';
 
 function RecipeDetailPage() {
   const { id } = useParams();
@@ -37,6 +45,8 @@ function RecipeDetailPage() {
   } | null>(null);
   const [isArchiveSaving, setIsArchiveSaving] = useState(false);
   const [archiveError, setArchiveError] = useState<string | null>(null);
+  const [photoSaving, setPhotoSaving] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const { confirm, confirmDialog } = useConfirmDialog();
   const currentState = updatedState !== null && details !== null
     && updatedState.id === details.id
@@ -88,6 +98,34 @@ function RecipeDetailPage() {
       setArchiveError(error instanceof Error ? error.message : 'Unable to change recipe archive state.');
     } finally {
       setIsArchiveSaving(false);
+    }
+  }
+
+  async function uploadPhoto(file: Blob) {
+    if (!details || photoSaving) return;
+    setPhotoSaving(true);
+    setPhotoError(null);
+    try {
+      await uploadRecipeImage(details.id, currentState!.version, file);
+      recipe.reload();
+    } catch (error) {
+      setPhotoError(error instanceof Error ? error.message : 'Unable to save the recipe photo.');
+    } finally {
+      setPhotoSaving(false);
+    }
+  }
+
+  async function removePhoto() {
+    if (!details || photoSaving) return;
+    setPhotoSaving(true);
+    setPhotoError(null);
+    try {
+      await deleteRecipeImage(details.id, currentState!.version);
+      recipe.reload();
+    } catch (error) {
+      setPhotoError(error instanceof Error ? error.message : 'Unable to remove the recipe photo.');
+    } finally {
+      setPhotoSaving(false);
     }
   }
 
@@ -187,14 +225,30 @@ function RecipeDetailPage() {
                 <RecipeMetadata recipe={details} />
                 <RecipeNutritionSettingsPanel key={details.id} recipeId={details.id} />
 
-                {details.image ? (
-                  <RecipeDetailImage
-                    recipeName={toTitleCase(details.name)}
-                    image={details.image}
-                  />
-                ) : (
-                  <div className="recipe-image-frame" style={{ aspectRatio: '5 / 4' }}>
-                    <RecipeImagePlaceholder />
+                <RecipePhotoManager
+                  hasPhoto={details.image !== null}
+                  recipeName={toTitleCase(details.name)}
+                  busy={photoSaving}
+                  onUpload={(file) => void uploadPhoto(file)}
+                  onRemove={() => void removePhoto()}
+                  image={details.image ? (
+                    <RecipeDetailImage
+                      recipeName={toTitleCase(details.name)}
+                      image={details.image}
+                    />
+                  ) : (
+                    <div className="recipe-image-frame" style={{ aspectRatio: '5 / 4' }}>
+                      <RecipeImagePlaceholder />
+                    </div>
+                  )}
+                />
+                {photoError && (
+                  <div className="recipe-detail-error" role="alert">
+                    <p>{photoError}</p>
+                    <button className="btn btn-secondary" type="button" onClick={() => {
+                      setPhotoError(null);
+                      recipe.reload();
+                    }}>Reload recipe</button>
                   </div>
                 )}
               </div>

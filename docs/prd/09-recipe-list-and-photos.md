@@ -81,10 +81,10 @@ Provide a desktop list/grid choice, a mobile grid, richer recipe summaries, filt
 
 ### Photos
 
-16. Each recipe has at most one photo. Photo management is available on Recipe Add, Edit, and View.
-17. Desktop users select a file; mobile users can select a file or use the camera. Provide a freely adjustable rectangular crop, not rotation. Removing a photo requires confirmation; replacing one does not require an additional confirmation beyond its cancellable selection/crop dialog.
+16. Each recipe has at most one photo. Photo management is available on Recipe Add, Edit, and View. On Recipe View, activating the photo or placeholder opens photo selection; hover or keyboard focus dims either and reveals replace and removal icons for an existing photo or an add icon for a placeholder. The icons remain visible on touch devices.
+17. Desktop users select a file; mobile users can select a file or use the camera. Provide a freely adjustable rectangular crop over the photo, with movable and resizable handles usable by mouse, touch, or keyboard; do not provide rotation. Removing a photo requires confirmation; replacing one does not require an additional confirmation beyond its cancellable selection/crop dialog.
 18. Accept JPEG, PNG, and WebP files up to 15 MB. Investigate HEIC support for phone photos; HEIC is not a confirmed supported format until feasibility is established.
-19. On Add/Edit, photo changes take effect when the recipe form is saved; cancelling leaves the saved recipe and photo unchanged. On Recipe View, a photo action can save immediately.
+19. On Add/Edit, show the current or staged photo (or placeholder) beside the recipe fields on desktop and below them on mobile. Photo changes take effect when the recipe form is saved; cancelling leaves the saved recipe and photo unchanged. On Recipe View, a photo action can save immediately.
 20. Continue using Neon private object storage. When a photo is replaced or removed, delete the old photo from storage as well as removing or updating its database association; do not merely hide it in the UI.
 
 ## 6. Implementation Recommendations

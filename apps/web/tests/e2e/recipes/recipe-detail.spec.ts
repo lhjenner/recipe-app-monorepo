@@ -12,6 +12,374 @@ test.beforeEach(async ({ page }) => {
   await mockAuthApi(page, { hasSession: true });
 });
 
+for (const hasPhoto of [false, true]) {
+  test(`photo interaction: clicking the recipe ${hasPhoto ? 'photo' : 'placeholder'} opens photo selection`, async ({ page }) => {
+    await mockRecipeApi(page, {
+      details: { [recipeId]: { ...recipeDetail, image: hasPhoto ? recipeDetail.image : null } },
+    });
+    await page.goto(`/recipes/${recipeId}`);
+    const frame = page.locator('.recipe-image-frame');
+    await expect(frame).toBeVisible();
+    const bounds = await frame.boundingBox();
+    expect(bounds).not.toBeNull();
+    const chooserPromise = page.waitForEvent('filechooser', { timeout: 5_000 });
+    await page.mouse.click(bounds!.x + bounds!.width / 2, bounds!.y + bounds!.height / 2);
+    const chooser = await chooserPromise;
+    await chooser.setFiles({ name: 'synthetic.png', mimeType: 'image/png', buffer: syntheticPngBytes });
+    await expect(page.getByRole('dialog', { name: 'Crop recipe photo' })).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Crop recipe photo' })).toHaveCount(0);
+  });
+
+  test(`photo interaction: saving a crop ${hasPhoto ? 'replaces' : 'adds'} the photo`, async ({ page }) => {
+    let uploads = 0;
+    const details = { [recipeId]: { ...recipeDetail, image: hasPhoto ? recipeDetail.image : null } };
+    await mockRecipeApi(page, {
+      details,
+      imageResponse: async (route) => {
+        if (route.request().method() === 'PUT') {
+          uploads++;
+          expect(route.request().headers()['content-type']).toContain('multipart/form-data');
+          expect(route.request().postData()).toContain('name="version"\r\n\r\n7');
+          details[recipeId] = {
+            ...details[recipeId]!,
+            image: { ...recipeDetail.image!, sha256: 'b'.repeat(64) },
+            version: 8,
+          };
+          await route.fulfill({ json: {
+            id: recipeId, url: `/api/recipes/${recipeId}/image`,
+            width: 1, height: 1, sha256: 'b'.repeat(64), version: 8,
+          } });
+        } else {
+          await route.fulfill({ status: 200, contentType: 'image/png', body: syntheticPngBytes });
+        }
+      },
+    });
+    await page.goto(`/recipes/${recipeId}`);
+    const chooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: hasPhoto ? 'Replace photo' : 'Add photo' }).click();
+    const chooser = await chooserPromise;
+    await chooser.setFiles({ name: 'synthetic.png', mimeType: 'image/png', buffer: syntheticPngBytes });
+    await page.getByRole('button', { name: 'Use cropped photo' }).click();
+    await expect.poll(() => uploads).toBe(1);
+    await expect(page.getByRole('img', { name: 'Tofu Bowl recipe' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Crop recipe photo' })).toHaveCount(0);
+  });
+}
+
+test('photo interaction: placeholder reveals an add icon on hover and keyboard focus', async ({ page }) => {
+  await mockRecipeApi(page, {
+    details: { [recipeId]: { ...recipeDetail, image: null } },
+  });
+  await page.goto(`/recipes/${recipeId}`);
+  const add = page.getByRole('button', { name: 'Add photo' });
+  const icon = add.locator('svg');
+  await expect(icon).toHaveClass(/lucide-image-plus/);
+  await expect(icon).toHaveCSS('opacity', '0');
+  await add.hover();
+  await expect(add).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.4)');
+  await expect(icon).toHaveCSS('opacity', '1');
+  await expect(page.getByRole('button', { name: 'Remove photo' })).toHaveCount(0);
+  await page.mouse.move(0, 0);
+  await add.focus();
+  await expect(add).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.4)');
+  await expect(icon).toHaveCSS('opacity', '1');
+  const addBox = await add.boundingBox();
+  expect(addBox).not.toBeNull();
+  const chooserPromise = page.waitForEvent('filechooser');
+  await add.click({ position: { x: addBox!.width - 28, y: 28 } });
+  await (await chooserPromise).setFiles({ name: 'synthetic.png', mimeType: 'image/png', buffer: syntheticPngBytes });
+  await expect(page.getByRole('dialog', { name: 'Crop recipe photo' })).toBeVisible();
+});
+
+test('photo interaction: reveals a replace icon at the top left and opens photo selection', async ({ page }) => {
+  await mockRecipeApi(page);
+  await page.goto(`/recipes/${recipeId}`);
+  const replace = page.getByRole('button', { name: 'Replace photo' });
+  const icon = replace.locator('svg');
+  await expect(icon).toHaveCSS('opacity', '0');
+  await replace.hover();
+  await expect(icon).toHaveCSS('opacity', '1');
+  await expect(icon).toHaveCSS('left', '8px');
+  await expect(icon).toHaveCSS('top', '8px');
+  await expect(page.getByRole('button', { name: 'Remove photo' })).toHaveCSS('opacity', '1');
+  const chooserPromise = page.waitForEvent('filechooser');
+  await replace.click({ position: { x: 28, y: 28 } });
+  await (await chooserPromise).setFiles({ name: 'synthetic.png', mimeType: 'image/png', buffer: syntheticPngBytes });
+  await expect(page.getByRole('dialog', { name: 'Crop recipe photo' })).toBeVisible();
+});
+
+test('photo interaction: reveals removal on hover and only removes after confirmation', async ({ page }) => {
+  let deletes = 0;
+  const details = { [recipeId]: { ...recipeDetail } };
+  await mockRecipeApi(page, {
+    details,
+    imageResponse: async (route) => {
+      if (route.request().method() === 'DELETE') {
+        deletes++;
+        details[recipeId] = { ...details[recipeId]!, image: null, version: 8 };
+        await route.fulfill({ json: {
+          id: recipeId, url: `/api/recipes/${recipeId}/image`, width: 0, height: 0, sha256: '', version: 8,
+        } });
+      } else {
+        await route.fulfill({ status: 200, contentType: 'image/png', body: syntheticPngBytes });
+      }
+    },
+  });
+  await page.goto(`/recipes/${recipeId}`);
+  await expect(page.getByRole('img', { name: 'Tofu Bowl recipe' })).toBeVisible();
+  const replace = page.getByRole('button', { name: 'Replace photo' });
+  await replace.hover();
+  const remove = page.getByRole('button', { name: 'Remove photo' });
+  await expect(remove).toBeVisible();
+  await expect(replace).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.4)');
+  await remove.click();
+  const dialog = page.getByRole('dialog', { name: 'Remove photo for Tofu Bowl?' });
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  expect(deletes).toBe(0);
+  await replace.hover();
+  await remove.click();
+  await dialog.getByRole('button', { name: 'Remove photo' }).click();
+  await expect(page.getByRole('img', { name: 'No recipe image' })).toBeVisible();
+  expect(deletes).toBe(1);
+});
+
+test('photo interaction: dragging and resizing selects the area saved in the cropped photo', async ({ page }) => {
+  let uploaded = false;
+  await mockRecipeApi(page, {
+    imageResponse: async (route) => {
+      if (route.request().method() === 'PUT') {
+        uploaded = true;
+        await route.fulfill({ json: {
+          id: recipeId, url: `/api/recipes/${recipeId}/image`,
+          width: 200, height: 100, sha256: 'b'.repeat(64), version: 8,
+        } });
+      } else {
+        await route.fulfill({ status: 200, contentType: 'image/png', body: syntheticPngBytes });
+      }
+    },
+  });
+  await page.goto(`/recipes/${recipeId}`);
+  const photo = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 600;
+    canvas.height = 400;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Canvas unavailable');
+    const pixels = context.createImageData(canvas.width, canvas.height);
+    for (let y = 0; y < canvas.height; y++) {
+      for (let x = 0; x < canvas.width; x++) {
+        const index = (y * canvas.width + x) * 4;
+        pixels.data[index] = Math.floor(x * 255 / canvas.width);
+        pixels.data[index + 1] = Math.floor(y * 255 / canvas.height);
+        pixels.data[index + 3] = 255;
+      }
+    }
+    context.putImageData(pixels, 0, 0);
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  });
+  const chooserPromise = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Replace photo' }).click();
+  await (await chooserPromise).setFiles({
+    name: 'synthetic.png', mimeType: 'image/png', buffer: Buffer.from(photo, 'base64'),
+  });
+  const dialog = page.getByRole('dialog', { name: 'Crop recipe photo' });
+  const image = dialog.getByRole('img', { name: 'Photo preview' });
+  const selection = dialog.getByRole('group', { name: /move the crop selection area/i });
+  await expect(selection).toBeVisible();
+  await expect(dialog.getByRole('slider')).toHaveCount(0);
+  const initial = await selection.boundingBox();
+  expect(initial).not.toBeNull();
+  await page.mouse.move(initial!.x + initial!.width / 2, initial!.y + initial!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(initial!.x + initial!.width / 2 + 15, initial!.y + initial!.height / 2 + 10);
+  await page.mouse.up();
+  const moved = await selection.boundingBox();
+  expect(moved!.x).toBeGreaterThan(initial!.x + 10);
+  expect(moved!.y).toBeGreaterThan(initial!.y + 5);
+  const handle = dialog.getByRole('button', { name: /south east drag handle/i });
+  const handleBox = await handle.boundingBox();
+  expect(handleBox).not.toBeNull();
+  await page.mouse.move(handleBox!.x + handleBox!.width / 2, handleBox!.y + handleBox!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handleBox!.x + handleBox!.width / 2 - 60, handleBox!.y + handleBox!.height / 2 - 40);
+  await page.mouse.up();
+  const resized = await selection.boundingBox();
+  const imageBox = await image.boundingBox();
+  expect(resized!.width).toBeLessThan(moved!.width - 50);
+  expect(resized!.height).toBeLessThan(moved!.height - 30);
+  expect(imageBox).not.toBeNull();
+  await page.evaluate(() => {
+    const original = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
+      const pixel = this.getContext('2d')?.getImageData(0, 0, 1, 1).data;
+      sessionStorage.setItem('test-crop-result', JSON.stringify({
+        width: this.width,
+        height: this.height,
+        pixel: pixel ? Array.from(pixel) : null,
+      }));
+      return original.call(this, callback, type, quality);
+    };
+  });
+  await dialog.getByRole('button', { name: 'Use cropped photo' }).click();
+  await expect.poll(() => uploaded).toBe(true);
+  const actual = JSON.parse((await page.evaluate(() => sessionStorage.getItem('test-crop-result')))!) as {
+    width: number; height: number; pixel: number[] | null;
+  };
+  const expected = [
+    (resized!.x - imageBox!.x) / imageBox!.width * 600,
+    (resized!.y - imageBox!.y) / imageBox!.height * 400,
+    resized!.width / imageBox!.width * 600,
+    resized!.height / imageBox!.height * 400,
+  ];
+  expect(Math.abs(actual.width - expected[2]!)).toBeLessThan(2);
+  expect(Math.abs(actual.height - expected[3]!)).toBeLessThan(2);
+  expect(actual.pixel).not.toBeNull();
+  expect(Math.abs(actual.pixel![0]! - expected[0]! * 255 / 600)).toBeLessThan(2);
+  expect(Math.abs(actual.pixel![1]! - expected[1]! * 255 / 400)).toBeLessThan(2);
+});
+
+test('photo interaction: crop selection and handles respond to keyboard arrows', async ({ page }) => {
+  await mockRecipeApi(page);
+  await page.goto(`/recipes/${recipeId}`);
+  const photo = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 600;
+    canvas.height = 400;
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  });
+  const chooserPromise = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Replace photo' }).click();
+  await (await chooserPromise).setFiles({
+    name: 'synthetic.png', mimeType: 'image/png', buffer: Buffer.from(photo, 'base64'),
+  });
+  const dialog = page.getByRole('dialog', { name: 'Crop recipe photo' });
+  const selection = dialog.getByRole('group', { name: /move the crop selection area/i });
+  const initial = await selection.boundingBox();
+  expect(initial).not.toBeNull();
+  await selection.focus();
+  await page.keyboard.press('ArrowRight');
+  const moved = await selection.boundingBox();
+  expect(moved!.x).toBeGreaterThan(initial!.x);
+  const handle = dialog.getByRole('button', { name: /south east drag handle/i });
+  await handle.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(async () => (await selection.boundingBox())!.width).toBeLessThan(moved!.width);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+test('photo interaction: reveals removal when the image control receives keyboard focus', async ({ page }) => {
+  await mockRecipeApi(page);
+  await page.goto(`/recipes/${recipeId}`);
+  const replace = page.getByRole('button', { name: 'Replace photo' });
+  const remove = page.getByRole('button', { name: 'Remove photo' });
+  await replace.focus();
+  await expect(replace.locator('svg')).toHaveCSS('opacity', '1');
+  await expect(remove).toHaveCSS('opacity', '1');
+  await page.keyboard.press('Tab');
+  await expect(remove).toBeFocused();
+});
+
+test.describe('photo interaction on touch screens', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 800 } });
+
+  test('shows the add icon on a placeholder without hover', async ({ page }) => {
+    await mockRecipeApi(page, {
+      details: { [recipeId]: { ...recipeDetail, image: null } },
+    });
+    await page.goto(`/recipes/${recipeId}`);
+    const add = page.getByRole('button', { name: 'Add photo' });
+    await expect(add.locator('svg')).toHaveCSS('opacity', '1');
+    const chooserPromise = page.waitForEvent('filechooser');
+    await add.tap();
+    await (await chooserPromise).setFiles({ name: 'synthetic.png', mimeType: 'image/png', buffer: syntheticPngBytes });
+    await expect(page.getByRole('dialog', { name: 'Crop recipe photo' })).toBeVisible();
+  });
+
+  test('moves and resizes the crop with touch gestures', async ({ page }) => {
+    await mockRecipeApi(page);
+    await page.goto(`/recipes/${recipeId}`);
+    const photo = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 600;
+      canvas.height = 400;
+      return canvas.toDataURL('image/png').split(',')[1]!;
+    });
+    const chooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Replace photo' }).tap();
+    await (await chooserPromise).setFiles({
+      name: 'synthetic.png', mimeType: 'image/png', buffer: Buffer.from(photo, 'base64'),
+    });
+    const dialog = page.getByRole('dialog', { name: 'Crop recipe photo' });
+    const selection = dialog.getByRole('group', { name: /move the crop selection area/i });
+    await expect(selection).toBeVisible();
+    const initial = await selection.boundingBox();
+    expect(initial).not.toBeNull();
+    const client = await page.context().newCDPSession(page);
+    const start = { x: initial!.x + initial!.width / 2, y: initial!.y + initial!.height / 2 };
+    await client.send('Input.synthesizeScrollGesture', {
+      x: start.x, y: start.y, xDistance: 10, yDistance: 8, gestureSourceType: 'touch',
+    });
+    const moved = await selection.boundingBox();
+    expect(moved!.x).toBeGreaterThan(initial!.x + 5);
+    expect(moved!.y).toBeGreaterThan(initial!.y + 3);
+    const handle = dialog.getByRole('button', { name: /south east drag handle/i });
+    const handleBox = await handle.boundingBox();
+    expect(handleBox).not.toBeNull();
+    const corner = { x: handleBox!.x + handleBox!.width / 2, y: handleBox!.y + handleBox!.height / 2 };
+    await client.send('Input.synthesizeScrollGesture', {
+      x: corner.x, y: corner.y, xDistance: -30, yDistance: -20, gestureSourceType: 'touch',
+    });
+    await expect.poll(async () => (await selection.boundingBox())!.width).toBeLessThan(moved!.width - 20);
+    await expect(dialog.locator('.ReactCrop')).not.toHaveClass(/ReactCrop--active/);
+    const cancel = dialog.getByRole('button', { name: 'Cancel' });
+    await cancel.scrollIntoViewIfNeeded();
+    const cancelBox = await cancel.boundingBox();
+    expect(cancelBox).not.toBeNull();
+    await client.send('Input.synthesizeTapGesture', {
+      x: cancelBox!.x + cancelBox!.width / 2,
+      y: cancelBox!.y + cancelBox!.height / 2,
+      duration: 250,
+      gestureSourceType: 'touch',
+    });
+    await expect(dialog).toHaveCount(0);
+    await client.detach();
+  });
+
+  test('cancels photo selection without uploading', async ({ page }) => {
+    let uploads = 0;
+    await mockRecipeApi(page, {
+      imageResponse: async (route) => {
+        if (route.request().method() === 'PUT') uploads++;
+        await route.fulfill({ status: 200, contentType: 'image/png', body: syntheticPngBytes });
+      },
+    });
+    await page.goto(`/recipes/${recipeId}`);
+    const chooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Replace photo' }).tap();
+    await (await chooserPromise).setFiles({
+      name: 'synthetic.png', mimeType: 'image/png', buffer: syntheticPngBytes,
+    });
+    const dialog = page.getByRole('dialog', { name: 'Crop recipe photo' });
+    await dialog.getByRole('button', { name: 'Cancel' }).tap();
+    await expect(dialog).toHaveCount(0);
+    expect(uploads).toBe(0);
+    await expect(page.getByRole('img', { name: 'Tofu Bowl recipe' })).toBeVisible();
+  });
+
+  test('keeps the remove control available without hover', async ({ page }) => {
+    await mockRecipeApi(page);
+    await page.goto(`/recipes/${recipeId}`);
+    await expect(page.getByRole('button', { name: 'Replace photo' }).locator('svg')).toHaveCSS('opacity', '1');
+    const remove = page.getByRole('button', { name: 'Remove photo' });
+    await expect(remove).toHaveCSS('opacity', '1');
+    await remove.tap();
+    await expect(page.getByRole('dialog', { name: 'Remove photo for Tofu Bowl?' })).toBeVisible();
+  });
+});
+
 test('renders ordered recipe metadata, tags, typed items, instructions, and its private image', async ({ page }) => {
   const api = await mockRecipeApi(page);
   await page.goto(`/recipes/${recipeId}`);

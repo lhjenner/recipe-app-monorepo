@@ -101,6 +101,7 @@ const recipeEditSchema = z.object({
   cookTimeText: z.string().nullable(),
   dateAddedAtUtc: z.iso.datetime({ offset: true }).nullable(),
   isArchived: z.boolean().optional(),
+  hasImage: z.boolean().optional(),
   version: z.number().int().nonnegative(),
   tags: z.array(z.object({
     position: z.number().int().nonnegative(),
@@ -495,6 +496,88 @@ const recipeImagePathSchema = z.string().regex(
   /^\/api\/recipes\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/image$/i,
 );
 const imageContentTypes = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+
+const recipeImageWriteSchema = z.object({
+  id: recipeIdSchema,
+  url: z.string(),
+  width: z.number().int().nonnegative(),
+  height: z.number().int().nonnegative(),
+  sha256: z.string(),
+  version: z.number().int().nonnegative(),
+});
+
+export type RecipeImageWrite = z.infer<typeof recipeImageWriteSchema>;
+
+export async function uploadRecipeImage(
+  id: string,
+  version: number,
+  file: Blob,
+  signal?: AbortSignal,
+): Promise<RecipeImageWrite> {
+  if (!isRecipeId(id)) {
+    return Promise.reject(new RecipeApiError('Recipe ID must be a UUID.', 0));
+  }
+  const form = new FormData();
+  form.set('version', String(version));
+  form.set('file', file, 'recipe-photo.jpg');
+  let response: Response;
+  try {
+    response = await apiFetch(`/api/recipes/${encodeURIComponent(id)}/image`, {
+      method: 'PUT',
+      body: form,
+      signal,
+      requiresSession: true,
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new RecipeApiError('Unable to reach the recipe image service. Please try again.', 0);
+  }
+  if (!response.ok) {
+    const problem = await responseProblem(response);
+    throw new RecipeApiError(
+      problem?.detail ?? problem?.title ?? 'Unable to save the recipe photo. Please try again.',
+      response.status,
+      problem?.errors,
+    );
+  }
+  const result = await getJsonResponse(response, recipeImageWriteSchema);
+  if (result.id !== id || result.url !== `/api/recipes/${id}/image`) {
+    throw invalidResponse(response.status);
+  }
+  return result;
+}
+
+export async function deleteRecipeImage(
+  id: string,
+  version: number,
+  signal?: AbortSignal,
+): Promise<RecipeImageWrite> {
+  if (!isRecipeId(id)) {
+    return Promise.reject(new RecipeApiError('Recipe ID must be a UUID.', 0));
+  }
+  let response: Response;
+  try {
+    response = await apiFetch(`/api/recipes/${encodeURIComponent(id)}/image`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version }),
+      signal,
+      requiresSession: true,
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new RecipeApiError('Unable to reach the recipe image service. Please try again.', 0);
+  }
+  if (!response.ok) {
+    const problem = await responseProblem(response);
+    throw new RecipeApiError(
+      problem?.detail ?? problem?.title ?? 'Unable to remove the recipe photo. Please try again.',
+      response.status,
+      problem?.errors,
+    );
+  }
+  return getJsonResponse(response, recipeImageWriteSchema);
+}
 
 export async function getRecipeImage(path: string, signal?: AbortSignal): Promise<Blob> {
   if (!recipeImagePathSchema.safeParse(path).success) {

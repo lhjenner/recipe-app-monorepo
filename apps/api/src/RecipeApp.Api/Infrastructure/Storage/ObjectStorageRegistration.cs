@@ -14,7 +14,11 @@ public static class ObjectStorageRegistration
             .Validate(options => !string.IsNullOrWhiteSpace(options.BucketName),
                 "Configure ObjectStorage:BucketName before accessing images.");
         services.AddSingleton<IAmazonS3>(_ => CreateClient(configuration));
-        services.AddSingleton<IPrivateObjectStorage, S3PrivateObjectStorage>();
+        services.AddSingleton<S3PrivateObjectStorage>();
+        services.AddSingleton<IPrivateObjectStorage>(provider =>
+            provider.GetRequiredService<S3PrivateObjectStorage>());
+        services.AddSingleton<IPrivateObjectMigrationStorage>(provider =>
+            provider.GetRequiredService<S3PrivateObjectStorage>());
         return services;
     }
 
