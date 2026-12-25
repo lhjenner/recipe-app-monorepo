@@ -20,10 +20,8 @@ for (const hasPhoto of [false, true]) {
     await page.goto(`/recipes/${recipeId}`);
     const frame = page.locator('.recipe-image-frame');
     await expect(frame).toBeVisible();
-    const bounds = await frame.boundingBox();
-    expect(bounds).not.toBeNull();
     const chooserPromise = page.waitForEvent('filechooser', { timeout: 5_000 });
-    await page.mouse.click(bounds!.x + bounds!.width / 2, bounds!.y + bounds!.height / 2);
+    await page.getByRole('button', { name: hasPhoto ? 'Replace photo' : 'Add photo' }).click();
     const chooser = await chooserPromise;
     await chooser.setFiles({ name: 'synthetic.png', mimeType: 'image/png', buffer: syntheticPngBytes });
     await expect(page.getByRole('dialog', { name: 'Crop recipe photo' })).toBeVisible();
