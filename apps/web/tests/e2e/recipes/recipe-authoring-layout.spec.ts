@@ -138,6 +138,30 @@ test('refreshes the saved photo after replacing it and keeps the new version for
   expect(uploads).toBe(1);
 });
 
+test('reports when the recipe is saved but the photo upload fails', async ({ page }) => {
+  const recipeId = '019a0000-0000-7000-8000-000000000001';
+  const saved = {
+    id: recipeId, name: 'Soup', sourceText: null, sourceUrl: null, hasImage: false,
+    servingsText: null, prepTimeText: null, cookTimeText: null,
+    dateAddedAtUtc: null, version: 1, tags: [], steps: [],
+  };
+  await page.route('**/api/recipes', async (route) => {
+    await route.fulfill({ status: 201, json: saved });
+  });
+  await page.route(`**/api/recipes/${recipeId}/image`, async (route) => {
+    await route.fulfill({ status: 503, json: { detail: 'Photo storage unavailable.' } });
+  });
+  await setupEditor(page);
+  await page.getByLabel('Recipe name').fill('Soup');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Add photo' }).click();
+  await (await chooser).setFiles({ name: 'photo.png', mimeType: 'image/png', buffer: syntheticPngBytes });
+  await page.getByRole('button', { name: 'Use cropped photo' }).click();
+  await page.getByRole('button', { name: 'Save and continue editing' }).click();
+  await expect(page.getByRole('alert')).toContainText('recipe was saved');
+  await expect(page.getByRole('alert')).toContainText('Photo storage unavailable.');
+});
+
 async function setupIngredientMaintenanceLookups(page: Page) {
   await page.route('**/api/supermarkets', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/categories', (route) => route.fulfill({ json: [] }));

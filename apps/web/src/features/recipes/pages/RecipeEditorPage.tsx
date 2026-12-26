@@ -649,9 +649,8 @@ function RecipeEditorPage() {
           setHasImage(true);
           savedVersion = imageResult.version;
         } catch (error) {
-          setSaveError(error instanceof Error
-            ? error.message
-            : 'The recipe was saved, but the photo could not be saved.');
+          const detail = error instanceof Error ? ` ${error.message}` : '';
+          setSaveError(`The recipe was saved, but the photo change may not have been.${detail} Open the saved recipe to check its photo before retrying.`);
           return;
         }
       } else if (photoRemoved) {
@@ -661,9 +660,8 @@ function RecipeEditorPage() {
           setHasImage(false);
           savedVersion = imageResult.version;
         } catch (error) {
-          setSaveError(error instanceof Error
-            ? error.message
-            : 'The recipe was saved, but the photo could not be removed.');
+          const detail = error instanceof Error ? ` ${error.message}` : '';
+          setSaveError(`The recipe was saved, but the photo change may not have been.${detail} Open the saved recipe to check its photo before retrying.`);
           return;
         }
       }

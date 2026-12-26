@@ -1,5 +1,7 @@
 using FluentAssertions;
+using System.Reflection;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
@@ -10,6 +12,18 @@ namespace RecipeApp.Api.UnitTests.Images;
 
 public sealed class RecipeImagesControllerTests
 {
+    [Fact]
+    public void Upload_RequestLimitAllowsMultipartOverheadForMaximumSizeImage()
+    {
+        var limit = typeof(RecipeImagesController)
+            .GetMethod(nameof(RecipeImagesController.Upload))!
+            .GetCustomAttribute<RequestSizeLimitAttribute>();
+
+        limit.Should().NotBeNull();
+        ((IRequestSizeLimitMetadata)limit!).MaxRequestBodySize.Should()
+            .BeGreaterThan(15 * 1024 * 1024);
+    }
+
     [Fact]
     public async Task Get_DoesNotRequireTheImageWriteService()
     {
