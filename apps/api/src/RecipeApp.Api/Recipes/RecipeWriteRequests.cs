@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Http;
 
 namespace RecipeApp.Api.Recipes;
 
@@ -98,7 +99,15 @@ public sealed record RecipeEditResponse(
     bool HasImage,
     uint Version,
     IReadOnlyList<RecipeEditTagResponse> Tags,
-    IReadOnlyList<RecipeEditStepResponse> Steps);
+    IReadOnlyList<RecipeEditStepResponse> Steps,
+    bool ImageCleanupPending = false);
+
+public sealed class RecipePhotoFormRequest
+{
+    public required string Recipe { get; set; }
+    public required string PhotoAction { get; set; }
+    public IFormFile? File { get; set; }
+}
 
 public sealed record RecipeAuthoringOptionsResponse(
     IReadOnlyList<string> Tags,

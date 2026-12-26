@@ -100,23 +100,21 @@ test('refreshes the saved photo after replacing it and keeps the new version for
   };
   const versions: number[] = [];
   let reads = 0;
-  let uploads = 0;
+  let photoSaves = 0;
   await page.route(`**/api/recipes/${recipeId}/edit`, (route) => route.fulfill({ json: edit }));
+  await page.route(`**/api/recipes/${recipeId}/with-photo`, async (route) => {
+    photoSaves++;
+    expect(route.request().method()).toBe('PUT');
+    expect(route.request().headers()['content-type']).toContain('multipart/form-data');
+    await route.fulfill({ json: { ...edit, version: 2, imageCleanupPending: false } });
+  });
   await page.route(`**/api/recipes/${recipeId}`, async (route) => {
     versions.push(route.request().postDataJSON().version);
-    await route.fulfill({ json: { ...edit, version: versions.length === 1 ? 2 : 4 } });
+    await route.fulfill({ json: { ...edit, version: 3 } });
   });
   await page.route(`**/api/recipes/${recipeId}/image`, async (route) => {
-    if (route.request().method() === 'PUT') {
-      uploads++;
-      await route.fulfill({ json: {
-        id: recipeId, url: `/api/recipes/${recipeId}/image`,
-        width: 1, height: 1, sha256: 'b'.repeat(64), version: 3,
-      } });
-    } else {
-      reads++;
-      await route.fulfill({ status: 200, contentType: 'image/png', body: syntheticPngBytes });
-    }
+    reads++;
+    await route.fulfill({ status: 200, contentType: 'image/png', body: syntheticPngBytes });
   });
   await setupEditor(page);
   await page.goto(`/recipes/${recipeId}/edit`);
@@ -127,29 +125,30 @@ test('refreshes the saved photo after replacing it and keeps the new version for
   await (await chooser).setFiles({ name: 'photo.png', mimeType: 'image/png', buffer: syntheticPngBytes });
   await page.getByRole('button', { name: 'Use cropped photo' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Photo prepared' })).toBeVisible();
-  expect(uploads).toBe(0);
+  expect(photoSaves).toBe(0);
   await page.getByRole('button', { name: 'Save and continue editing' }).click();
-  await expect.poll(() => uploads).toBe(1);
+  await expect.poll(() => photoSaves).toBe(1);
   await expect.poll(() => reads).toBeGreaterThan(initialReads);
   await expect(page.getByRole('img', { name: 'Soup recipe' })).toBeVisible();
   await page.getByRole('button', { name: 'Save and continue editing' }).click();
-  await expect.poll(() => versions.length).toBe(2);
-  expect(versions).toEqual([1, 3]);
-  expect(uploads).toBe(1);
+  await expect.poll(() => versions.length).toBe(1);
+  expect(versions).toEqual([2]);
+  expect(photoSaves).toBe(1);
 });
 
-test('reports when the recipe is saved but the photo upload fails', async ({ page }) => {
-  const recipeId = '019a0000-0000-7000-8000-000000000001';
-  const saved = {
-    id: recipeId, name: 'Soup', sourceText: null, sourceUrl: null, hasImage: false,
-    servingsText: null, prepTimeText: null, cookTimeText: null,
-    dateAddedAtUtc: null, version: 1, tags: [], steps: [],
-  };
-  await page.route('**/api/recipes', async (route) => {
-    await route.fulfill({ status: 201, json: saved });
+test('saves a new recipe and photo in one request and preserves the draft on failure', async ({ page }) => {
+  const contentTypes: string[] = [];
+  let separateImageWrites = 0;
+  await page.route('**/api/recipes/with-photo', async (route) => {
+    contentTypes.push(route.request().headers()['content-type'] ?? '');
+    await route.fulfill({
+      status: 503,
+      json: { detail: 'Nothing was saved because photo storage is unavailable.' },
+    });
   });
-  await page.route(`**/api/recipes/${recipeId}/image`, async (route) => {
-    await route.fulfill({ status: 503, json: { detail: 'Photo storage unavailable.' } });
+  await page.route('**/api/recipes/*/image', async (route) => {
+    separateImageWrites++;
+    await route.fulfill({ status: 500 });
   });
   await setupEditor(page);
   await page.getByLabel('Recipe name').fill('Soup');
@@ -158,8 +157,48 @@ test('reports when the recipe is saved but the photo upload fails', async ({ pag
   await (await chooser).setFiles({ name: 'photo.png', mimeType: 'image/png', buffer: syntheticPngBytes });
   await page.getByRole('button', { name: 'Use cropped photo' }).click();
   await page.getByRole('button', { name: 'Save and continue editing' }).click();
-  await expect(page.getByRole('alert')).toContainText('recipe was saved');
-  await expect(page.getByRole('alert')).toContainText('Photo storage unavailable.');
+  await expect(page.getByRole('alert')).toContainText('Nothing was saved');
+  await expect(page.getByLabel('Recipe name')).toHaveValue('Soup');
+  await expect(page.getByRole('status').filter({ hasText: 'Photo prepared' })).toBeVisible();
+  expect(contentTypes).toHaveLength(1);
+  expect(contentTypes[0]).toContain('multipart/form-data');
+  expect(separateImageWrites).toBe(0);
+});
+
+test('reports pending cleanup after an atomic recipe and photo save', async ({ page }) => {
+  const recipeId = '019a0000-0000-7000-8000-000000000001';
+  const edit = {
+    id: recipeId, name: 'Soup', sourceText: null, sourceUrl: null, hasImage: true,
+    imageCleanupPending: true, servingsText: null, prepTimeText: null, cookTimeText: null,
+    dateAddedAtUtc: null, version: 2, tags: [], steps: [],
+  };
+  await page.route('**/api/recipes/with-photo', async (route) => {
+    expect(route.request().method()).toBe('POST');
+    expect(route.request().headers()['content-type']).toContain('multipart/form-data');
+    await route.fulfill({ status: 201, json: edit });
+  });
+  await page.route(`**/api/recipes/${recipeId}`, (route) => route.fulfill({ json: {
+    id: recipeId, name: 'Soup', sourceText: null, sourceUrl: null,
+    servingsText: null, prepTimeText: null, cookTimeText: null,
+    dateAddedAtUtc: null, isFavourite: false, isArchived: false, version: 2,
+    tags: [], steps: [], image: {
+      url: `/api/recipes/${recipeId}/image`, width: 1, height: 1, sha256: 'b'.repeat(64),
+    },
+  } }));
+  await page.route(`**/api/recipes/${recipeId}/image`, (route) => route.fulfill({
+    status: 200, contentType: 'image/png', body: syntheticPngBytes,
+  }));
+  await setupEditor(page);
+  await page.getByLabel('Recipe name').fill('Soup');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Add photo' }).click();
+  await (await chooser).setFiles({ name: 'photo.png', mimeType: 'image/png', buffer: syntheticPngBytes });
+  await page.getByRole('button', { name: 'Use cropped photo' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save and remove empty Steps' }).click();
+  await expect(page).toHaveURL(`/recipes/${recipeId}`);
+  await expect(page.getByRole('status').filter({ hasText: 'The photo changed, but' }))
+    .toContainText('cleanup of the previous image is queued');
 });
 
 async function setupIngredientMaintenanceLookups(page: Page) {

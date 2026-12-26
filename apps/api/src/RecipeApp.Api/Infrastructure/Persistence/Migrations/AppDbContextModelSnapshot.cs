@@ -1218,11 +1218,15 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("RecipeId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("StorageScope")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedAtUtc");
 
-                    b.HasIndex("ObjectKey")
+                    b.HasIndex("StorageScope", "ObjectKey")
                         .IsUnique();
 
                     b.ToTable("RecipeImageCleanupRecords", (string)null);

@@ -27,6 +27,7 @@ import RecipePhotoManager from '../components/RecipePhotoManager';
 function RecipeDetailPage() {
   const { id } = useParams();
   const location = useLocation();
+  const initialLocationState = location.state as { photoCleanupPending?: boolean } | null;
   const isMobile = useIsMobile();
   const recipe = useRecipe(id && isRecipeId(id) ? id : null);
   const { completedSteps, toggleStep } = useRecipeStepCompletion(id);
@@ -47,6 +48,9 @@ function RecipeDetailPage() {
   const [archiveError, setArchiveError] = useState<string | null>(null);
   const [photoSaving, setPhotoSaving] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [photoCleanupPending, setPhotoCleanupPending] = useState(
+    initialLocationState?.photoCleanupPending === true,
+  );
   const { confirm, confirmDialog } = useConfirmDialog();
   const currentState = updatedState !== null && details !== null
     && updatedState.id === details.id
@@ -106,7 +110,8 @@ function RecipeDetailPage() {
     setPhotoSaving(true);
     setPhotoError(null);
     try {
-      await uploadRecipeImage(details.id, currentState!.version, file);
+      const result = await uploadRecipeImage(details.id, currentState!.version, file);
+      setPhotoCleanupPending(result.cleanupPending === true);
       recipe.reload();
     } catch (error) {
       setPhotoError(error instanceof Error ? error.message : 'Unable to save the recipe photo.');
@@ -120,7 +125,8 @@ function RecipeDetailPage() {
     setPhotoSaving(true);
     setPhotoError(null);
     try {
-      await deleteRecipeImage(details.id, currentState!.version);
+      const result = await deleteRecipeImage(details.id, currentState!.version);
+      setPhotoCleanupPending(result.cleanupPending === true);
       recipe.reload();
     } catch (error) {
       setPhotoError(error instanceof Error ? error.message : 'Unable to remove the recipe photo.');
@@ -249,6 +255,11 @@ function RecipeDetailPage() {
                       setPhotoError(null);
                       recipe.reload();
                     }}>Reload recipe</button>
+                  </div>
+                )}
+                {photoCleanupPending && (
+                  <div className="recipe-detail-error" role="status">
+                    <p>The photo changed, but cleanup of the previous image is queued and will be retried automatically.</p>
                   </div>
                 )}
               </div>

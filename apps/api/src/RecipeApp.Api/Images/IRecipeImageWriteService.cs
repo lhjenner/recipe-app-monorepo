@@ -14,6 +14,7 @@ public interface IRecipeImageWriteService
         Guid recipeId,
         uint version,
         CancellationToken cancellationToken);
+
 }
 
 public sealed record RecipeImageWriteResponse(
@@ -22,7 +23,8 @@ public sealed record RecipeImageWriteResponse(
     int Width,
     int Height,
     string Sha256,
-    uint Version);
+    uint Version,
+    bool CleanupPending = false);
 
 public sealed record UpdateRecipeImageRequest(uint Version);
 

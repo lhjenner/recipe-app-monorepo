@@ -82,6 +82,7 @@ public sealed class ApiAuthContext : IAsyncDisposable
                     services.AddSingleton<TimeProvider>(Time);
                     services.AddSingleton<IEmailSender>(Emails);
                     services.AddSingleton<IPrivateObjectStorage>(Storage);
+                    services.AddSingleton<IPrivateObjectMigrationStorage>(Storage);
                 });
             });
 
