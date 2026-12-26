@@ -53,13 +53,28 @@ public sealed class RecipeWriteService(
         RecipeCreateRequest request,
         CancellationToken cancellationToken)
     {
+        await using var database = await databaseFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        var outcome = await CreateInTransactionAsync(database, request, Guid.CreateVersion7(), cancellationToken);
+        if (outcome.Recipe is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+        return outcome;
+    }
+
+    public async Task<RecipeWriteOutcome> CreateInTransactionAsync(
+        AppDbContext database,
+        RecipeCreateRequest request,
+        Guid recipeId,
+        CancellationToken cancellationToken)
+    {
         var errors = RecipeWriteValidator.ValidateCreate(request);
         if (errors.Count > 0)
         {
             return Invalid(errors);
         }
 
-        await using var database = await databaseFactory.CreateDbContextAsync(cancellationToken);
         var referenceErrors = await ValidateIngredientReferencesAsync(
             database, request.Steps, null, cancellationToken);
         if (referenceErrors.Count > 0)
@@ -71,7 +86,7 @@ public sealed class RecipeWriteService(
         var ownerId = currentUser.UserId;
         var recipe = new Recipe
         {
-            Id = Guid.CreateVersion7(),
+            Id = recipeId,
             OwnerUserId = ownerId,
             Name = RecipeWriteValidator.CleanName(request.Name),
             NormalizedName = RecipeWriteValidator.NormalizeName(request.Name),
@@ -88,22 +103,28 @@ public sealed class RecipeWriteService(
         AddTags(recipe, request.Tags);
         AddSteps(database, recipe, request.Steps);
         database.Recipes.Add(recipe);
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        try
-        {
-            await database.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-        }
-        catch (DbUpdateException)
-        {
-            await transaction.RollbackAsync(cancellationToken);
-            throw;
-        }
+        await database.SaveChangesAsync(cancellationToken);
 
         return new RecipeWriteOutcome(ToEditResponse(recipe), StatusCodes.Status201Created);
     }
 
     public async Task<RecipeWriteOutcome> UpdateAsync(
+        Guid id,
+        RecipeUpdateRequest request,
+        CancellationToken cancellationToken)
+    {
+        await using var database = await databaseFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        var outcome = await UpdateInTransactionAsync(database, id, request, cancellationToken);
+        if (outcome.Recipe is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+        return outcome;
+    }
+
+    public async Task<RecipeWriteOutcome> UpdateInTransactionAsync(
+        AppDbContext database,
         Guid id,
         RecipeUpdateRequest request,
         CancellationToken cancellationToken)
@@ -114,7 +135,6 @@ public sealed class RecipeWriteService(
             return Invalid(errors);
         }
 
-        await using var database = await databaseFactory.CreateDbContextAsync(cancellationToken);
         var recipe = await LoadRecipeAsync(database, id, cancellationToken);
         if (recipe is null)
         {
@@ -168,13 +188,11 @@ public sealed class RecipeWriteService(
         recipe.CookTimeText = desiredCook;
         recipe.UpdatedAtUtc = now;
         recipe.UserEditedAtUtc ??= now;
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         try
         {
             database.Entry(recipe).Property(row => row.Version).OriginalValue = request.Version;
             await ReconcileAggregateAsync(database, recipe, tags, steps, cancellationToken);
             await database.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException)
         {

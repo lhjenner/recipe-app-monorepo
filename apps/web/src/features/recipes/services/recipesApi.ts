@@ -102,6 +102,7 @@ const recipeEditSchema = z.object({
   dateAddedAtUtc: z.iso.datetime({ offset: true }).nullable(),
   isArchived: z.boolean().optional(),
   hasImage: z.boolean().optional(),
+  imageCleanupPending: z.boolean().optional(),
   version: z.number().int().nonnegative(),
   tags: z.array(z.object({
     position: z.number().int().nonnegative(),
@@ -310,8 +311,8 @@ async function writeRecipe<T>(
   try {
     response = await apiFetch(path, {
       method,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      ...(body instanceof FormData ? {} : { headers: { 'Content-Type': 'application/json' } }),
+      body: body instanceof FormData ? body : JSON.stringify(body),
       signal,
       requiresSession: true,
     });
@@ -366,6 +367,25 @@ export function updateRecipe(
     request,
     signal,
   );
+}
+
+export function saveRecipeWithPhoto(
+  id: string | null,
+  request: RecipeWriteRequest,
+  photo: Blob | null,
+  signal?: AbortSignal,
+): Promise<RecipeEdit> {
+  if (id !== null && !isRecipeId(id)) {
+    return Promise.reject(new RecipeApiError('Recipe ID must be a UUID.', 0));
+  }
+  const form = new FormData();
+  form.set('recipe', JSON.stringify(request));
+  form.set('photoAction', photo ? 'replace' : 'remove');
+  if (photo) form.set('file', photo, 'recipe-photo.jpg');
+  const path = id
+    ? `/api/recipes/${encodeURIComponent(id)}/with-photo`
+    : '/api/recipes/with-photo';
+  return writeRecipe<RecipeEdit>(path, id ? 'PUT' : 'POST', form, signal);
 }
 
 const recipeFavouriteSchema = z.object({
@@ -504,6 +524,7 @@ const recipeImageWriteSchema = z.object({
   height: z.number().int().nonnegative(),
   sha256: z.string(),
   version: z.number().int().nonnegative(),
+  cleanupPending: z.boolean().optional(),
 });
 
 export type RecipeImageWrite = z.infer<typeof recipeImageWriteSchema>;

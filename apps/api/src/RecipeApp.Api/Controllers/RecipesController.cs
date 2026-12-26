@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Text.Json;
+using RecipeApp.Api.Images;
 using RecipeApp.Api.Recipes;
 
 namespace RecipeApp.Api.Controllers;
@@ -115,6 +117,82 @@ public sealed class RecipesController(
     {
         var outcome = await recipeWrites.UpdateAsync(id, request, cancellationToken);
         return ToWriteActionResult(outcome, id);
+    }
+
+    [HttpPost("with-photo")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(16 * 1024 * 1024)]
+    [ProducesResponseType<RecipeEditResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<RecipeEditResponse>> CreateWithPhoto(
+        [FromForm] RecipePhotoFormRequest form,
+        [FromServices] IRecipePhotoAuthoringService photoWrites,
+        CancellationToken cancellationToken)
+    {
+        if (form.PhotoAction != "replace" || form.File is null)
+            return BadRequest(new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Invalid recipe photo request",
+                Detail = "A new recipe requires a photo action of replace and an image file."
+            });
+        try
+        {
+            var request = JsonSerializer.Deserialize<RecipeCreateRequest>(
+                form.Recipe, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            if (request is null) throw new JsonException("Recipe request is empty.");
+            return ToWriteActionResult(
+                await photoWrites.CreateAsync(request, form.File, cancellationToken), null);
+        }
+        catch (JsonException)
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Invalid recipe request",
+                Detail = "The recipe form data could not be read."
+            });
+        }
+    }
+
+    [HttpPut("{id:guid}/with-photo")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(16 * 1024 * 1024)]
+    [ProducesResponseType<RecipeEditResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<RecipeEditResponse>> UpdateWithPhoto(
+        Guid id,
+        [FromForm] RecipePhotoFormRequest form,
+        [FromServices] IRecipePhotoAuthoringService photoWrites,
+        CancellationToken cancellationToken)
+    {
+        if (form.PhotoAction is not ("replace" or "remove")
+            || (form.PhotoAction == "replace") != (form.File is not null))
+            return BadRequest(new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Invalid recipe photo request",
+                Detail = "Choose replace with an image file, or remove without a file."
+            });
+        try
+        {
+            var request = JsonSerializer.Deserialize<RecipeUpdateRequest>(
+                form.Recipe, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            if (request is null) throw new JsonException("Recipe request is empty.");
+            return ToWriteActionResult(
+                await photoWrites.UpdateAsync(id, request, form.File, cancellationToken), id);
+        }
+        catch (JsonException)
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Invalid recipe request",
+                Detail = "The recipe form data could not be read."
+            });
+        }
     }
 
     [HttpPut("{id:guid}/favourite")]

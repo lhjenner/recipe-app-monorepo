@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using RecipeApp.Api.Auth;
 using RecipeApp.Api.Auth.PasswordReset;
 using RecipeApp.Api.Images;
+using RecipeApp.Api.Recipes;
 
 namespace RecipeApp.Api.Middleware;
 
@@ -21,6 +22,8 @@ public class GlobalExceptionHandler(
             AccountLockedException => (StatusCodes.Status423Locked, "Account temporarily locked"),
             InvalidResetTokenException => (StatusCodes.Status400BadRequest, "Invalid or expired reset token"),
             ImageStorageUnavailableException => (StatusCodes.Status503ServiceUnavailable, "Recipe image unavailable"),
+            RecipePhotoValidationException => (StatusCodes.Status400BadRequest, "Invalid recipe photo"),
+            RecipeSaveOutcomeUncertainException => (StatusCodes.Status503ServiceUnavailable, "Recipe save outcome uncertain"),
             _ => (0, string.Empty)
         };
 
@@ -31,7 +34,7 @@ public class GlobalExceptionHandler(
         }
 
         httpContext.Response.StatusCode = status;
-        if (exception is ImageStorageUnavailableException)
+        if (exception is ImageStorageUnavailableException or RecipeSaveOutcomeUncertainException)
         {
             logger.LogError(exception, "Private recipe image retrieval failed.");
         }

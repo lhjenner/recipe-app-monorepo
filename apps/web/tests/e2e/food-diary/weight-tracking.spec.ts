@@ -222,6 +222,9 @@ test('edits and confirms deletion of a weight while showing average metadata', a
   expect(deleteRequests).toBe(1);
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 });
+    await expect(page.getByRole('group', {
+      name: width <= 700 ? 'Meal actions' : 'Diary actions',
+    })).toBeVisible();
     const averages = await page.getByRole('group', { name: 'Weight averages', exact: true }).boundingBox();
     const input = await page.getByRole('spinbutton', { name: 'Weight (kg)' }).boundingBox();
     const save = await page.getByRole('button', { name: 'Save weight' }).boundingBox();

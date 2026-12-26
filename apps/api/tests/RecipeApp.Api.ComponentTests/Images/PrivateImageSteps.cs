@@ -16,6 +16,8 @@ public sealed class PrivateImageSteps(ApiAuthContext context)
     private Guid _recipeId;
     private string? _etag;
     private int _readsBeforeAnonymousConditional;
+    private const string OriginalObjectKey = "synthetic/test.png";
+    private Guid _ownerId;
 
     [Given("a signed-in synthetic image owner with an active recipe image")]
     public async Task SeedAsync()
@@ -26,6 +28,7 @@ public sealed class PrivateImageSteps(ApiAuthContext context)
         using var login = await context.Client.PostAsJsonAsync("/api/auth/login", new { email, password });
         login.StatusCode.Should().Be(HttpStatusCode.OK);
         var owner = (await context.FindUserAsync(email))!;
+        _ownerId = owner!.Id;
         await using var scope = context.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var checksum = Convert.ToHexString(SHA256.HashData(SyntheticObjectStorage.ImageBytes));
@@ -38,7 +41,7 @@ public sealed class PrivateImageSteps(ApiAuthContext context)
             UpdatedAtUtc = DateTime.UtcNow,
             Image = new RecipeImage
             {
-                ObjectKey = "synthetic/test.png",
+                ObjectKey = OriginalObjectKey,
                 ContentType = "image/png",
                 ByteSize = SyntheticObjectStorage.ImageBytes.Length,
                 Sha256 = checksum,
@@ -51,6 +54,7 @@ public sealed class PrivateImageSteps(ApiAuthContext context)
         _recipeId = recipe.Id;
         _etag = $"\"{checksum.ToLowerInvariant()}\"";
         context.Storage.Content = SyntheticObjectStorage.ImageBytes;
+        context.Storage.Objects[OriginalObjectKey] = SyntheticObjectStorage.ImageBytes;
     }
 
     [Given("the image recipe is archived")]
@@ -100,8 +104,13 @@ public sealed class PrivateImageSteps(ApiAuthContext context)
         switch (failure)
         {
             case "unavailable": context.Storage.Unavailable = true; break;
-            case "missing": context.Storage.Content = null; break;
-            case "corrupt": context.Storage.Content = new byte[SyntheticObjectStorage.ImageBytes.Length]; break;
+            case "missing":
+                context.Storage.Objects.Remove(OriginalObjectKey);
+                context.Storage.Content = null;
+                break;
+            case "corrupt":
+                context.Storage.Objects[OriginalObjectKey] = new byte[SyntheticObjectStorage.ImageBytes.Length];
+                break;
             default: throw new InvalidOperationException($"Unknown synthetic failure: {failure}");
         }
     }
@@ -169,4 +178,100 @@ public sealed class PrivateImageSteps(ApiAuthContext context)
     public void AssertProblem() =>
         context.Response!.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
 
+    [Given("synthetic image storage loses the upload response after writing")]
+    public void FailAfterUpload() => context.Storage.FailAfterCreate = true;
+
+    [When("the owner replaces the recipe photo")]
+    public async Task ReplacePhotoAsync()
+    {
+        await using var scope = context.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var version = await db.Recipes.Where(row => row.Id == _recipeId)
+            .Select(row => row.Version).SingleAsync();
+        using var form = new MultipartFormDataContent();
+        form.Add(new StringContent(version.ToString()), "version");
+        form.Add(new ByteArrayContent(SyntheticObjectStorage.ImageBytes), "file", "synthetic.png");
+        context.Response = await context.Client.PutAsync($"/api/recipes/{_recipeId}/image", form);
+    }
+
+    [Then("the original photo remains associated")]
+    public async Task AssertOriginalPhotoAsync()
+    {
+        await using var scope = context.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var key = await db.RecipeImages.Where(row => row.RecipeId == _recipeId)
+            .Select(row => row.ObjectKey).SingleAsync();
+        key.Should().Be(OriginalObjectKey);
+    }
+
+    [Then("the staged photo has a durable cleanup record")]
+    public async Task AssertCleanupRecordedAsync()
+    {
+        var key = context.Storage.Objects.Keys.Single(key => key != OriginalObjectKey);
+        await using var scope = context.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.RecipeImageCleanupRecords.AnyAsync(row => row.ObjectKey == key)).Should().BeTrue();
+    }
+
+    [Given("synthetic image storage fails deletion")]
+    public void FailDelete() => context.Storage.FailDelete = true;
+
+    [When("the owner removes the recipe photo")]
+    public async Task RemovePhotoAsync()
+    {
+        await using var scope = context.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var version = await db.Recipes.Where(row => row.Id == _recipeId)
+            .Select(row => row.Version).SingleAsync();
+        context.Response = await context.Client.SendAsync(new HttpRequestMessage(
+            HttpMethod.Delete, $"/api/recipes/{_recipeId}/image")
+        {
+            Content = JsonContent.Create(new { version })
+        });
+    }
+
+    [Then("the photo removal succeeds with cleanup pending")]
+    public async Task AssertRemovalPendingAsync()
+    {
+        context.Response!.StatusCode.Should().Be(HttpStatusCode.OK);
+        var response = await context.Response.Content.ReadFromJsonAsync<RecipeApp.Api.Images.RecipeImageWriteResponse>();
+        response!.CleanupPending.Should().BeTrue();
+        await using var scope = context.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.RecipeImages.AnyAsync(row => row.RecipeId == _recipeId)).Should().BeFalse();
+    }
+
+    [Then("a retry deletes the old object and clears its cleanup record")]
+    public async Task RetryCleanupAsync()
+    {
+        context.Storage.FailDelete = false;
+        await using var scope = context.Services.CreateAsyncScope();
+        var processor = scope.ServiceProvider.GetRequiredService<RecipeApp.Api.Images.IRecipeImageCleanupProcessor>();
+        (await processor.IsPendingAsync(OriginalObjectKey, CancellationToken.None)).Should().BeFalse();
+        context.Storage.Objects.Should().NotContainKey(OriginalObjectKey);
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.RecipeImageCleanupRecords.AnyAsync(row => row.ObjectKey == OriginalObjectKey)).Should().BeFalse();
+    }
+
+    [When("the owner creates a recipe and photo together")]
+    public async Task CreateRecipeWithPhotoAsync()
+    {
+        using var form = new MultipartFormDataContent();
+        form.Add(new StringContent("""{"name":"Atomic draft","tags":[],"steps":[]}"""), "recipe");
+        form.Add(new StringContent("replace"), "photoAction");
+        form.Add(new ByteArrayContent(SyntheticObjectStorage.ImageBytes), "file", "synthetic.png");
+        context.Response = await context.Client.PostAsync("/api/recipes/with-photo", form);
+    }
+
+    [Then("no recipe was created and the uncertain object is queued for cleanup")]
+    public async Task AssertAtomicCreateFailureAsync()
+    {
+        context.Response!.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        await using var scope = context.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.Recipes.AnyAsync(row => row.OwnerUserId == _ownerId && row.Name == "Atomic draft"))
+            .Should().BeFalse();
+        var staged = context.Storage.Objects.Keys.Single(key => key != OriginalObjectKey);
+        (await db.RecipeImageCleanupRecords.AnyAsync(row => row.ObjectKey == staged)).Should().BeTrue();
+    }
 }

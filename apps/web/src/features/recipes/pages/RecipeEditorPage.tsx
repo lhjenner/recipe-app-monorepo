@@ -23,10 +23,9 @@ import { getRecipeDropTarget, useRecipeDropFeedback, type RecipeDrag, type Recip
 import { moveItem, moveItemToStep, reorderSteps } from '../recipeAuthoringOrdering';
 import {
   createRecipe,
-  deleteRecipeImage,
   getRecipeAuthoringOptions,
   getRecipeEdit,
-  uploadRecipeImage,
+  saveRecipeWithPhoto,
   updateRecipe,
   type RecipeEdit,
   type RecipeStepItemKind,
@@ -637,35 +636,20 @@ function RecipeEditorPage() {
       ...(isEdit ? { version: nextForm.version } : {}),
     };
     try {
-      const saved = isEdit && id
-        ? await updateRecipe(id, request)
-        : await createRecipe(request);
-      let savedVersion = saved.version;
-      if (pendingPhoto) {
-        try {
-          const imageResult = await uploadRecipeImage(saved.id, saved.version, pendingPhoto.blob);
-          setPendingPhoto(null);
-          setPhotoRemoved(false);
-          setHasImage(true);
-          savedVersion = imageResult.version;
-        } catch (error) {
-          setSaveError(error instanceof Error
-            ? error.message
-            : 'The recipe was saved, but the photo could not be saved.');
-          return;
-        }
-      } else if (photoRemoved) {
-        try {
-          const imageResult = await deleteRecipeImage(saved.id, saved.version);
-          setPhotoRemoved(false);
-          setHasImage(false);
-          savedVersion = imageResult.version;
-        } catch (error) {
-          setSaveError(error instanceof Error
-            ? error.message
-            : 'The recipe was saved, but the photo could not be removed.');
-          return;
-        }
+      const photoMutation = pendingPhoto !== null || photoRemoved;
+      const saved = photoMutation
+        ? await saveRecipeWithPhoto(id ?? null, request, pendingPhoto?.blob ?? null)
+        : isEdit && id
+          ? await updateRecipe(id, request)
+          : await createRecipe(request);
+      const savedVersion = saved.version;
+      if (photoMutation) {
+        setPendingPhoto(null);
+        setPhotoRemoved(false);
+        setHasImage(Boolean(saved.hasImage));
+      }
+      if (saved.imageCleanupPending) {
+        setSaveError('Recipe and photo were saved. Removal of the previous image is queued and will be retried automatically.');
       }
       const savedSource = saved.sourceText;
       if (savedSource && !sourceOptions.some((source) => source.name === savedSource)) {
@@ -689,7 +673,10 @@ function RecipeEditorPage() {
       if (saveAndContinue) {
         navigate(`/recipes/${saved.id}/edit`, { replace: true });
       } else {
-        navigate(`/recipes/${saved.id}`, { replace: true });
+        navigate(`/recipes/${saved.id}`, {
+          replace: true,
+          state: saved.imageCleanupPending ? { photoCleanupPending: true } : null,
+        });
       }
       allowNavigation.current = false;
     } catch (error: unknown) {

@@ -33,7 +33,7 @@ public sealed class RecipeImagesController(IRecipeImageReadService images) : Con
     [HttpPost]
     [HttpPut]
     [Consumes("multipart/form-data")]
-    [RequestSizeLimit(15 * 1024 * 1024)]
+    [RequestSizeLimit(16 * 1024 * 1024)]
     [ProducesResponseType<RecipeImageWriteResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

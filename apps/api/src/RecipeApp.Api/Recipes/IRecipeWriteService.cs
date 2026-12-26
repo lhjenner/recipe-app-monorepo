@@ -1,3 +1,5 @@
+using RecipeApp.Api.Infrastructure.Persistence;
+
 namespace RecipeApp.Api.Recipes;
 
 public interface IRecipeWriteService
@@ -13,7 +15,19 @@ public interface IRecipeWriteService
         RecipeCreateRequest request,
         CancellationToken cancellationToken);
 
+    Task<RecipeWriteOutcome> CreateInTransactionAsync(
+        AppDbContext database,
+        RecipeCreateRequest request,
+        Guid recipeId,
+        CancellationToken cancellationToken);
+
     Task<RecipeWriteOutcome> UpdateAsync(
+        Guid id,
+        RecipeUpdateRequest request,
+        CancellationToken cancellationToken);
+
+    Task<RecipeWriteOutcome> UpdateInTransactionAsync(
+        AppDbContext database,
         Guid id,
         RecipeUpdateRequest request,
         CancellationToken cancellationToken);

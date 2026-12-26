@@ -1,7 +1,5 @@
-using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using RecipeApp.Api.Infrastructure.Persistence;
-using SkiaSharp;
 
 namespace RecipeApp.Api.Images;
 
@@ -11,69 +9,21 @@ public sealed class RecipeImageWriteService(
     IPrivateObjectMigrationStorage storage,
     TimeProvider timeProvider) : IRecipeImageWriteService
 {
-    private const long MaxBytes = 15 * 1024 * 1024;
-    private const int MaxDimension = 10_000;
-    private const long MaxPixels = 40_000_000;
-
     public async Task<RecipeImageWriteOutcome> UploadAsync(
         Guid recipeId,
         uint version,
         IFormFile file,
         CancellationToken cancellationToken)
     {
-        if (file is null || file.Length <= 0)
-        {
-            return RecipeImageWriteOutcome.Failure(
-                StatusCodes.Status400BadRequest,
-                "Invalid recipe photo",
-                "Choose a JPEG, PNG or WebP image.");
-        }
-        if (file.Length > MaxBytes)
-        {
-            return RecipeImageWriteOutcome.Failure(
-                StatusCodes.Status400BadRequest,
-                "Recipe photo too large",
-                "The image must be 15 MB or less.");
-        }
-
-        await using var input = file.OpenReadStream();
-        using var buffer = new MemoryStream();
-        await input.CopyToAsync(buffer, cancellationToken);
-        var bytes = buffer.ToArray();
-
-        string contentType;
-        int width;
-        int height;
+        RecipeImagePayload payload;
         try
         {
-            using var codec = SKCodec.Create(new MemoryStream(bytes, writable: false));
-            if (codec is null)
-            {
-                throw new InvalidDataException("The image content could not be decoded.");
-            }
-            contentType = codec.EncodedFormat switch
-            {
-                SKEncodedImageFormat.Jpeg => "image/jpeg",
-                SKEncodedImageFormat.Png => "image/png",
-                SKEncodedImageFormat.Webp => "image/webp",
-                _ => throw new InvalidDataException(
-                    "Unsupported image format. Choose JPEG, PNG or WebP.")
-            };
-            width = codec.Info.Width;
-            height = codec.Info.Height;
-            if (width <= 0 || height <= 0 || width > MaxDimension || height > MaxDimension
-                || (long)width * height > MaxPixels)
-            {
-                throw new InvalidDataException(
-                    "The image dimensions are too large. Use an image with fewer than 40 megapixels.");
-            }
+            payload = await RecipeImagePayload.ReadAsync(file, cancellationToken);
         }
         catch (InvalidDataException exception)
         {
             return RecipeImageWriteOutcome.Failure(
-                StatusCodes.Status400BadRequest,
-                "Invalid recipe photo",
-                exception.Message);
+                StatusCodes.Status400BadRequest, "Invalid recipe photo", exception.Message);
         }
 
         await using var database = await databaseFactory.CreateDbContextAsync(cancellationToken);
@@ -83,82 +33,69 @@ public sealed class RecipeImageWriteService(
                 row => row.Id == recipeId && row.OwnerUserId == currentUser.UserId,
                 cancellationToken);
         if (recipe is null)
-        {
-            return RecipeImageWriteOutcome.Failure(
-                StatusCodes.Status404NotFound,
-                "Recipe not found",
-                "The recipe does not exist or is not accessible.");
-        }
+            return RecipeImageWriteOutcome.Failure(404, "Recipe not found", "The recipe does not exist or is not accessible.");
         if (recipe.Version != version)
-        {
-            return RecipeImageWriteOutcome.Failure(
-                StatusCodes.Status409Conflict,
-                "Recipe photo conflict",
-                "This recipe changed elsewhere. Reload it before changing the photo.");
-        }
+            return RecipeImageWriteOutcome.Failure(409, "Recipe photo conflict", "This recipe changed elsewhere. Reload it before changing the photo.");
 
         var objectKey = $"recipes/{currentUser.UserId:D}/{recipeId:D}/{Guid.CreateVersion7():D}";
+        var reservation = await CreateCleanupRecordAsync(recipeId, objectKey, cancellationToken);
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        var locked = await LockReservationAsync(database, reservation.Id, cancellationToken);
+        if (locked is null)
+            throw new ImageStorageUnavailableException(
+                new IOException("The photo staging reservation was already reconciled."),
+                "The photo could not be staged. The saved photo remains unchanged; please retry.");
+
         try
         {
-            await using var staged = new MemoryStream(bytes, writable: false);
-            await storage.CreateOnlyAsync(objectKey, staged, contentType, cancellationToken);
+            await using var staged = new MemoryStream(payload.Bytes, writable: false);
+            await storage.CreateOnlyAsync(objectKey, staged, payload.ContentType, cancellationToken);
         }
-        catch (Exception exception) when (exception is Amazon.Runtime.AmazonServiceException
-            or IOException or HttpRequestException)
+        catch (Exception exception) when (IsStorageFailure(exception))
         {
-            throw new ImageStorageUnavailableException(exception);
+            throw new ImageStorageUnavailableException(
+                exception,
+                "The photo upload did not complete. The saved photo remains unchanged; staged-object cleanup is queued for retry.");
         }
 
         var oldKey = recipe.Image?.ObjectKey;
-        var sha256 = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
-        var image = new RecipeImage
-        {
-            RecipeId = recipeId,
-            ObjectKey = objectKey,
-            ContentType = contentType,
-            ByteSize = bytes.Length,
-            Sha256 = sha256,
-            Width = width,
-            Height = height
-        };
+        database.Entry(recipe).Property(row => row.Version).OriginalValue = version;
+        if (recipe.Image is not null)
+            database.RecipeImages.Remove(recipe.Image);
+        var image = payload.ToEntity(recipeId, objectKey);
+        database.RecipeImages.Add(image);
+        recipe.Image = image;
+        recipe.UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
+        database.RecipeImageCleanupRecords.Remove(locked);
+        if (!string.IsNullOrWhiteSpace(oldKey) && oldKey != objectKey)
+            database.RecipeImageCleanupRecords.Add(NewCleanupRecord(recipeId, oldKey));
 
         try
         {
-            await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-            database.Entry(recipe).Property(row => row.Version).OriginalValue = version;
-            if (recipe.Image is not null)
-            {
-                database.RecipeImages.Remove(recipe.Image);
-            }
-            database.RecipeImages.Add(image);
-            recipe.UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException)
         {
-            await TryRecordCleanupAsync(database, recipeId, objectKey, cancellationToken);
             return RecipeImageWriteOutcome.Failure(
-                StatusCodes.Status409Conflict,
-                "Recipe photo conflict",
-                "This recipe changed elsewhere. Reload it before changing the photo.");
+                409, "Recipe photo conflict", "This recipe changed elsewhere. The previous photo remains available.");
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            throw new ImageStorageUnavailableException(
+                exception,
+                "The save result is uncertain. Reload the recipe before retrying; staged-object cleanup will reconcile the outcome.");
         }
 
         await database.Entry(recipe).ReloadAsync(cancellationToken);
-        if (!string.IsNullOrWhiteSpace(oldKey) && oldKey != objectKey)
-        {
-            await TryDeleteSupersededAsync(database, recipeId, oldKey, cancellationToken);
-        }
-
         return RecipeImageWriteOutcome.Success(
             new RecipeImageWriteResponse(
-                recipeId,
-                $"/api/recipes/{recipeId:D}/image",
-                width,
-                height,
-                sha256,
-                recipe.Version),
-            StatusCodes.Status200OK);
+                recipeId, $"/api/recipes/{recipeId:D}/image",
+                payload.Width, payload.Height, payload.Sha256, recipe.Version, oldKey is not null));
     }
 
     public async Task<RecipeImageWriteOutcome> DeleteAsync(
@@ -173,108 +110,76 @@ public sealed class RecipeImageWriteService(
                 row => row.Id == recipeId && row.OwnerUserId == currentUser.UserId,
                 cancellationToken);
         if (recipe is null)
-        {
-            return RecipeImageWriteOutcome.Failure(
-                StatusCodes.Status404NotFound,
-                "Recipe not found",
-                "The recipe does not exist or is not accessible.");
-        }
+            return RecipeImageWriteOutcome.Failure(404, "Recipe not found", "The recipe does not exist or is not accessible.");
         if (recipe.Version != version)
-        {
-            return RecipeImageWriteOutcome.Failure(
-                StatusCodes.Status409Conflict,
-                "Recipe photo conflict",
-                "This recipe changed elsewhere. Reload it before changing the photo.");
-        }
+            return RecipeImageWriteOutcome.Failure(409, "Recipe photo conflict", "This recipe changed elsewhere. Reload it before changing the photo.");
 
         var oldKey = recipe.Image?.ObjectKey;
         if (oldKey is null)
-        {
-            return RecipeImageWriteOutcome.Success(
-                new RecipeImageWriteResponse(
-                    recipeId,
-                    $"/api/recipes/{recipeId:D}/image",
-                    0,
-                    0,
-                    string.Empty,
-                    recipe.Version));
-        }
+            return RecipeImageWriteOutcome.Success(new RecipeImageWriteResponse(
+                recipeId, $"/api/recipes/{recipeId:D}/image", 0, 0, string.Empty, recipe.Version));
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        database.Entry(recipe).Property(row => row.Version).OriginalValue = version;
+        if (recipe.Image is not null)
+            database.RecipeImages.Remove(recipe.Image);
+        recipe.Image = null;
+        recipe.UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
+        database.RecipeImageCleanupRecords.Add(NewCleanupRecord(recipeId, oldKey));
         try
         {
-            database.Entry(recipe).Property(row => row.Version).OriginalValue = version;
-            database.RecipeImages.Remove(recipe.Image!);
-            recipe.UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException)
         {
             return RecipeImageWriteOutcome.Failure(
-                StatusCodes.Status409Conflict,
-                "Recipe photo conflict",
-                "This recipe changed elsewhere. Reload it before changing the photo.");
+                409, "Recipe photo conflict", "This recipe changed elsewhere. Its current photo was preserved.");
         }
 
         await database.Entry(recipe).ReloadAsync(cancellationToken);
-        await TryDeleteSupersededAsync(database, recipeId, oldKey, cancellationToken);
-        return RecipeImageWriteOutcome.Success(
-            new RecipeImageWriteResponse(
-                recipeId,
-                $"/api/recipes/{recipeId:D}/image",
-                0,
-                0,
-                string.Empty,
-                recipe.Version));
+        return RecipeImageWriteOutcome.Success(new RecipeImageWriteResponse(
+            recipeId, $"/api/recipes/{recipeId:D}/image", 0, 0, string.Empty,
+            recipe.Version, true));
     }
 
-    private async Task TryDeleteSupersededAsync(
-        AppDbContext database,
+    private async Task<RecipeImageCleanupRecord> CreateCleanupRecordAsync(
         Guid recipeId,
         string objectKey,
         CancellationToken cancellationToken)
     {
-        var referenced = await database.RecipeImages
-            .AnyAsync(row => row.ObjectKey == objectKey, cancellationToken);
-        if (referenced)
-        {
-            return;
-        }
-
-        try
-        {
-            await storage.DeleteAsync(objectKey, cancellationToken);
-        }
-        catch (Exception exception) when (exception is Amazon.Runtime.AmazonServiceException
-            or IOException or HttpRequestException)
-        {
-            await TryRecordCleanupAsync(database, recipeId, objectKey, cancellationToken);
-        }
+        await using var database = await databaseFactory.CreateDbContextAsync(cancellationToken);
+        var record = NewCleanupRecord(recipeId, objectKey);
+        database.RecipeImageCleanupRecords.Add(record);
+        await database.SaveChangesAsync(cancellationToken);
+        return record;
     }
 
-    private async Task TryRecordCleanupAsync(
+    private static async Task<RecipeImageCleanupRecord?> LockReservationAsync(
         AppDbContext database,
-        Guid recipeId,
-        string objectKey,
+        Guid recordId,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            database.RecipeImageCleanupRecords.Add(new RecipeImageCleanupRecord
-            {
-                Id = Guid.CreateVersion7(),
-                RecipeId = recipeId,
-                OwnerUserId = currentUser.UserId,
-                ObjectKey = objectKey,
-                CreatedAtUtc = timeProvider.GetUtcNow().UtcDateTime,
-                Attempts = 0
-            });
-            await database.SaveChangesAsync(cancellationToken);
-        }
-        catch
-        {
-            // Cleanup remains recoverable by subsequent reconciliation runs.
-        }
+        await database.Database.ExecuteSqlInterpolatedAsync($"""
+                SELECT "Id" FROM "RecipeImageCleanupRecords"
+                WHERE "Id" = {recordId}
+                FOR UPDATE
+                """, cancellationToken);
+        return await database.RecipeImageCleanupRecords
+            .SingleOrDefaultAsync(row => row.Id == recordId, cancellationToken);
     }
+
+    private RecipeImageCleanupRecord NewCleanupRecord(Guid recipeId, string objectKey) => new()
+    {
+        Id = Guid.CreateVersion7(),
+        RecipeId = recipeId,
+        OwnerUserId = currentUser.UserId,
+        ObjectKey = objectKey,
+        StorageScope = storage.Scope,
+        CreatedAtUtc = timeProvider.GetUtcNow().UtcDateTime,
+        Attempts = 0
+    };
+
+    private static bool IsStorageFailure(Exception exception) =>
+        exception is Amazon.Runtime.AmazonServiceException or IOException or HttpRequestException;
 }
