@@ -67,6 +67,11 @@ public sealed class RecipeImageWriteService(
                 throw new InvalidDataException(
                     "The image dimensions are too large. Use an image with fewer than 40 megapixels.");
             }
+            using var bitmap = new SKBitmap(codec.Info);
+            if (codec.GetPixels(bitmap.Info, bitmap.GetPixels()) != SKCodecResult.Success)
+            {
+                throw new InvalidDataException("The image content could not be decoded.");
+            }
         }
         catch (InvalidDataException exception)
         {
