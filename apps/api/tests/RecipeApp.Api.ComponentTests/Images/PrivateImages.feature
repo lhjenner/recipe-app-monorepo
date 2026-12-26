@@ -71,3 +71,13 @@ Feature: Private recipe image delivery
     When the owner removes the recipe photo
     Then the photo removal succeeds with cleanup pending
     And a retry deletes the old object and clears its cleanup record
+
+  Scenario: Cleanup batches translate retry backoff and delay retries
+    Given an orphan photo cleanup has failed once
+    When the cleanup batch is processed
+    Then the photo cleanup attempt count is 1
+    When the cleanup retry delay expires
+    And the cleanup batch is processed
+    Then the photo cleanup attempt count is 2
+    When the cleanup batch is processed
+    Then the photo cleanup attempt count is 2

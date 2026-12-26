@@ -24,11 +24,23 @@ public sealed class RecipeImageCleanupProcessor(
     {
         await using var database = await databaseFactory.CreateDbContextAsync(cancellationToken);
         var now = timeProvider.GetUtcNow().UtcDateTime;
+        var initialAttemptCutoff = now.AddMinutes(-1);
+        var twoMinuteRetryCutoff = now.AddMinutes(-2);
+        var fourMinuteRetryCutoff = now.AddMinutes(-4);
+        var eightMinuteRetryCutoff = now.AddMinutes(-8);
+        var sixteenMinuteRetryCutoff = now.AddMinutes(-16);
+        var thirtyTwoMinuteRetryCutoff = now.AddMinutes(-32);
+        var sixtyMinuteRetryCutoff = now.AddMinutes(-60);
         var records = await database.RecipeImageCleanupRecords
             .Where(row => (row.StorageScope == storage.Scope || row.StorageScope == null)
-                && (row.LastAttemptAtUtc == null
-                    ? row.CreatedAtUtc < now.AddMinutes(-1)
-                    : row.LastAttemptAtUtc < now.AddMinutes(-RetryDelay(row.Attempts))))
+                && ((row.LastAttemptAtUtc == null && row.CreatedAtUtc < initialAttemptCutoff)
+                    || (row.LastAttemptAtUtc != null && row.Attempts <= 0 && row.LastAttemptAtUtc < now)
+                    || (row.LastAttemptAtUtc != null && row.Attempts == 1 && row.LastAttemptAtUtc < twoMinuteRetryCutoff)
+                    || (row.LastAttemptAtUtc != null && row.Attempts == 2 && row.LastAttemptAtUtc < fourMinuteRetryCutoff)
+                    || (row.LastAttemptAtUtc != null && row.Attempts == 3 && row.LastAttemptAtUtc < eightMinuteRetryCutoff)
+                    || (row.LastAttemptAtUtc != null && row.Attempts == 4 && row.LastAttemptAtUtc < sixteenMinuteRetryCutoff)
+                    || (row.LastAttemptAtUtc != null && row.Attempts == 5 && row.LastAttemptAtUtc < thirtyTwoMinuteRetryCutoff)
+                    || (row.LastAttemptAtUtc != null && row.Attempts >= 6 && row.LastAttemptAtUtc < sixtyMinuteRetryCutoff)))
             .OrderBy(row => row.CreatedAtUtc)
             .Take(BatchSize)
             .Select(row => row.ObjectKey)
@@ -88,7 +100,4 @@ public sealed class RecipeImageCleanupProcessor(
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
-
-    private static int RetryDelay(int attempts) =>
-        attempts <= 0 ? 0 : Math.Min(60, 1 << Math.Min(attempts, 6));
 }
