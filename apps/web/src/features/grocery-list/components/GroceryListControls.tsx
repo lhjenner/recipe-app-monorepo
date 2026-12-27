@@ -1,5 +1,8 @@
 import type { RefObject } from 'react';
+import { Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import FloatingAction from '../../../shared/components/FloatingAction';
+import MobileActionsMenu from '../../../shared/components/MobileActionsMenu';
 import { useIsMobile } from '../../../shared/hooks/useIsMobile';
 import type { SupermarketStore } from '../../ingredients/services/ingredientsApi';
 import GroceryMobileActions from './GroceryMobileActions';
@@ -14,6 +17,7 @@ interface GroceryListControlsProps {
   onOpenCommonItems: () => void;
   addButtonRef: RefObject<HTMLButtonElement | null>;
   commonItemsButtonRef: RefObject<HTMLButtonElement | null>;
+  floatingButtonRef: RefObject<HTMLButtonElement | null>;
   onClear: () => void;
   outstandingCount: number;
   disabled: boolean;
@@ -34,6 +38,7 @@ function GroceryListControls({
   onOpenCommonItems,
   addButtonRef,
   commonItemsButtonRef,
+  floatingButtonRef,
   onClear,
   outstandingCount,
   disabled,
@@ -79,6 +84,20 @@ function GroceryListControls({
           </div>
         )}
       </header>
+
+      {!isMobile && (
+        <FloatingAction anchorRef={addButtonRef}>
+          <MobileActionsMenu label="Quick add grocery items" className="grocery-floating-actions"
+            buttonRef={floatingButtonRef}
+            triggerClassName="btn btn-primary floating-action-trigger"
+            triggerIcon={<Plus aria-hidden="true" />}
+            items={[
+              { kind: 'button', label: 'Add items', disabled: !canAdd || disabled, onClick: onAdd },
+              { kind: 'button', label: 'Common items', onClick: onOpenCommonItems },
+            ]}
+          />
+        </FloatingAction>
+      )}
 
       <div className="grocery-list-controls">
         <label className="grocery-store-select" htmlFor="grocery-store">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { MoreVertical } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -11,10 +11,14 @@ interface MobileActionsMenuProps {
   className: string;
   buttonRef?: RefObject<HTMLButtonElement | null>;
   onTriggerRefChange?: (element: HTMLButtonElement | null) => void;
+  triggerClassName?: string;
+  triggerIcon?: ReactNode;
   items: MobileAction[];
 }
 
-function MobileActionsMenu({ label, className, buttonRef, onTriggerRefChange, items }: MobileActionsMenuProps) {
+function MobileActionsMenu({
+  label, className, buttonRef, onTriggerRefChange, triggerClassName, triggerIcon, items,
+}: MobileActionsMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const actionsId = useId();
   const actionsRef = useRef<HTMLDivElement>(null);
@@ -50,13 +54,13 @@ function MobileActionsMenu({ label, className, buttonRef, onTriggerRefChange, it
       <button
         ref={setTriggerRef}
         type="button"
-        className="mobile-actions-trigger"
+        className={triggerClassName ?? 'mobile-actions-trigger'}
         aria-label={label}
         aria-expanded={isOpen}
         aria-controls={isOpen ? actionsId : undefined}
         onClick={() => setIsOpen((open) => !open)}
       >
-        <MoreVertical aria-hidden="true" />
+        {triggerIcon ?? <MoreVertical aria-hidden="true" />}
       </button>
       {isOpen && (
         <div id={actionsId} className="mobile-actions-menu" role="group" aria-label={label}>

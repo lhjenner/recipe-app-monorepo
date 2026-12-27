@@ -304,6 +304,106 @@ test('orders departments for shopping on mobile and desktop', async ({ page }) =
   }
 });
 
+test('desktop floating actions follow the Add items button and open grocery dialogs', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await mockAuthApi(page, { hasSession: true });
+  await mockGroceryApi(page);
+  await mockIngredientApi(page, []);
+  for (const lookup of ['categories', 'departments']) {
+    await page.route(`**/api/${lookup}`, (route) => route.fulfill({ json: [] }));
+  }
+  const items = Array.from({ length: 30 }, (_, index) => ({
+    ...groceryList.items[0],
+    id: `00000000-0000-7000-8000-${String(index + 1).padStart(12, '0')}`,
+    name: `item ${index + 1}`,
+  }));
+  await page.route('**/api/grocery-list', (route) =>
+    route.fulfill({ json: { ...groceryList, items } }));
+  await page.goto('/grocery-list');
+
+  const floating = page.getByRole('button', { name: 'Quick add grocery items' });
+  const headerAdd = page.getByRole('button', { name: 'Add items', exact: true });
+  await expect(headerAdd).toBeVisible();
+  await expect(floating).toHaveCount(0);
+  await headerAdd.evaluate((button) => {
+    const header = document.querySelector('.app-header');
+    if (!header) throw new Error('App header must be present');
+    window.scrollBy(0, button.getBoundingClientRect().bottom - header.getBoundingClientRect().bottom + 5);
+  });
+  await expect(floating).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(floating).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(floating).toBeVisible();
+  const box = await floating.boundingBox();
+  if (!box) throw new Error('Floating button must be visible');
+  expect(box.width).toBe(box.height);
+  expect(box.x + box.width).toBeGreaterThan(1200);
+  expect(box.y + box.height).toBeGreaterThan(620);
+  await expect(floating).toHaveClass(/btn-primary/);
+  await expect(floating).toHaveCSS('border-radius', '50%');
+
+  await floating.focus();
+  await floating.press('Enter');
+  const options = page.getByRole('group', { name: 'Quick add grocery items' });
+  await expect(options.getByRole('button')).toHaveText(['Add items', 'Common items']);
+  await expect(floating).toHaveAttribute('aria-expanded', 'true');
+  const optionsBox = await options.boundingBox();
+  if (!optionsBox) throw new Error('Floating options must be visible');
+  expect(optionsBox.y + optionsBox.height).toBeLessThan(box.y);
+  await page.keyboard.press('Tab');
+  await expect(options.getByRole('button', { name: 'Add items', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(options).toHaveCount(0);
+  await expect(floating).toBeFocused();
+  await floating.click();
+  await page.mouse.click(10, 350);
+  await expect(options).toHaveCount(0);
+
+  for (const [action, dialogName] of [
+    ['Add items', 'Add items to Grocery List'],
+    ['Common items', 'Common Items'],
+  ] as const) {
+    await floating.click();
+    await options.getByRole('button', { name: action, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: dialogName });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(floating).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  }
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(floating).toHaveCount(0);
+  await expect(headerAdd).toBeFocused();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(floating).toBeVisible();
+  await floating.click();
+  await options.getByRole('button', { name: 'Common items', exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.getByRole('dialog', { name: 'Common Items' }).getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('button', { name: 'Grocery List actions' })).toBeFocused();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(floating).toHaveCount(0);
+});
+
+test('floating Add items stays disabled if the grocery list fails to load', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 320 });
+  await mockAuthApi(page, { hasSession: true });
+  await mockGroceryApi(page);
+  await page.route('**/api/grocery-list', (route) =>
+    route.fulfill({ status: 503, json: { title: 'Unavailable' } }));
+  await page.goto('/grocery-list');
+  await expect(page.getByRole('button', { name: 'Retry grocery list' })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const floating = page.getByRole('button', { name: 'Quick add grocery items' });
+  await expect(floating).toBeVisible();
+  await floating.click();
+  const options = page.getByRole('group', { name: 'Quick add grocery items' });
+  await expect(options.getByRole('button', { name: 'Add items', exact: true })).toBeDisabled();
+  await expect(options.getByRole('button', { name: 'Common items', exact: true })).toBeEnabled();
+});
+
 test('grocery dialogs restore focus to the current layout after resizing', async ({ page }) => {
   await mockAuthApi(page, { hasSession: true });
   await mockGroceryApi(page);

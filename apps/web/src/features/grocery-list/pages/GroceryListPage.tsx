@@ -43,6 +43,13 @@ function GroceryListPage() {
   const [isManagingCommonItems, setIsManagingCommonItems] = useState(false);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const commonItemsButtonRef = useRef<HTMLButtonElement>(null);
+  const floatingButtonRef = useRef<HTMLButtonElement>(null);
+  const addReturnFocusRef = useMemo(() => ({
+    get current() { return floatingButtonRef.current ?? addButtonRef.current; },
+  }), []);
+  const commonReturnFocusRef = useMemo(() => ({
+    get current() { return floatingButtonRef.current ?? commonItemsButtonRef.current; },
+  }), []);
   const [editingItem, setEditingItem] = useState<GroceryItem | null>(null);
   const stores = useMemo(
     () => supermarkets.data?.flatMap((chain) => chain.stores) ?? [],
@@ -105,6 +112,7 @@ function GroceryListPage() {
             onOpenCommonItems={() => setIsManagingCommonItems(true)}
             addButtonRef={addButtonRef}
             commonItemsButtonRef={commonItemsButtonRef}
+            floatingButtonRef={floatingButtonRef}
             onClear={clearAll.request}
             outstandingCount={outstandingItems.length}
             disabled={mutationsDisabled}
@@ -226,7 +234,7 @@ function GroceryListPage() {
       {isAddingItems && grocery.data && (
         <GroceryManualEntryModal
           expectedListVersion={grocery.data.version}
-          returnFocusRef={addButtonRef}
+          returnFocusRef={addReturnFocusRef}
           onClose={() => setIsAddingItems(false)}
           onAdded={grocery.reload}
         />
@@ -238,7 +246,7 @@ function GroceryListPage() {
           error={commonItems.error}
           isStale={commonItems.isStale}
           listVersion={grocery.data?.version ?? null}
-          returnFocusRef={commonItemsButtonRef}
+          returnFocusRef={commonReturnFocusRef}
           onReload={commonItems.reload}
           onGroceryReload={grocery.reload}
           onClose={() => setIsManagingCommonItems(false)}

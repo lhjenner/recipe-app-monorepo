@@ -347,6 +347,7 @@ All routes require authentication, DTOs, cancellation propagation and centralize
 - Desktop grouping/list and mobile cards expose the same essential actions. Use the existing 700 px breakpoint and shared spacing; do not create a second global stylesheet or monolithic component.
 - Mobile department/group headings use the same muted background and text colour tokens as desktop group headings, with padded section headers to distinguish groups.
 - Department/group headings are keyboard-accessible accordion toggles on desktop and mobile. Start expanded and allow multiple groups open independently; preserve the open/closed state when switching between desktop and mobile layouts.
+- On desktop, when the Add items button is out of view, provide a floating action with Add items and Common items; hide it when the original button returns to view.
 - Fixed choices use native selects; Ingredient typeahead uses shared `LookupTypeahead`. Accessible labels, focus management, keyboard actions, and error/status announcements.
 - Group by selected store's department: Produce first, other departments alphabetically with numbers compared numerically, then Uncategorised and Not stocked here. Within each group, sort by title-cased name with a stable item-ID tie-break. Persist selected seeded store locally; no additional store-management screen.
 - Resolve current linked mappings for display. Unmapped/ad-hoc-without-mapping items show "Uncategorised"; not stocked remains explicitly visible as "Not stocked here", not silently hidden or purchased.
@@ -484,6 +485,7 @@ Unit = xUnit/FluentAssertions for backend and Vitest for frontend; BDD = Reqnrol
 | AC-39 | Existing persistent development data | Database migrations and focused regression run | Existing Ingredient/Recipe IDs, text, provenance and images are preserved; no Firestore or provider change is required to develop PRD05 | BDD |
 | AC-41 | A visible list and changes made from a second device | A 15-second polling interval elapses and its read succeeds | Updates appear automatically with a change notice; unchanged reads do not announce changes; no overlapping reads, stale-response rollback or dirty-form overwrite | Unit + BDD + E2E |
 | AC-42 | Polling page becomes hidden, restored, disconnected, reconnected or exits/logs out | Lifecycle and connectivity events occur | Hidden/exited polling stops; return/reconnection fetches immediately and resumes one interval only while visible; failed checks show stale state/last success; only a successful read clears that state; expired sessions stop owner-scoped polling | Unit + E2E |
+| AC-65 | Grocery List on desktop | Add items scrolls out of view or returns | A floating action offers Add items and Common items while the original is out of view, respects disabled states, and disappears when it returns; it is not shown on mobile | E2E |
 
 ### Common and Pending Items
 
