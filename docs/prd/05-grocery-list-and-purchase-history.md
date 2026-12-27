@@ -348,7 +348,7 @@ All routes require authentication, DTOs, cancellation propagation and centralize
 - Mobile department/group headings use the same muted background and text colour tokens as desktop group headings, with padded section headers to distinguish groups.
 - Department/group headings are keyboard-accessible accordion toggles on desktop and mobile. Start expanded and allow multiple groups open independently; preserve the open/closed state when switching between desktop and mobile layouts.
 - Fixed choices use native selects; Ingredient typeahead uses shared `LookupTypeahead`. Accessible labels, focus management, keyboard actions, and error/status announcements.
-- Default group by selected store's department and then title-cased name, with stable item-ID tie-break. Persist selected seeded store locally; no additional store-management screen.
+- Group by selected store's department: Produce first, other departments alphabetically with numbers compared numerically, then Uncategorised and Not stocked here. Within each group, sort by title-cased name with a stable item-ID tie-break. Persist selected seeded store locally; no additional store-management screen.
 - Resolve current linked mappings for display. Unmapped/ad-hoc-without-mapping items show "Uncategorised"; not stocked remains explicitly visible as "Not stocked here", not silently hidden or purchased.
 - Clearly label requirement totals, unresolved source text, outstanding purchase quantity and purchase-origin/history state.
 - The To buy column and mobile cards reuse the Add Item quantity stepper: display the quantity only, without a purchase-unit suffix, and save each increment/decrement immediately without opening Edit. Preserve units, notes and department mappings internally. Keep quantities positive and at most 9,999, and serialize updates until the authoritative list refreshes. Surface failures; ambiguous network retries reuse the exact command rather than applying another increment.
@@ -474,7 +474,7 @@ Unit = xUnit/FluentAssertions for backend and Vitest for frontend; BDD = Reqnrol
 
 | ID | Given | When | Then | Test Type |
 |---|---|---|---|---|
-| AC-32 | Mapped, unmapped, not-stocked and ad-hoc items | Seeded store selection changes | Correct stable department/name grouping; not-stocked items remain explicit; selected store persists locally | Unit + BDD + E2E |
+| AC-32 | Mapped, unmapped, not-stocked and ad-hoc items | Seeded store selection changes | Produce appears first, other departments alphabetically with numbers compared numerically, then Uncategorised and Not stocked here; items remain sorted by name and selected store persists locally | Unit + BDD + E2E |
 | AC-33 | Lowercase names and single/batch lookup fields | Viewed, edited and blurred | Shared title case and dropdowns apply without per-keystroke rewriting or bulk stored-data changes | Unit + E2E |
 | AC-34 | 375 px and 1280 px viewports with keyboard navigation | Primary workflows run | Add Recipe/manual, quantity review, whole-line purchase, completed/history and Undo are accessible with equivalent essential behavior | E2E |
 | AC-35 | Loading, empty, all-completed, no-results, failed read/write and expired session | Views/actions run | Distinct states and explicit retry/session handling; no false committed success, lost dirty form on refresh or owner-state leakage | Unit + E2E |

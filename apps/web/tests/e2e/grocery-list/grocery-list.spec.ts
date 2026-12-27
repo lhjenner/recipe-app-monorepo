@@ -282,6 +282,28 @@ test('mobile grocery actions disable adding until the list loads', async ({ page
   await expect(add).toBeEnabled();
 });
 
+test('orders departments for shopping on mobile and desktop', async ({ page }) => {
+  await mockAuthApi(page, { hasSession: true });
+  await mockGroceryApi(page);
+  const aisleItems = ['1', '11', '2'].map((number, index) => ({
+    ...groceryList.items[3],
+    id: `00000000-0000-7000-8000-00000000031${index}`,
+    name: `item ${number}`,
+    adHocDepartmentName: `Aisle ${number}`,
+  }));
+  await page.route('**/api/grocery-list', (route) =>
+    route.fulfill({ json: { ...groceryList, items: [...groceryList.items, ...aisleItems] } }));
+  await page.goto('/grocery-list');
+  await page.getByLabel('Group for store').selectOption(selectedStoreId);
+
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(page.getByRole('button', {
+      name: /^(Produce|Aisle \d+|Pantry|Uncategorised|Not stocked here)$/,
+    })).toHaveText(['Produce', 'Aisle 1', 'Aisle 2', 'Aisle 11', 'Pantry', 'Uncategorised', 'Not stocked here']);
+  }
+});
+
 test('grocery dialogs restore focus to the current layout after resizing', async ({ page }) => {
   await mockAuthApi(page, { hasSession: true });
   await mockGroceryApi(page);
