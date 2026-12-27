@@ -3,6 +3,7 @@
   border-radius: 7px;
   background-color: var(--color-primary);
   color: var(--color-surface);
+  font: inherit;
   font-weight: var(--font-weight-semibold);
   cursor: pointer;
 }

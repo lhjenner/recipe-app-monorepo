@@ -56,6 +56,8 @@ export async function mockGroceryApi(page: Page): Promise<string[]> {
     requests.push(route.request().url());
     await route.fulfill({ status: 200, contentType: 'application/json', json: groceryHistory });
   });
+  await page.route('**/api/grocery-list/common-items', (route) =>
+    route.fulfill({ status: 200, json: [] }));
   await page.route('**/api/grocery-list', async (route) => {
     requests.push(route.request().url());
     await route.fulfill({ status: 200, contentType: 'application/json', json: groceryList });

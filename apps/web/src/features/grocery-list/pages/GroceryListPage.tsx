@@ -8,6 +8,7 @@ import GroceryListControls from '../components/GroceryListControls';
 import GroceryListOverlays from '../components/GroceryListOverlays';
 import GroceryItemList from '../components/GroceryItemList';
 import GroceryItemEditDialog from '../components/GroceryItemEditDialog';
+import GroceryCommonItemsModal from '../components/GroceryCommonItemsModal';
 import GroceryManualEntryModal from '../components/GroceryManualEntryModal';
 import GroceryRecipeSources from '../components/GroceryRecipeSources';
 import { groupGroceryItems } from '../models/groceryGrouping';
@@ -17,6 +18,7 @@ import { useGroceryItemRemoval } from '../hooks/useGroceryItemRemoval';
 import { useGroceryRecipeRemoval } from '../hooks/useGroceryRecipeRemoval';
 import { useGroceryClearAll } from '../hooks/useGroceryClearAll';
 import { useGroceryPurchaseActions } from '../hooks/useGroceryPurchaseActions';
+import { useCommonItems } from '../hooks/useCommonItems';
 import { getAucklandToday } from '../models/groceryDate';
 import type { GroceryItem } from '../services/groceryListApi';
 
@@ -29,6 +31,7 @@ function GroceryListPage() {
     from: showCompleted ? completedDate : undefined,
     to: showCompleted ? completedDate : undefined,
   });
+  const commonItems = useCommonItems();
   const quantityUpdate = useGroceryQuantityUpdate(grocery);
   const removal = useGroceryItemRemoval(grocery);
   const recipeRemoval = useGroceryRecipeRemoval(grocery);
@@ -37,6 +40,7 @@ function GroceryListPage() {
   const supermarkets = useSupermarkets();
   const [storePreference, setStorePreference] = useState(readStorePreference);
   const [isAddingItems, setIsAddingItems] = useState(false);
+  const [isManagingCommonItems, setIsManagingCommonItems] = useState(false);
   const [editingItem, setEditingItem] = useState<GroceryItem | null>(null);
   const stores = useMemo(
     () => supermarkets.data?.flatMap((chain) => chain.stores) ?? [],
@@ -93,6 +97,7 @@ function GroceryListPage() {
             storeError={supermarkets.error}
             onRetryStores={supermarkets.reload}
             onAdd={() => setIsAddingItems(true)}
+            onOpenCommonItems={() => setIsManagingCommonItems(true)}
             onClear={clearAll.request}
             outstandingCount={outstandingItems.length}
             disabled={mutationsDisabled}
@@ -125,6 +130,20 @@ function GroceryListPage() {
               Unable to check for updates. Showing the last successful list.
               <button className="btn btn-secondary" type="button" onClick={() => grocery.reload()}>Retry</button>
             </p>
+          )}
+          {commonItems.isStale && commonItems.data && (
+            <p className="grocery-stale-notice" role="status">
+              Unable to check for Common Items updates. Showing the last successful collection.
+              <button className="btn btn-secondary" type="button" onClick={commonItems.reload}>Retry Common Items</button>
+            </p>
+          )}
+          {commonItems.error && !commonItems.data && (
+            <div className="grocery-inline-error" role="alert">
+              <p>{commonItems.error}</p>
+              <button className="btn btn-secondary" type="button" onClick={commonItems.reload}>
+                Retry Common Items
+              </button>
+            </div>
           )}
           {grocery.isLoading && !grocery.data && (
             <p className="grocery-list-status" role="status">Loading your grocery list…</p>
@@ -202,6 +221,18 @@ function GroceryListPage() {
           expectedListVersion={grocery.data.version}
           onClose={() => setIsAddingItems(false)}
           onAdded={grocery.reload}
+        />
+      )}
+      {isManagingCommonItems && (
+        <GroceryCommonItemsModal
+          items={commonItems.data ?? []}
+          isLoading={commonItems.isLoading}
+          error={commonItems.error}
+          isStale={commonItems.isStale}
+          listVersion={grocery.data?.version ?? null}
+          onReload={commonItems.reload}
+          onGroceryReload={grocery.reload}
+          onClose={() => setIsManagingCommonItems(false)}
         />
       )}
       {currentEditingItem && grocery.data && (

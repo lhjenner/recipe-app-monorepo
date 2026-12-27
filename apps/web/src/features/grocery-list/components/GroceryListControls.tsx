@@ -8,6 +8,7 @@ interface GroceryListControlsProps {
   storeError: string | null;
   onRetryStores: () => void;
   onAdd: () => void;
+  onOpenCommonItems: () => void;
   onClear: () => void;
   outstandingCount: number;
   disabled: boolean;
@@ -25,6 +26,7 @@ function GroceryListControls({
   storeError,
   onRetryStores,
   onAdd,
+  onOpenCommonItems,
   onClear,
   outstandingCount,
   disabled,
@@ -44,6 +46,9 @@ function GroceryListControls({
         <div className="grocery-page-actions">
           <button className="btn btn-primary" type="button" onClick={onAdd} disabled={!canAdd || disabled}>
             Add items
+          </button>
+          <button className="btn btn-secondary" type="button" onClick={onOpenCommonItems}>
+            Common items
           </button>
           <Link className="btn btn-secondary" to="/grocery-list/history">Purchase history</Link>
           {outstandingCount > 0 && (

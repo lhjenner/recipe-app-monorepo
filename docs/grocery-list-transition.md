@@ -54,6 +54,9 @@ PostgreSQL Docker volume only when intentionally deleting local data.
   last readable list and remain explicitly stale until a successful read.
 - Mutations use command UUIDs and list/ingredient versions. A lost response can be
   replayed with the same command; changed replay payloads are rejected.
+- Common Items are owner-scoped and persist independently of Grocery demand.
+  Their creation, quantity changes, deletion and reviewed additions use durable
+  retry receipts. Common Items start empty; no legacy list is imported.
 - Purchases record the entire reviewed outstanding line. A later Undo appends one
   reversal and restores only the purchased quantity; it does not restore cancelled
   unrelated demand or erase history.

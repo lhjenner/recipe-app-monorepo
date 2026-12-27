@@ -96,4 +96,24 @@ public sealed class GroceryPersistenceModelTests
         recipeName.GetMaxLength().Should().BeNull();
         recipeName.GetColumnType().Should().Be("text");
     }
+
+    [Fact]
+    public void Saved_items_are_owner_scoped_unique_per_collection_and_use_row_versions()
+    {
+        var savedItem = _db.Model.FindEntityType(typeof(GrocerySavedItem))!;
+        var uniqueName = savedItem.GetIndexes()
+            .Single(index => index.GetDatabaseName() == "IX_GrocerySavedItems_OwnerUserId_Kind_NormalizedName");
+        var ingredientReference = savedItem.GetForeignKeys()
+            .Single(key => key.PrincipalEntityType.ClrType == typeof(Ingredient));
+
+        uniqueName.IsUnique.Should().BeTrue();
+        uniqueName.Properties.Select(property => property.Name)
+            .Should().Equal(
+                nameof(GrocerySavedItem.OwnerUserId),
+                nameof(GrocerySavedItem.Kind),
+                nameof(GrocerySavedItem.NormalizedName));
+        ingredientReference.Properties.Select(property => property.Name)
+            .Should().Equal(nameof(GrocerySavedItem.IngredientId), nameof(GrocerySavedItem.OwnerUserId));
+        savedItem.FindProperty(nameof(GrocerySavedItem.Version))!.IsConcurrencyToken.Should().BeTrue();
+    }
 }

@@ -1058,6 +1058,8 @@ test.describe('Grocery list reads', () => {
     let secondDeviceUpdated = false;
     await page.route('**/api/supermarkets', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', json: [] }));
+    await page.route('**/api/grocery-list/common-items', (route) =>
+      route.fulfill({ status: 200, json: [] }));
     await page.route('**/api/grocery-list', async (route) => {
       readCount += 1;
       const body = secondDeviceUpdated ? groceryList : { ...groceryList, items: [] };
