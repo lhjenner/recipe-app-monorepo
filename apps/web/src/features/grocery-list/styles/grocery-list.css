@@ -626,17 +626,25 @@
   }
 
   .grocery-page-heading {
+    position: relative;
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .grocery-heading-content {
+    padding-right: 48px;
+  }
+
+  .mobile-actions.grocery-mobile-actions {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    right: 0;
   }
 
   .grocery-list-controls {
     align-items: stretch;
     flex-direction: column;
-  }
-
-  .grocery-page-actions {
-    width: 100%;
   }
 
   .grocery-store-select {
@@ -721,8 +729,7 @@
     flex-direction: column;
   }
 
-  .grocery-entry-actions button,
-  .grocery-page-actions > * {
+  .grocery-entry-actions button {
     width: 100%;
   }
 

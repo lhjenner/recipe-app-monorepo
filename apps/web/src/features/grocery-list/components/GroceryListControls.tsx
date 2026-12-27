@@ -1,5 +1,8 @@
+import type { RefObject } from 'react';
 import { Link } from 'react-router-dom';
+import { useIsMobile } from '../../../shared/hooks/useIsMobile';
 import type { SupermarketStore } from '../../ingredients/services/ingredientsApi';
+import GroceryMobileActions from './GroceryMobileActions';
 
 interface GroceryListControlsProps {
   stores: SupermarketStore[];
@@ -9,6 +12,8 @@ interface GroceryListControlsProps {
   onRetryStores: () => void;
   onAdd: () => void;
   onOpenCommonItems: () => void;
+  addButtonRef: RefObject<HTMLButtonElement | null>;
+  commonItemsButtonRef: RefObject<HTMLButtonElement | null>;
   onClear: () => void;
   outstandingCount: number;
   disabled: boolean;
@@ -27,6 +32,8 @@ function GroceryListControls({
   onRetryStores,
   onAdd,
   onOpenCommonItems,
+  addButtonRef,
+  commonItemsButtonRef,
   onClear,
   outstandingCount,
   disabled,
@@ -36,27 +43,41 @@ function GroceryListControls({
   completedDate,
   onCompletedDateChange,
 }: GroceryListControlsProps) {
+  const isMobile = useIsMobile();
   return (
     <>
       <header className="grocery-page-heading">
-        <div>
+        <div className="grocery-heading-content">
           <h1 id="grocery-list-heading">Grocery List</h1>
           <p>Outstanding items are grouped by their selected store and department.</p>
         </div>
-        <div className="grocery-page-actions">
-          <button className="btn btn-primary" type="button" onClick={onAdd} disabled={!canAdd || disabled}>
-            Add items
-          </button>
-          <button className="btn btn-secondary" type="button" onClick={onOpenCommonItems}>
-            Common items
-          </button>
-          <Link className="btn btn-secondary" to="/grocery-list/history">Purchase history</Link>
-          {outstandingCount > 0 && (
-            <button className="btn btn-danger" type="button" onClick={onClear} disabled={disabled}>
-              Clear outstanding list
+        {isMobile ? (
+          <GroceryMobileActions
+            onAdd={onAdd}
+            onOpenCommonItems={onOpenCommonItems}
+            onClear={onClear}
+            outstandingCount={outstandingCount}
+            disabled={disabled}
+            canAdd={canAdd}
+            addButtonRef={addButtonRef}
+            commonItemsButtonRef={commonItemsButtonRef}
+          />
+        ) : (
+          <div className="grocery-page-actions">
+            <button ref={addButtonRef} className="btn btn-primary" type="button" onClick={onAdd} disabled={!canAdd || disabled}>
+              Add items
             </button>
-          )}
-        </div>
+            <button ref={commonItemsButtonRef} className="btn btn-secondary" type="button" onClick={onOpenCommonItems}>
+              Common items
+            </button>
+            <Link className="btn btn-secondary" to="/grocery-list/history">Purchase history</Link>
+            {outstandingCount > 0 && (
+              <button className="btn btn-danger" type="button" onClick={onClear} disabled={disabled}>
+                Clear outstanding list
+              </button>
+            )}
+          </div>
+        )}
       </header>
 
       <div className="grocery-list-controls">

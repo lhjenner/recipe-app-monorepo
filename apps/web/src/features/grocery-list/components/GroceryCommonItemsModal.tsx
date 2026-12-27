@@ -1,3 +1,4 @@
+import type { RefObject } from 'react';
 import GroceryCommonItemRow from './GroceryCommonItemRow';
 import GroceryCommonItemForm from './GroceryCommonItemForm';
 import GroceryCommonItemsReview from './GroceryCommonItemsReview';
@@ -19,6 +20,7 @@ interface GroceryCommonItemsModalProps {
   error: string | null;
   isStale: boolean;
   listVersion: number | null;
+  returnFocusRef?: RefObject<HTMLButtonElement | null>;
   onReload: () => void;
   onGroceryReload: () => void;
   onClose: () => void;
@@ -30,6 +32,7 @@ function GroceryCommonItemsModal({
   error: loadError,
   isStale,
   listVersion,
+  returnFocusRef,
   onReload,
   onGroceryReload,
   onClose,
@@ -130,6 +133,7 @@ function GroceryCommonItemsModal({
       labelledBy="grocery-common-items-heading"
       className="grocery-common-items-dialog"
       initialFocusSelector="input"
+      returnFocusRef={returnFocusRef}
       locked={locked}
       onClose={onClose}
     >

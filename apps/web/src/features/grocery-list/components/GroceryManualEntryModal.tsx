@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import { useGroceryEntryLookups } from '../hooks/useGroceryEntryLookups';
 import type { GroceryManualEntryCommand } from '../services/groceryListApi';
 import { useGroceryManualReview } from '../hooks/useGroceryManualReview';
@@ -8,6 +8,7 @@ import GroceryManualEntryRow, { type GroceryManualEntryDraft } from './GroceryMa
 
 interface GroceryManualEntryModalProps {
   expectedListVersion: number;
+  returnFocusRef?: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
   onAdded: () => void;
 }
@@ -24,6 +25,7 @@ const emptyRow = (): GroceryManualEntryDraft => ({
 
 function GroceryManualEntryModal({
   expectedListVersion,
+  returnFocusRef,
   onClose,
   onAdded,
 }: GroceryManualEntryModalProps) {
@@ -105,7 +107,7 @@ function GroceryManualEntryModal({
 
   return (
     <ModalContainer labelledBy="grocery-entry-heading" className="grocery-entry-dialog"
-      initialFocusSelector="input" locked={mutation.locked} onClose={onClose}>
+      initialFocusSelector="input" returnFocusRef={returnFocusRef} locked={mutation.locked} onClose={onClose}>
       <header className="grocery-entry-heading">
         <div>
           <h2 id="grocery-entry-heading">Add items to Grocery List</h2>

@@ -57,7 +57,11 @@ for (const width of [390, 1280]) {
     });
 
     await page.goto('/grocery-list');
-    await page.getByRole('button', { name: 'Common items' }).click();
+    const openCommonItems = async () => {
+      if (width <= 700) await page.getByRole('button', { name: 'Grocery List actions' }).click();
+      await page.getByRole('button', { name: 'Common items' }).click();
+    };
+    await openCommonItems();
     const dialog = page.getByRole('dialog', { name: 'Common Items' });
     await expect(dialog.getByText('No Common Items saved yet.')).toBeVisible();
     const saveButton = dialog.getByRole('button', { name: 'Save Common item' });
@@ -91,13 +95,13 @@ for (const width of [390, 1280]) {
     await dialog.getByRole('button', { name: 'Cancel' }).click();
 
     await page.reload();
-    await page.getByRole('button', { name: 'Common items' }).click();
+    await openCommonItems();
     await expect(dialog.getByRole('spinbutton', { name: 'Quantity for Oats' })).toHaveValue('2');
     await dialog.getByRole('checkbox', { name: 'Select Oats' }).check();
     await dialog.getByRole('button', { name: 'Add selected to Grocery List' }).click();
     await expect(dialog).toBeHidden();
     expect(promotion).toMatchObject({ items: [{ id: saved[0].id, expectedVersion: 2 }] });
-    await page.getByRole('button', { name: 'Common items' }).click();
+    await openCommonItems();
     await expect(dialog.getByRole('spinbutton', { name: 'Quantity for Oats' })).toHaveValue('2');
     const deleteButton = dialog.getByRole('button', { name: 'Delete Oats from Common Items' });
     const deleteIcon = deleteButton.locator('svg');

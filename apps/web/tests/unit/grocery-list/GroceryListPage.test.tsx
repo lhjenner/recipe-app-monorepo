@@ -25,6 +25,10 @@ vi.mock('../../../src/features/grocery-list/hooks/useCommonItems', () => ({
   useCommonItems: mocks.useCommonItems,
 }));
 
+vi.mock('../../../src/shared/hooks/useIsMobile', () => ({
+  useIsMobile: () => false,
+}));
+
 vi.mock('../../../src/features/ingredients/hooks/useSupermarkets', () => ({
   useSupermarkets: mocks.useSupermarkets,
 }));

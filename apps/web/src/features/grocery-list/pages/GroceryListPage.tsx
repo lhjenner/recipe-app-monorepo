@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PageTitle from '../../../shared/components/PageTitle';
 import Snackbar from '../../../shared/components/Snackbar';
@@ -41,6 +41,8 @@ function GroceryListPage() {
   const [storePreference, setStorePreference] = useState(readStorePreference);
   const [isAddingItems, setIsAddingItems] = useState(false);
   const [isManagingCommonItems, setIsManagingCommonItems] = useState(false);
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+  const commonItemsButtonRef = useRef<HTMLButtonElement>(null);
   const [editingItem, setEditingItem] = useState<GroceryItem | null>(null);
   const stores = useMemo(
     () => supermarkets.data?.flatMap((chain) => chain.stores) ?? [],
@@ -98,6 +100,8 @@ function GroceryListPage() {
             onRetryStores={supermarkets.reload}
             onAdd={() => setIsAddingItems(true)}
             onOpenCommonItems={() => setIsManagingCommonItems(true)}
+            addButtonRef={addButtonRef}
+            commonItemsButtonRef={commonItemsButtonRef}
             onClear={clearAll.request}
             outstandingCount={outstandingItems.length}
             disabled={mutationsDisabled}
@@ -219,6 +223,7 @@ function GroceryListPage() {
       {isAddingItems && grocery.data && (
         <GroceryManualEntryModal
           expectedListVersion={grocery.data.version}
+          returnFocusRef={addButtonRef}
           onClose={() => setIsAddingItems(false)}
           onAdded={grocery.reload}
         />
@@ -230,6 +235,7 @@ function GroceryListPage() {
           error={commonItems.error}
           isStale={commonItems.isStale}
           listVersion={grocery.data?.version ?? null}
+          returnFocusRef={commonItemsButtonRef}
           onReload={commonItems.reload}
           onGroceryReload={grocery.reload}
           onClose={() => setIsManagingCommonItems(false)}

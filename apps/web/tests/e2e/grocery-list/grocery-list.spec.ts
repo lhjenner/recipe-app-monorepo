@@ -3,10 +3,170 @@ import { mockAuthApi } from '../support/mockAuthApi.ts';
 import { expectAccordionChevron } from '../support/accordionAssertions.ts';
 import { groceryList, mockGroceryApi, selectedStoreId } from '../support/mockGroceryApi.ts';
 import { ingredient, mockIngredientApi } from '../support/mockIngredientListApi.ts';
+import { mockRecipeApi, recipeId } from '../support/mockRecipeApi.ts';
 import type {
   GroceryHistoryEvent,
   GroceryManualEntryCommand,
 } from '../../../src/features/grocery-list/services/groceryListApi.ts';
+
+test('mobile grocery actions share the recipe menu pattern and preserve actions', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockAuthApi(page, { hasSession: true });
+  await mockRecipeApi(page);
+  await mockGroceryApi(page);
+  await mockIngredientApi(page, []);
+  for (const lookup of ['categories', 'departments']) {
+    await page.route(`**/api/${lookup}`, (route) => route.fulfill({ json: [] }));
+  }
+  await page.goto('/grocery-list');
+
+  const trigger = page.getByRole('button', { name: 'Grocery List actions' });
+  await expect(trigger).toBeVisible();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('button', { name: 'Add items', exact: true })).toHaveCount(0);
+  await trigger.click();
+  const actions = page.getByRole('group', { name: 'Grocery List actions' });
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(actions.locator('a, button')).toHaveText([
+    'Add items', 'Common items', 'Purchase history', 'Clear outstanding list',
+  ]);
+  await expect(actions.getByRole('link', { name: 'Purchase history' })).toHaveAttribute('href', '/grocery-list/history');
+  const clearColors: string[] = [];
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+    const clearColor = await actions.getByRole('button', { name: 'Clear outstanding list' })
+      .evaluate((element) => getComputedStyle(element).color);
+    clearColors.push(clearColor);
+    const dangerColor = await page.evaluate(() => {
+      const element = document.createElement('span');
+      element.style.color = 'var(--color-danger)';
+      document.body.appendChild(element);
+      const color = getComputedStyle(element).color;
+      element.remove();
+      return color;
+    });
+    expect(clearColor).toBe(dangerColor);
+  }
+  await page.keyboard.press('Escape');
+  await expect(actions).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await page.getByRole('heading', { name: 'Grocery List' }).click();
+  await expect(actions).toHaveCount(0);
+
+  await trigger.click();
+  await actions.getByRole('button', { name: 'Add items' }).click();
+  const addDialog = page.getByRole('dialog', { name: 'Add items to Grocery List' });
+  await expect(addDialog).toBeVisible();
+  await addDialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await actions.getByRole('button', { name: 'Common items' }).click();
+  const commonDialog = page.getByRole('dialog', { name: 'Common Items' });
+  await expect(commonDialog).toBeVisible();
+  await commonDialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await actions.getByRole('button', { name: 'Clear outstanding list' }).click();
+  const clearDialog = page.getByRole('dialog', { name: 'Clear outstanding grocery list?' });
+  await expect(clearDialog).toBeVisible();
+  await expect(clearDialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await clearDialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await actions.getByRole('link', { name: 'Purchase history' }).click();
+  await expect(page.getByRole('heading', { name: 'Purchase History' })).toBeVisible();
+  await page.goto(`/recipes/${recipeId}`);
+  await page.getByRole('button', { name: 'Recipe actions' }).click();
+  for (const [index, theme] of ['light', 'dark'].entries()) {
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+    await expect(page.getByRole('button', { name: 'Archive', exact: true })).toHaveCSS('color', clearColors[index]);
+  }
+});
+
+test('grocery actions switch at the mobile breakpoint and fit narrow screens', async ({ page }) => {
+  await mockAuthApi(page, { hasSession: true });
+  await mockGroceryApi(page);
+  await page.goto('/grocery-list');
+  for (const width of [320, 390, 700, 701, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    const trigger = page.getByRole('button', { name: 'Grocery List actions' });
+    if (width <= 700) {
+      await expect(trigger).toBeVisible();
+      await trigger.click();
+      const actions = page.getByRole('group', { name: 'Grocery List actions' });
+      const box = await actions.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+      await trigger.click();
+    } else {
+      await expect(trigger).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Add items', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Common items' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Purchase history' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Clear outstanding list' })).toBeVisible();
+    }
+  }
+});
+
+test('mobile grocery actions hide clear when there are no outstanding items', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockAuthApi(page, { hasSession: true });
+  await mockGroceryApi(page);
+  await page.route('**/api/grocery-list', (route) =>
+    route.fulfill({ json: { ...groceryList, items: [] } }));
+  await page.goto('/grocery-list');
+  await expect(page.getByText('There are no outstanding grocery items.')).toBeVisible();
+  await page.getByRole('button', { name: 'Grocery List actions' }).click();
+  await expect(page.getByRole('button', { name: 'Add items', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Clear outstanding list' })).toHaveCount(0);
+});
+
+test('mobile grocery actions disable adding until the list loads', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockAuthApi(page, { hasSession: true });
+  await mockGroceryApi(page);
+  let releaseList = () => {};
+  const listReady = new Promise<void>((resolve) => { releaseList = resolve; });
+  await page.route('**/api/grocery-list', async (route) => {
+    await listReady;
+    await route.fulfill({ json: groceryList });
+  });
+  await page.goto('/grocery-list');
+  await page.getByRole('button', { name: 'Grocery List actions' }).click();
+  const add = page.getByRole('button', { name: 'Add items', exact: true });
+  await expect(add).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Common items' })).toBeEnabled();
+  releaseList();
+  await expect(add).toBeEnabled();
+});
+
+test('grocery dialogs restore focus to the current layout after resizing', async ({ page }) => {
+  await mockAuthApi(page, { hasSession: true });
+  await mockGroceryApi(page);
+  await mockIngredientApi(page, []);
+  for (const lookup of ['categories', 'departments']) {
+    await page.route(`**/api/${lookup}`, (route) => route.fulfill({ json: [] }));
+  }
+  await page.goto('/grocery-list');
+  for (const [action, dialogName, fromWidth, toWidth] of [
+    ['Add items', 'Add items to Grocery List', 1280, 390],
+    ['Add items', 'Add items to Grocery List', 390, 1280],
+    ['Common items', 'Common Items', 390, 1280],
+    ['Common items', 'Common Items', 1280, 390],
+  ] as const) {
+    await page.setViewportSize({ width: fromWidth, height: 844 });
+    if (fromWidth <= 700) await page.getByRole('button', { name: 'Grocery List actions' }).click();
+    await page.getByRole('button', { name: action, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: dialogName });
+    await expect(dialog).toBeVisible();
+    await page.setViewportSize({ width: toWidth, height: 844 });
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    const returnTarget = toWidth <= 700 ? 'Grocery List actions' : action;
+    await expect(page.getByRole('button', { name: returnTarget, exact: true })).toBeFocused();
+  }
+});
 
 test('requires confirmation before removing an item and allows cancellation with Escape', async ({ page }) => {
   await mockAuthApi(page, { hasSession: true });
@@ -147,6 +307,7 @@ test(`records a whole-line purchase without confirmation and reverses it at ${wi
   await expect(page.getByText('Purchase undone.', { exact: true })).toBeVisible();
   await expect(itemRow).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'Grocery list updated.' })).toHaveCount(0);
+  if (width <= 700) await page.getByRole('button', { name: 'Grocery List actions' }).click();
   await page.getByRole('link', { name: 'Purchase history' }).click();
   const history = width > 700
     ? page.getByRole('table', { name: 'Purchase history' })
@@ -456,6 +617,7 @@ test('cancels a manual entry from the form actions without submitting', async ({
   const trigger = page.getByRole('button', { name: 'Add items', exact: true });
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 });
+    if (width <= 700) await page.getByRole('button', { name: 'Grocery List actions' }).click();
     await trigger.click();
     const dialog = page.getByRole('dialog', { name: 'Add items to Grocery List' });
     await dialog.getByRole('combobox', { name: 'Name' }).fill('Oats');
@@ -466,7 +628,7 @@ test('cancels a manual entry from the form actions without submitting', async ({
     await expect(dialog.getByRole('button', { name: 'Close' })).toHaveCount(0);
     await cancel.click();
     await expect(dialog).toHaveCount(0);
-    await expect(trigger).toBeFocused();
+    await expect(width <= 700 ? page.getByRole('button', { name: 'Grocery List actions' }) : trigger).toBeFocused();
   }
   expect(submissions).toBe(0);
 });
@@ -1023,6 +1185,7 @@ test.describe('Grocery list reads', () => {
       await expect(card).toHaveCSS('border-color', 'rgb(74, 124, 89)');
     }
 
+    await page.getByRole('button', { name: 'Grocery List actions' }).click();
     await page.getByRole('link', { name: 'Purchase history' }).click();
     await expect(page.getByRole('heading', { name: 'Purchase History' })).toBeVisible();
     await expect(page.getByTestId('mobile-page-title')).toHaveText('Purchase History');
