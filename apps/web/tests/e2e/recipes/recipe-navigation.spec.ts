@@ -133,6 +133,31 @@ test('stays on Edit after a save failure and leaves only after a successful save
   expect(attempts).toBe(2);
 });
 
+test('preserves the editor on a 409 conflict and allows an explicit reload', async ({ page }) => {
+  let reloadRequested = false;
+  await page.route(`**/api/recipes/${recipeId}`, async (route) => {
+    await route.fulfill({
+      status: 409,
+      json: {
+        title: 'Recipe conflict',
+        detail: 'This recipe was changed elsewhere.',
+      },
+    });
+  });
+  await setup(page, `/recipes/${recipeId}/edit`);
+  await page.route(`**/api/recipes/${recipeId}/edit`, async (route) => {
+    reloadRequested = true;
+    await route.fulfill({ json: { ...recipe, name: 'Newer Soup', version: 8 } });
+  });
+  await page.getByLabel('Recipe name').fill('My unsaved soup');
+  await page.getByRole('button', { name: 'Save and continue editing' }).click();
+  await expect(page.getByRole('alert')).toContainText('This recipe was changed elsewhere.');
+  await expect(page.getByLabel('Recipe name')).toHaveValue('My Unsaved Soup');
+  await page.getByRole('button', { name: 'Reload latest' }).click();
+  await expect.poll(() => reloadRequested).toBe(true);
+  await expect(page.getByLabel('Recipe name')).toHaveValue('Newer Soup');
+});
+
 test('saving before leaving Add respects empty-step review and the original destination', async ({ page }) => {
   let request: { name: string; steps: unknown[] } | undefined;
   await page.route('**/api/recipes', async (route) => {

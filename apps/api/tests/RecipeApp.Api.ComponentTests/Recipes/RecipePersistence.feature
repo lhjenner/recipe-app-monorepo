@@ -25,3 +25,30 @@ Feature: Recipe persistence
     Then the database rejects the invalid position
     When two steps use the same parent position
     Then the database rejects duplicate ordering
+
+  Scenario: Recipe name-only creation uses server identity and date
+    Given a logged in user
+    When I create a Recipe with only a valid name
+    Then the create response is 201 with no steps
+    And the saved Recipe has a server date, null legacy identity, and an active detail location
+
+  Scenario: Blank Recipe names are rejected atomically
+    Given a logged in user
+    When I create a Recipe with a blank name
+    Then the create response is 400
+    And no Recipe is persisted
+
+  Scenario: Duplicate owner Recipe names remain distinct
+    Given a logged in user
+    When I create two Recipes with the same name
+    Then both create responses are 201
+    And the saved Recipes have distinct IDs
+
+  Scenario: Recipe updates preserve child identities and reject stale versions
+    Given a logged in user
+    And the user owns an Ingredient and an empty Recipe
+    When I update the Recipe with a stable Step and Ingredient Item
+    Then the update response is 200
+    And the saved Step and Item IDs remain stable after reloading
+    When I update the saved Recipe with a stale version
+    Then the update response is 409
