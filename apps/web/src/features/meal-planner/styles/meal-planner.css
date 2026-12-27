@@ -111,7 +111,7 @@
   border: 0;
   border-radius: 6px 6px 0 0;
   background-color: var(--color-primary);
-  color: var(--color-on-brand);
+  color: var(--color-on-primary);
   font: inherit;
   text-align: left;
   cursor: pointer;

@@ -23,7 +23,7 @@
 .login-header {
   min-height: 76px;
   color: var(--color-on-brand);
-  background: var(--color-primary-hover);
+  background: var(--color-header-background);
   border-bottom: 4px solid var(--color-focus);
 }
 
@@ -41,7 +41,7 @@
   height: 32px;
   display: grid;
   place-items: center;
-  color: var(--color-primary-hover);
+  color: var(--color-header-background);
   background: var(--color-focus);
   border-radius: 50% 50% 50% 4px;
   font-family: var(--font-family-heading);
@@ -234,12 +234,12 @@
   width: 100%;
   min-height: 48px;
   margin-top: 4px;
-  color: var(--color-on-brand);
+  color: var(--color-on-primary);
   font-weight: var(--font-weight-semibold);
 }
 
 .login-submit:hover {
-  color: var(--color-on-brand);
+  color: var(--color-on-primary);
 }
 
 .login-submit-content {

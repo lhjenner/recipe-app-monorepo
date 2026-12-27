@@ -4,6 +4,7 @@
     --color-surface: white;
     --color-primary: #4a7c59;
     --color-primary-hover: #2c3a30;
+    --color-header-background: var(--color-primary-hover);
     --color-danger: #c94a4a;
     --color-danger-hover: #8c2d2d;
     --color-disabled: #b3b3b3;
@@ -17,6 +18,7 @@
     --color-text-muted: #434343;
     --color-text-completed: #9e9a9a;
     --color-focus: #d5f523;
+    --color-on-focus: #1e1e1e;
     --color-accordion-container-header: #04dba2;
     --color-accordion-container-background: #aeffea;
     --color-information-banner-border: #ffd58a;
@@ -24,6 +26,7 @@
 
     /* Brand and contrast */
     --color-on-brand: #fff;
+    --color-on-primary: #fff;
     --color-brand-panel: #416b56;
     --color-brand-highlight: #e1f39b;
     --color-link: #315b46;
@@ -54,12 +57,15 @@
 
 :root[data-theme='dark'] {
     /* Dark theme overrides */
+    color-scheme: dark;
     --color-background: #1e1e1e;
     --color-surface: #2c2c2c;
-    --color-primary: #4a7c59;
-    --color-primary-hover: #516757;
-    --color-danger: #c94a4a;
-    --color-danger-hover: #b43e3e;
+    --color-primary: #a7d6b3;
+    --color-primary-hover: #c8ead0;
+    --color-on-primary: var(--color-surface);
+    --color-header-background: #2c3a30;
+    --color-danger: #f5a1a1;
+    --color-danger-hover: #ffc5c5;
     --color-disabled: #4a4a4a;
     --color-warning: #ffd58a;
     --color-warning-surface: #49391f;
@@ -79,9 +85,10 @@
     --color-input-border: #647568;
     --color-border-subtle: #465248;
     --color-option-border: #8a958c;
+    --color-on-option-highlight: var(--color-surface);
     --icon-chevron-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23e4e9e3' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     --color-card-shadow: rgb(0 0 0 / 30%);
-    --color-footer-wash: color-mix(in srgb, var(--color-primary-hover) 80%, transparent);
+    --color-footer-wash: color-mix(in srgb, var(--color-header-background) 80%, transparent);
 }
 
 body {

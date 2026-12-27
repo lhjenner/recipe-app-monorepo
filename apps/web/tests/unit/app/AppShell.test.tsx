@@ -22,7 +22,7 @@ test('keeps the user on the current page and permits retry when logout fails', a
 
   render(
     <MemoryRouter>
-      <AppShell onLogout={onLogout} />
+      <AppShell onLogout={onLogout} appearance={{ appearance: 'light', error: '', saveAppearance: () => true }} />
     </MemoryRouter>,
   )
 

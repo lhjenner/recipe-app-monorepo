@@ -30,11 +30,13 @@
 
 .btn-secondary {
     background-color: var(--color-focus);
+    color: var(--color-on-focus);
 }
 
 .btn-secondary:not(:disabled):hover {
     border-color: var(--color-input-border);
     background-color: var(--color-muted-surface);
+    color: var(--color-text);
 }
 
 .btn-link {

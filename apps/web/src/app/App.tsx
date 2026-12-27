@@ -23,6 +23,7 @@ import GroceryHistoryPage from '../features/grocery-list/pages/GroceryHistoryPag
 import FoodDiaryPage from '../features/food-diary/pages/FoodDiaryPage';
 import MealPlannerPage from '../features/meal-planner/pages/MealPlannerPage';
 import ArchivedRecipesPage from '../features/recipes/pages/ArchivedRecipesPage';
+import { useAppearance } from './useAppearance';
 
 function App() {
   return <RouterProvider router={router} />;
@@ -35,6 +36,7 @@ const router = createBrowserRouter([{
 }]);
 
 function ApplicationRoutes() {
+  const appearance = useAppearance();
   const [user, setUser] = useState<UserDto | null>(null);
   const [sessionChecked, setSessionChecked] = useState(false);
   const [sessionNotice, setSessionNotice] = useState('');
@@ -127,7 +129,7 @@ function ApplicationRoutes() {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route element={
         <ProtectedRoute sessionChecked={sessionChecked} authenticated={Boolean(user)} preserveDestination={!loggedOut}>
-          <AppShell onLogout={handleLogout} />
+          <AppShell onLogout={handleLogout} appearance={appearance} />
         </ProtectedRoute>
       }>
         <Route path={homeItem.route} element={<HomePage pageTitle={homeItem.pageTitle} />} />

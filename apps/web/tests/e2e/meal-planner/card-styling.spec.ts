@@ -65,7 +65,7 @@ test('shows distinct card borders in both themes and layouts', async ({ page }) 
       expect(todayBorder).not.toBe(inputBorder);
       const themeColors = await page.evaluate(() => {
         const probe = document.createElement('span');
-        probe.style.color = 'var(--color-on-brand)';
+        probe.style.color = 'var(--color-on-primary)';
         probe.style.backgroundColor = 'var(--color-primary)';
         document.body.appendChild(probe);
         const style = getComputedStyle(probe);
