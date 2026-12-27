@@ -168,7 +168,7 @@ test('mobile grocery actions share the recipe menu pattern and preserve actions'
   const actions = page.getByRole('group', { name: 'Grocery List actions' });
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
   await expect(actions.locator('a, button')).toHaveText([
-    'Add items', 'Common items', 'Purchase history', 'Clear outstanding list',
+    'Add items', 'Common items', 'Pending items', 'Purchase history', 'Clear outstanding list',
   ]);
   await expect(actions.getByRole('link', { name: 'Purchase history' })).toHaveAttribute('href', '/grocery-list/history');
   const clearColors: string[] = [];
@@ -205,6 +205,12 @@ test('mobile grocery actions share the recipe menu pattern and preserve actions'
   const commonDialog = page.getByRole('dialog', { name: 'Common Items' });
   await expect(commonDialog).toBeVisible();
   await commonDialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await actions.getByRole('button', { name: 'Pending items' }).click();
+  const pendingDialog = page.getByRole('dialog', { name: 'Pending Items' });
+  await expect(pendingDialog).toBeVisible();
+  await pendingDialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(trigger).toBeFocused();
   await trigger.click();
   await actions.getByRole('button', { name: 'Clear outstanding list' }).click();
@@ -346,7 +352,7 @@ test('desktop floating actions follow the Add items button and open grocery dial
   await floating.focus();
   await floating.press('Enter');
   const options = page.getByRole('group', { name: 'Quick add grocery items' });
-  await expect(options.getByRole('button')).toHaveText(['Add items', 'Common items']);
+  await expect(options.getByRole('button')).toHaveText(['Add items', 'Common items', 'Pending items']);
   await expect(floating).toHaveAttribute('aria-expanded', 'true');
   const optionsBox = await options.boundingBox();
   if (!optionsBox) throw new Error('Floating options must be visible');
@@ -363,6 +369,7 @@ test('desktop floating actions follow the Add items button and open grocery dial
   for (const [action, dialogName] of [
     ['Add items', 'Add items to Grocery List'],
     ['Common items', 'Common Items'],
+    ['Pending items', 'Pending Items'],
   ] as const) {
     await floating.click();
     await options.getByRole('button', { name: action, exact: true }).click();
@@ -387,7 +394,7 @@ test('desktop floating actions follow the Add items button and open grocery dial
   await expect(floating).toBeVisible();
 });
 
-test('mobile floating actions stay visible and return focus after opening either dialog', async ({ page }) => {
+test('mobile floating actions stay visible and return focus after opening dialogs', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await mockAuthApi(page, { hasSession: true });
   await mockGroceryApi(page);
@@ -425,9 +432,10 @@ test('mobile floating actions stay visible and return focus after opening either
   for (const [action, dialogName] of [
     ['Add items', 'Add items to Grocery List'],
     ['Common items', 'Common Items'],
+    ['Pending items', 'Pending Items'],
   ] as const) {
     await floating.click();
-    await expect(options.getByRole('button')).toHaveText(['Add items', 'Common items']);
+    await expect(options.getByRole('button')).toHaveText(['Add items', 'Common items', 'Pending items']);
     await options.getByRole('button', { name: action, exact: true }).click();
     const dialog = page.getByRole('dialog', { name: dialogName });
     await expect(dialog).toBeVisible();
