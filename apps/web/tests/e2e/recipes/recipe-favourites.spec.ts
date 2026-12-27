@@ -9,6 +9,7 @@ async function setupRecipes(page: Page, favouriteCount: number) {
       name: `Recipe ${String(index + 1).padStart(3, '0')}`,
     }),
     isFavourite: index < favouriteCount,
+    isArchived: false,
     sourceText: 'Family',
     tags: [{ position: 0, text: 'Quick' }, { position: 1, text: 'Vegan' }],
   }));
@@ -19,7 +20,8 @@ async function setupRecipes(page: Page, favouriteCount: number) {
       const tags = url.searchParams.getAll('tags').map((tag) => tag.toLowerCase());
       const favouritesOnly = url.searchParams.get('favouritesOnly') === 'true';
       const matched = recipes.filter((recipe) =>
-        recipe.name.toLowerCase().includes(search)
+        !recipe.isArchived
+        && recipe.name.toLowerCase().includes(search)
         && (!source || recipe.sourceText.toLowerCase() === source)
         && tags.every((tag) => recipe.tags.some((item) => item.text.toLowerCase() === tag))
         && (!favouritesOnly || recipe.isFavourite));
@@ -57,6 +59,44 @@ async function setupRecipes(page: Page, favouriteCount: number) {
     recipe.version += 1;
     await route.fulfill({ json: { id: recipe.id, isFavourite: recipe.isFavourite, version: recipe.version } });
   });
+  await page.route('**/api/recipes/*/archive', async (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-2);
+    const recipe = recipes.find((item) => item.id === id);
+    const request = route.request().postDataJSON() as { version: number };
+    if (!recipe || recipe.version !== request.version) {
+      await route.fulfill({ status: 409, json: { detail: 'Recipe changed elsewhere.' } });
+      return;
+    }
+    recipe.isArchived = true;
+    recipe.isFavourite = false;
+    recipe.version += 1;
+    await route.fulfill({
+      json: { id: recipe.id, isArchived: true, isFavourite: false, version: recipe.version },
+    });
+  });
+  await page.route('**/api/recipes/*/restore', async (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-2);
+    const recipe = recipes.find((item) => item.id === id);
+    const request = route.request().postDataJSON() as { version: number };
+    if (!recipe || recipe.version !== request.version) {
+      await route.fulfill({ status: 409, json: { detail: 'Recipe changed elsewhere.' } });
+      return;
+    }
+    recipe.isArchived = false;
+    recipe.isFavourite = false;
+    recipe.version += 1;
+    await route.fulfill({
+      json: { id: recipe.id, isArchived: false, isFavourite: false, version: recipe.version },
+    });
+  });
+  await page.route('**/api/recipes/archived', (route) => route.fulfill({
+    json: {
+      items: recipes.filter((recipe) => recipe.isArchived),
+      totalCount: recipes.filter((recipe) => recipe.isArchived).length,
+      page: 1,
+      pageSize: 25,
+    },
+  }));
   await page.route('**/api/recipes/filter-options', (route) => route.fulfill({
     json: { sources: ['Family'], tags: ['Quick', 'Vegan'], hasNoSource: false },
   }));
@@ -97,6 +137,41 @@ test('favourites filter combines with search and reconciles the final list page'
   await expect(page.getByText('Showing 1–25 of 25')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove Recipe 026 from favourites' })).toHaveCount(0);
   await expect(page.getByRole('checkbox', { name: 'Favourites only' })).toBeChecked();
+});
+
+test('PRD09 integrated: favourite, archive, archived restore, and unfavourite stay consistent', async ({ page }) => {
+  const { recipes } = await setupRecipes(page, 0);
+  await page.goto('/recipes');
+
+  await page.getByRole('button', { name: 'Add Recipe 001 to favourites' }).click();
+  await expect(page.getByRole('button', { name: 'Remove Recipe 001 from favourites' }))
+    .toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('button', { name: 'Archive Recipe 001' }).click();
+  const archiveDialog = page.getByRole('dialog', { name: 'Archive Recipe 001?' });
+  await expect(archiveDialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await archiveDialog.getByRole('button', { name: 'Archive', exact: true }).click();
+
+  await expect(page.getByRole('article', { name: 'Recipe 001' })).toHaveCount(0);
+  expect(recipes[0].isFavourite).toBe(false);
+  expect(recipes[0].isArchived).toBe(true);
+
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto('/recipes/archived');
+  const archivedCard = page.getByRole('article', { name: 'Recipe 001' });
+  await expect(archivedCard).toBeVisible();
+  await expect(archivedCard.getByRole('button', { name: /favourite/i })).toHaveCount(0);
+  await archivedCard.getByRole('button', { name: 'Restore Recipe 001' }).click();
+  await page.getByRole('dialog', { name: 'Restore Recipe 001?' })
+    .getByRole('button', { name: 'Restore', exact: true }).click();
+
+  await expect(page.getByText('No archived recipes')).toBeVisible();
+  await page.goto('/recipes');
+  await expect(page.getByRole('article', { name: 'Recipe 001' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add Recipe 001 to favourites' }))
+    .toHaveAttribute('aria-pressed', 'false');
+  expect(recipes[0].isFavourite).toBe(false);
+  expect(recipes[0].isArchived).toBe(false);
 });
 
 test('unfavouriting reconciles every loaded grid batch without losing later recipes', async ({ page }) => {

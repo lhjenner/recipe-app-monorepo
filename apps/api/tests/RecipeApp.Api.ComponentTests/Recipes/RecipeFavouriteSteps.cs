@@ -16,6 +16,7 @@ public sealed class RecipeFavouriteSteps(ApiAuthContext context)
     private Guid _recipeId;
     private uint _version;
     private readonly List<HttpStatusCode> _inaccessibleStatuses = [];
+    private readonly List<HttpStatusCode> _archiveStatuses = [];
 
     [When("I submit a favourite request without signing in")]
     public async Task SubmitUnauthenticatedAsync() =>
@@ -73,6 +74,117 @@ public sealed class RecipeFavouriteSteps(ApiAuthContext context)
         recipe.IsFavourite.Should().BeFalse();
         recipe.SetArchived(false);
         await db.SaveChangesAsync();
+    }
+
+    [When("I archive the recipe {string}")]
+    public async Task ArchiveAsync(string name)
+    {
+        await CaptureVersionAsync(name);
+        context.Response = await context.Client.PutAsJsonAsync(
+            $"/api/recipes/{_recipeId}/archive",
+            new { version = _version });
+    }
+
+    [When("I restore the recipe {string}")]
+    public async Task RestoreAsync(string name)
+    {
+        await CaptureVersionAsync(name);
+        context.Response = await context.Client.PutAsJsonAsync(
+            $"/api/recipes/{_recipeId}/restore",
+            new { version = _version });
+    }
+
+    [When("I request the archived recipe list")]
+    public async Task RequestArchivedListAsync() =>
+        context.Response = await context.Client.GetAsync("/api/recipes/archived");
+
+    [When("I request the active recipe list")]
+    public async Task RequestActiveListAsync() =>
+        context.Response = await context.Client.GetAsync("/api/recipes");
+
+    [When("I attempt to archive {string}")]
+    public async Task AttemptOtherOwnerArchiveAsync(string name)
+    {
+        await using var scope = context.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var recipe = await db.Recipes.AsNoTracking().SingleAsync(item => item.Name == name);
+        using var response = await context.Client.PutAsJsonAsync(
+            $"/api/recipes/{recipe.Id}/archive",
+            new { version = recipe.Version });
+        _archiveStatuses.Add(response.StatusCode);
+    }
+
+    [When("I submit the stale archive version")]
+    public async Task SubmitStaleArchiveAsync() =>
+        context.Response = await context.Client.PutAsJsonAsync(
+            $"/api/recipes/{_recipeId}/archive",
+            new { version = _version });
+
+    [Then("the archive response removes the favourite and archives the recipe")]
+    public async Task AssertArchiveResponseAsync()
+    {
+        context.Response!.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var document = JsonDocument.Parse(await context.Response.Content.ReadAsStringAsync());
+        document.RootElement.GetProperty("id").GetGuid().Should().Be(_recipeId);
+        document.RootElement.GetProperty("isArchived").GetBoolean().Should().BeTrue();
+        document.RootElement.GetProperty("isFavourite").GetBoolean().Should().BeFalse();
+    }
+
+    [Then("the archived recipe list contains {string}")]
+    public async Task AssertArchivedListContainsAsync(string name)
+    {
+        context.Response!.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var document = JsonDocument.Parse(await context.Response.Content.ReadAsStringAsync());
+        document.RootElement.GetProperty("items").EnumerateArray()
+            .Select(item => item.GetProperty("name").GetString())
+            .Should().Contain(name);
+    }
+
+    [Then("the active recipe list excludes {string}")]
+    public async Task AssertActiveListExcludesAsync(string name)
+    {
+        context.Response!.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var document = JsonDocument.Parse(await context.Response.Content.ReadAsStringAsync());
+        document.RootElement.GetProperty("items").EnumerateArray()
+            .Select(item => item.GetProperty("name").GetString())
+            .Should().NotContain(name);
+    }
+
+    [Then("the active recipe list contains {string}")]
+    public async Task AssertActiveListContainsAsync(string name)
+    {
+        context.Response!.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var document = JsonDocument.Parse(await context.Response.Content.ReadAsStringAsync());
+        document.RootElement.GetProperty("items").EnumerateArray()
+            .Select(item => item.GetProperty("name").GetString())
+            .Should().Contain(name);
+    }
+
+    [Then("the restore response restores the recipe without a favourite")]
+    public async Task AssertRestoreResponseAsync()
+    {
+        context.Response!.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var document = JsonDocument.Parse(await context.Response.Content.ReadAsStringAsync());
+        document.RootElement.GetProperty("id").GetGuid().Should().Be(_recipeId);
+        document.RootElement.GetProperty("isArchived").GetBoolean().Should().BeFalse();
+        document.RootElement.GetProperty("isFavourite").GetBoolean().Should().BeFalse();
+    }
+
+    [Then("the archive operation is not found")]
+    public void AssertArchiveNotFound() =>
+        _archiveStatuses.Should().ContainSingle(status => status == HttpStatusCode.NotFound);
+
+    [Then("the archive response is a conflict")]
+    public void AssertArchiveConflict() =>
+        context.Response!.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+    [Then("the stale recipe remains active")]
+    public async Task AssertStaleRecipeRemainsActiveAsync()
+    {
+        await using var scope = context.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var recipe = await db.Recipes.SingleAsync(item => item.Id == _recipeId);
+        recipe.IsArchived.Should().BeFalse();
     }
 
     [When("I request favourites matching {string} from {string} with tags {string}")]

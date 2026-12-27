@@ -51,3 +51,30 @@ Feature: Recipe favourites
     When I favourite the recipe "Archive Contract"
     And the favourite recipe is archived and restored
     Then the favourite recipe remains unfavourited
+
+  Scenario: Archive and restore are owner-scoped versioned operations
+    Given a logged in user
+    And the user owns one active recipe named "API Archive"
+    And another user owns an active recipe named "Other Archive"
+    When I favourite the recipe "API Archive"
+    And I archive the recipe "API Archive"
+    Then the archive response removes the favourite and archives the recipe
+    When I request the archived recipe list
+    Then the archived recipe list contains "API Archive"
+    When I request the active recipe list
+    Then the active recipe list excludes "API Archive"
+    When I restore the recipe "API Archive"
+    Then the restore response restores the recipe without a favourite
+    When I request the active recipe list
+    Then the active recipe list contains "API Archive"
+    When I attempt to archive "Other Archive"
+    Then the archive operation is not found
+
+  Scenario: A stale archive write is rejected
+    Given a logged in user
+    And the user owns one active recipe named "Stale Archive"
+    When I capture the favourite version of "Stale Archive"
+    And the favourite recipe is changed concurrently
+    And I submit the stale archive version
+    Then the archive response is a conflict
+    And the stale recipe remains active
