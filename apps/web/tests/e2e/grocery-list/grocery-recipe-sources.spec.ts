@@ -166,6 +166,23 @@ for (const width of [320, 1280]) {
       expect(contrastRatio(header.color, header.background)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(content.color, content.background)).toBeGreaterThanOrEqual(4.5);
       await page.mouse.move(0, 0);
+      if (width <= 700) {
+        const floating = page.getByRole('button', { name: 'Quick add grocery items' });
+        await expect(floating).toHaveCSS('background-color', content.background);
+        const button = await floating.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return { color: style.color, background: style.backgroundColor };
+        });
+        expect(button.background).toBe(content.background);
+        expect(contrastRatio(button.color, button.background)).toBeGreaterThanOrEqual(3);
+        await floating.hover();
+        const hover = await floating.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return { color: style.color, background: style.backgroundColor };
+        });
+        expect(contrastRatio(hover.color, hover.background)).toBeGreaterThanOrEqual(3);
+        await page.mouse.move(0, 0);
+      }
       expect(contrastRatio(await link.evaluate((element) => getComputedStyle(element).color), content.background))
         .toBeGreaterThanOrEqual(4.5);
       await link.hover();

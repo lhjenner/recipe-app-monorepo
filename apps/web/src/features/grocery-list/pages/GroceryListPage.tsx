@@ -44,11 +44,20 @@ function GroceryListPage() {
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const commonItemsButtonRef = useRef<HTMLButtonElement>(null);
   const floatingButtonRef = useRef<HTMLButtonElement>(null);
+  const openedFromFloating = useRef(false);
   const addReturnFocusRef = useMemo(() => ({
-    get current() { return floatingButtonRef.current ?? addButtonRef.current; },
+    get current() {
+      return openedFromFloating.current
+        ? floatingButtonRef.current ?? addButtonRef.current
+        : addButtonRef.current ?? floatingButtonRef.current;
+    },
   }), []);
   const commonReturnFocusRef = useMemo(() => ({
-    get current() { return floatingButtonRef.current ?? commonItemsButtonRef.current; },
+    get current() {
+      return openedFromFloating.current
+        ? floatingButtonRef.current ?? commonItemsButtonRef.current
+        : commonItemsButtonRef.current ?? floatingButtonRef.current;
+    },
   }), []);
   const [editingItem, setEditingItem] = useState<GroceryItem | null>(null);
   const stores = useMemo(
@@ -100,7 +109,7 @@ function GroceryListPage() {
     <>
       <PageTitle title="Grocery List" />
       <main className="app-main">
-        <section className="app-page grocery-list-page" aria-labelledby="grocery-list-heading"
+        <section className="app-page grocery-list-page has-floating-action" aria-labelledby="grocery-list-heading"
           data-supermarket-chain={selectedChainCode}>
           <GroceryListControls
             stores={stores}
@@ -108,8 +117,8 @@ function GroceryListPage() {
             onSelectStore={selectStore}
             storeError={supermarkets.error}
             onRetryStores={supermarkets.reload}
-            onAdd={() => setIsAddingItems(true)}
-            onOpenCommonItems={() => setIsManagingCommonItems(true)}
+            onAdd={(fromFloating) => { openedFromFloating.current = fromFloating; setIsAddingItems(true); }}
+            onOpenCommonItems={(fromFloating) => { openedFromFloating.current = fromFloating; setIsManagingCommonItems(true); }}
             addButtonRef={addButtonRef}
             commonItemsButtonRef={commonItemsButtonRef}
             floatingButtonRef={floatingButtonRef}

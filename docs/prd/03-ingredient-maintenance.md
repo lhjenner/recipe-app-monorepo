@@ -107,7 +107,7 @@ Each criterion is a Given/When/Then scenario. The **Test Type** column declares 
 
 | ID | Given | When | Then | Test Type |
 |---|---|---|---|---|
-| AC-14 | The list page | The user selects "Add ingredient" | They go to `/ingredient-maintenance/new` with an empty form | E2E |
+| AC-14 | The list page | The user selects "Add ingredient" or its floating action when the original is out of view | They go to `/ingredient-maintenance/new` with an empty form and can return to the same list location | E2E |
 | AC-15 | A valid new ingredient | It is saved | `201 Created` with a `Location` header; the new ID is a Guid v7; the user returns to the list and sees it | BDD + E2E |
 | AC-16 | A card or table row | The user selects Edit (desktop) or the card (mobile) | They go to `/ingredient-maintenance/{id}` with the form populated | E2E |
 | AC-17 | A valid edit | It is saved | `200 OK` with the updated ingredient and a new `version`; the list reflects the change | BDD + E2E |

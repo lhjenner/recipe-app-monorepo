@@ -13,8 +13,8 @@ interface GroceryListControlsProps {
   onSelectStore: (storeId: string) => void;
   storeError: string | null;
   onRetryStores: () => void;
-  onAdd: () => void;
-  onOpenCommonItems: () => void;
+  onAdd: (fromFloating: boolean) => void;
+  onOpenCommonItems: (fromFloating: boolean) => void;
   addButtonRef: RefObject<HTMLButtonElement | null>;
   commonItemsButtonRef: RefObject<HTMLButtonElement | null>;
   floatingButtonRef: RefObject<HTMLButtonElement | null>;
@@ -58,8 +58,8 @@ function GroceryListControls({
         </div>
         {isMobile ? (
           <GroceryMobileActions
-            onAdd={onAdd}
-            onOpenCommonItems={onOpenCommonItems}
+            onAdd={() => onAdd(false)}
+            onOpenCommonItems={() => onOpenCommonItems(false)}
             onClear={onClear}
             outstandingCount={outstandingCount}
             disabled={disabled}
@@ -69,10 +69,10 @@ function GroceryListControls({
           />
         ) : (
           <div className="grocery-page-actions">
-            <button ref={addButtonRef} className="btn btn-primary" type="button" onClick={onAdd} disabled={!canAdd || disabled}>
+            <button ref={addButtonRef} className="btn btn-primary" type="button" onClick={() => onAdd(false)} disabled={!canAdd || disabled}>
               Add items
             </button>
-            <button ref={commonItemsButtonRef} className="btn btn-secondary" type="button" onClick={onOpenCommonItems}>
+            <button ref={commonItemsButtonRef} className="btn btn-secondary" type="button" onClick={() => onOpenCommonItems(false)}>
               Common items
             </button>
             <Link className="btn btn-secondary" to="/grocery-list/history">Purchase history</Link>
@@ -85,19 +85,17 @@ function GroceryListControls({
         )}
       </header>
 
-      {!isMobile && (
-        <FloatingAction anchorRef={addButtonRef}>
-          <MobileActionsMenu label="Quick add grocery items" className="grocery-floating-actions"
-            buttonRef={floatingButtonRef}
-            triggerClassName="btn btn-primary floating-action-trigger"
-            triggerIcon={<Plus aria-hidden="true" />}
-            items={[
-              { kind: 'button', label: 'Add items', disabled: !canAdd || disabled, onClick: onAdd },
-              { kind: 'button', label: 'Common items', onClick: onOpenCommonItems },
-            ]}
-          />
-        </FloatingAction>
-      )}
+      <FloatingAction anchorRef={addButtonRef} alwaysVisible={isMobile}>
+        <MobileActionsMenu label="Quick add grocery items" className="grocery-floating-actions"
+          buttonRef={floatingButtonRef}
+          triggerClassName="btn btn-primary floating-action-trigger"
+          triggerIcon={<Plus aria-hidden="true" />}
+          items={[
+            { kind: 'button', label: 'Add items', disabled: !canAdd || disabled, onClick: () => onAdd(true) },
+            { kind: 'button', label: 'Common items', onClick: () => onOpenCommonItems(true) },
+          ]}
+        />
+      </FloatingAction>
 
       <div className="grocery-list-controls">
         <label className="grocery-store-select" htmlFor="grocery-store">

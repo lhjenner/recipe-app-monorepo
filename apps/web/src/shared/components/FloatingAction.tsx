@@ -2,14 +2,16 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 
 interface FloatingActionProps {
   anchorRef: RefObject<HTMLElement | null>;
+  alwaysVisible?: boolean;
   children: ReactNode;
 }
 
-function FloatingAction({ anchorRef, children }: FloatingActionProps) {
+function FloatingAction({ anchorRef, alwaysVisible = false, children }: FloatingActionProps) {
   const [anchorHidden, setAnchorHidden] = useState(false);
   const floatingRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (alwaysVisible) return;
     const anchor = anchorRef.current;
     if (!anchor) return;
 
@@ -34,9 +36,9 @@ function FloatingAction({ anchorRef, children }: FloatingActionProps) {
       observer.disconnect();
       headerObserver?.disconnect();
     };
-  }, [anchorRef]);
+  }, [anchorRef, alwaysVisible]);
 
-  if (!anchorHidden) return null;
+  if (!alwaysVisible && !anchorHidden) return null;
   return <div className="floating-action" ref={floatingRef}>{children}</div>;
 }
 

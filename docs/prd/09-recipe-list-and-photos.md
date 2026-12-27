@@ -61,6 +61,7 @@ Provide a desktop list/grid choice, a mobile grid, richer recipe summaries, filt
 ### List, grid, search, and sort
 
 1. Desktop defaults to List and offers a segmented control or equivalent to switch to Grid. Add Recipe, the search box, and the view switch sit together in that order on the same row. Store the desktop choice in `localStorage` on that device/browser, not as a user-account preference.
+   When Add Recipe is out of view, a floating Add Recipe action is available on desktop and mobile and preserves the current list location.
 2. Mobile shows Grid only, one card per row, at the existing breakpoint of 700px or less. Mobile must not overwrite the remembered desktop choice.
 3. List rows show a small photo thumbnail next to the recipe title, plus Source, Tags, favourites, and Archive controls. Existing list pagination remains 25 recipes per page.
 4. Grid cards show a larger thumbnail, title, source, tags, a favourite star, and an Archive action. Clicking the card opens Recipe View; action controls perform their action instead.
@@ -167,6 +168,7 @@ Provide a desktop list/grid choice, a mobile grid, richer recipe summaries, filt
 | AC-26 | A recipe lacks a photo, source, or tags | Its list/grid summary is displayed | The existing photo placeholder appears when needed; missing source/tags are omitted | E2E |
 | AC-27 | A user changes or removes a photo in Add/Edit | The form is cancelled or saved | Cancel preserves the saved recipe/photo; Save commits the requested change with the recipe | BDD, E2E |
 | AC-28 | A photo is chosen for upload | The user crops it or submits an unsupported or oversized file | The crop is a freely adjustable rectangle; JPEG, PNG and WebP up to 15 MB are accepted, and unsupported or oversized files produce an actionable error | Unit, BDD, E2E |
+| AC-29 | Recipe List on mobile or desktop | Add Recipe scrolls out of view or returns | A floating Add Recipe action appears only while the original is out of view and preserves the list location when returning | E2E |
 
 ## 10. Edge Cases & Failure Scenarios
 

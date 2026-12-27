@@ -7,6 +7,44 @@ import {
 } from '../support/mockIngredientListApi.ts';
 
 test.describe('Ingredient Maintenance list', () => {
+  for (const width of [390, 1280]) {
+    test(`floating Add ingredient follows the original and preserves the list at ${width}px`, async ({ page }) => {
+      await mockAuthApi(page, { hasSession: true });
+      await mockIngredientApi(page, Array.from({ length: 20 }, (_, index) =>
+        ingredient(`Ingredient ${String(index + 1).padStart(2, '0')}`)));
+      for (const lookup of ['categories', 'departments']) {
+        await page.route(`**/api/${lookup}`, (route) => route.fulfill({ json: [] }));
+      }
+      await page.setViewportSize({ width, height: 700 });
+      await page.goto('/ingredient-maintenance?search=Ingredient');
+      const original = page.getByRole('link', { name: 'Add ingredient', exact: true });
+      const floating = page.getByRole('link', { name: 'Quick add ingredient' });
+      await expect(original).toBeVisible();
+      await expect(floating).toHaveCount(0);
+      const firstIngredient = width <= 700
+        ? page.getByRole('article', { name: 'Ingredient 01' })
+        : page.getByRole('row', { name: /Ingredient 01/ });
+      await expect(firstIngredient).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await expect(floating).toBeVisible();
+      await expect(floating).toHaveAttribute('href', '/ingredient-maintenance/new');
+      const [floatingBox, lastActionBox] = await Promise.all([
+        floating.boundingBox(), page.getByRole('button', { name: 'Archive Ingredient 20' }).boundingBox(),
+      ]);
+      if (!floatingBox || !lastActionBox) throw new Error('Ingredient actions must be visible');
+      expect(lastActionBox.y + lastActionBox.height).toBeLessThanOrEqual(floatingBox.y);
+      await floating.focus();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect(floating).toHaveCount(0);
+      await expect(original).toBeFocused();
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await floating.click();
+      await expect(page).toHaveURL('/ingredient-maintenance/new');
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(page).toHaveURL('/ingredient-maintenance?search=Ingredient');
+    });
+  }
+
   for (const width of [320, 390]) {
     test(`keeps mobile card actions at the top right while ingredient names wrap at ${width}px`, async ({ page }) => {
       const names = [
