@@ -27,6 +27,13 @@ public sealed record GroceryCommonItemsAddCommand(
     IReadOnlyList<GroceryDuplicateReview> ReviewedDuplicates,
     IReadOnlyList<Guid> SkippedItemIds);
 
+public sealed record GroceryPendingItemsAddCommand(
+    Guid CommandId,
+    uint ExpectedListVersion,
+    IReadOnlyList<GrocerySavedItemSelection> Items,
+    IReadOnlyList<GroceryDuplicateReview> ReviewedDuplicates,
+    IReadOnlyList<Guid> SkippedItemIds);
+
 public sealed record GrocerySavedItemOutcome(
     GrocerySavedItemResponse? Item,
     int StatusCode,

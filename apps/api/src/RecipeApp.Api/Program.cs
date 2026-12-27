@@ -66,6 +66,7 @@ builder.Services.AddScoped<GroceryManualEntryService>();
 builder.Services.AddScoped<GrocerySavedItemService>();
 builder.Services.AddScoped<GrocerySavedItemCreationService>();
 builder.Services.AddScoped<GroceryCommonItemPromotionService>();
+builder.Services.AddScoped<GroceryPendingItemPromotionService>();
 builder.Services.AddScoped<GroceryItemMutationService>();
 builder.Services.AddScoped<GroceryItemCancellationService>();
 builder.Services.AddScoped<GroceryPurchaseService>();

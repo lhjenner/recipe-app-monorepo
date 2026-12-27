@@ -15,8 +15,11 @@ interface GroceryListControlsProps {
   onRetryStores: () => void;
   onAdd: (fromFloating: boolean) => void;
   onOpenCommonItems: (fromFloating: boolean) => void;
+  onOpenPendingItems: (fromFloating: boolean) => void;
+  pendingCount: number;
   addButtonRef: RefObject<HTMLButtonElement | null>;
   commonItemsButtonRef: RefObject<HTMLButtonElement | null>;
+  pendingItemsButtonRef: RefObject<HTMLButtonElement | null>;
   floatingButtonRef: RefObject<HTMLButtonElement | null>;
   onClear: () => void;
   outstandingCount: number;
@@ -36,8 +39,11 @@ function GroceryListControls({
   onRetryStores,
   onAdd,
   onOpenCommonItems,
+  onOpenPendingItems,
+  pendingCount,
   addButtonRef,
   commonItemsButtonRef,
+  pendingItemsButtonRef,
   floatingButtonRef,
   onClear,
   outstandingCount,
@@ -60,12 +66,15 @@ function GroceryListControls({
           <GroceryMobileActions
             onAdd={() => onAdd(false)}
             onOpenCommonItems={() => onOpenCommonItems(false)}
+            onOpenPendingItems={() => onOpenPendingItems(false)}
+            pendingCount={pendingCount}
             onClear={onClear}
             outstandingCount={outstandingCount}
             disabled={disabled}
             canAdd={canAdd}
             addButtonRef={addButtonRef}
             commonItemsButtonRef={commonItemsButtonRef}
+            pendingItemsButtonRef={pendingItemsButtonRef}
           />
         ) : (
           <div className="grocery-page-actions">
@@ -74,6 +83,9 @@ function GroceryListControls({
             </button>
             <button ref={commonItemsButtonRef} className="btn btn-secondary" type="button" onClick={() => onOpenCommonItems(false)}>
               Common items
+            </button>
+            <button ref={pendingItemsButtonRef} className="btn btn-secondary" type="button" onClick={() => onOpenPendingItems(false)}>
+              Pending items{pendingCount > 0 ? ` (${pendingCount})` : ''}
             </button>
             <Link className="btn btn-secondary" to="/grocery-list/history">Purchase history</Link>
             {outstandingCount > 0 && (
@@ -93,6 +105,7 @@ function GroceryListControls({
           items={[
             { kind: 'button', label: 'Add items', disabled: !canAdd || disabled, onClick: () => onAdd(true) },
             { kind: 'button', label: 'Common items', onClick: () => onOpenCommonItems(true) },
+            { kind: 'button', label: pendingCount > 0 ? `Pending items (${pendingCount})` : 'Pending items', onClick: () => onOpenPendingItems(true) },
           ]}
         />
       </FloatingAction>
