@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import GroceryListPage from '../../../src/features/grocery-list/pages/GroceryListPage';
 import { GroceryListApiError } from '../../../src/features/grocery-list/services/groceryListApi';
 
@@ -69,6 +69,10 @@ vi.mock('../../../src/features/grocery-list/components/GroceryCommonItemsModal',
 }));
 
 beforeEach(() => {
+  vi.stubGlobal('IntersectionObserver', class {
+    observe() {}
+    disconnect() {}
+  });
   vi.clearAllMocks();
   mocks.removeRecipeGroceryRequirements.mockReset();
   mocks.purchaseGroceryItem.mockReset();
@@ -126,6 +130,10 @@ beforeEach(() => {
     error: null,
     reload: vi.fn(),
   });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 test('opens Common Items from the grocery list controls', () => {
