@@ -9,6 +9,7 @@ import GroceryListOverlays from '../components/GroceryListOverlays';
 import GroceryItemList from '../components/GroceryItemList';
 import GroceryItemEditDialog from '../components/GroceryItemEditDialog';
 import GroceryCommonItemsModal from '../components/GroceryCommonItemsModal';
+import GroceryPendingItemsModal from '../components/GroceryPendingItemsModal';
 import GroceryManualEntryModal from '../components/GroceryManualEntryModal';
 import GroceryRecipeSources from '../components/GroceryRecipeSources';
 import { groupGroceryItems } from '../models/groceryGrouping';
@@ -19,6 +20,7 @@ import { useGroceryRecipeRemoval } from '../hooks/useGroceryRecipeRemoval';
 import { useGroceryClearAll } from '../hooks/useGroceryClearAll';
 import { useGroceryPurchaseActions } from '../hooks/useGroceryPurchaseActions';
 import { useCommonItems } from '../hooks/useCommonItems';
+import { usePendingItems } from '../hooks/usePendingItems';
 import { getAucklandToday } from '../models/groceryDate';
 import type { GroceryItem } from '../services/groceryListApi';
 
@@ -32,6 +34,7 @@ function GroceryListPage() {
     to: showCompleted ? completedDate : undefined,
   });
   const commonItems = useCommonItems();
+  const pendingItems = usePendingItems();
   const quantityUpdate = useGroceryQuantityUpdate(grocery);
   const removal = useGroceryItemRemoval(grocery);
   const recipeRemoval = useGroceryRecipeRemoval(grocery);
@@ -41,8 +44,10 @@ function GroceryListPage() {
   const [storePreference, setStorePreference] = useState(readStorePreference);
   const [isAddingItems, setIsAddingItems] = useState(false);
   const [isManagingCommonItems, setIsManagingCommonItems] = useState(false);
+  const [isManagingPendingItems, setIsManagingPendingItems] = useState(false);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const commonItemsButtonRef = useRef<HTMLButtonElement>(null);
+  const pendingItemsButtonRef = useRef<HTMLButtonElement>(null);
   const floatingButtonRef = useRef<HTMLButtonElement>(null);
   const openedFromFloating = useRef(false);
   const addReturnFocusRef = useMemo(() => ({
@@ -57,6 +62,13 @@ function GroceryListPage() {
       return openedFromFloating.current
         ? floatingButtonRef.current ?? commonItemsButtonRef.current
         : commonItemsButtonRef.current ?? floatingButtonRef.current;
+    },
+  }), []);
+  const pendingReturnFocusRef = useMemo(() => ({
+    get current() {
+      return openedFromFloating.current
+        ? floatingButtonRef.current ?? pendingItemsButtonRef.current
+        : pendingItemsButtonRef.current ?? floatingButtonRef.current;
     },
   }), []);
   const [editingItem, setEditingItem] = useState<GroceryItem | null>(null);
@@ -119,8 +131,11 @@ function GroceryListPage() {
             onRetryStores={supermarkets.reload}
             onAdd={(fromFloating) => { openedFromFloating.current = fromFloating; setIsAddingItems(true); }}
             onOpenCommonItems={(fromFloating) => { openedFromFloating.current = fromFloating; setIsManagingCommonItems(true); }}
+            onOpenPendingItems={(fromFloating) => { openedFromFloating.current = fromFloating; setIsManagingPendingItems(true); }}
+            pendingCount={pendingItems.data?.length ?? 0}
             addButtonRef={addButtonRef}
             commonItemsButtonRef={commonItemsButtonRef}
+            pendingItemsButtonRef={pendingItemsButtonRef}
             floatingButtonRef={floatingButtonRef}
             onClear={clearAll.request}
             outstandingCount={outstandingItems.length}
@@ -166,6 +181,20 @@ function GroceryListPage() {
               <p>{commonItems.error}</p>
               <button className="btn btn-secondary" type="button" onClick={commonItems.reload}>
                 Retry Common Items
+              </button>
+            </div>
+          )}
+          {pendingItems.isStale && pendingItems.data && (
+            <p className="grocery-stale-notice" role="status">
+              Unable to check for Pending Items updates. Showing the last successful collection.
+              <button className="btn btn-secondary" type="button" onClick={pendingItems.reload}>Retry Pending Items</button>
+            </p>
+          )}
+          {pendingItems.error && !pendingItems.data && (
+            <div className="grocery-inline-error" role="alert">
+              <p>{pendingItems.error}</p>
+              <button className="btn btn-secondary" type="button" onClick={pendingItems.reload}>
+                Retry Pending Items
               </button>
             </div>
           )}
@@ -259,6 +288,19 @@ function GroceryListPage() {
           onReload={commonItems.reload}
           onGroceryReload={grocery.reload}
           onClose={() => setIsManagingCommonItems(false)}
+        />
+      )}
+      {isManagingPendingItems && (
+        <GroceryPendingItemsModal
+          items={pendingItems.data ?? []}
+          isLoading={pendingItems.isLoading}
+          error={pendingItems.error}
+          isStale={pendingItems.isStale}
+          listVersion={grocery.data?.version ?? null}
+          returnFocusRef={pendingReturnFocusRef}
+          onReload={pendingItems.reload}
+          onGroceryReload={grocery.reload}
+          onClose={() => setIsManagingPendingItems(false)}
         />
       )}
       {currentEditingItem && grocery.data && (

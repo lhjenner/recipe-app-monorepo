@@ -15,7 +15,8 @@ public sealed class GroceryListController(
     GroceryRecipeRemovalService groceryRecipeRemovals,
     GrocerySavedItemService grocerySavedItems,
     GrocerySavedItemCreationService grocerySavedItemCreation,
-    GroceryCommonItemPromotionService groceryCommonItemPromotions) : ControllerBase
+    GroceryCommonItemPromotionService groceryCommonItemPromotions,
+    GroceryPendingItemPromotionService groceryPendingItemPromotions) : ControllerBase
 {
     [HttpGet("common-items")]
     [EndpointSummary("Read saved Common grocery items")]
@@ -86,6 +87,78 @@ public sealed class GroceryListController(
         CancellationToken cancellationToken)
     {
         var outcome = await groceryCommonItemPromotions.AddCommonItemsAsync(command, cancellationToken);
+        return ToWriteResult(outcome);
+    }
+
+    [HttpGet("pending-items")]
+    [EndpointSummary("Read saved Pending grocery items")]
+    [ProducesResponseType<IReadOnlyList<GrocerySavedItemResponse>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<GrocerySavedItemResponse>>> GetPendingItems(
+        CancellationToken cancellationToken)
+    {
+        return Ok(await grocerySavedItems.GetPendingItemsAsync(cancellationToken));
+    }
+
+    [HttpPost("pending-items")]
+    [EndpointSummary("Save a Pending grocery item")]
+    [ProducesResponseType<GrocerySavedItemResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<GrocerySavedItemResponse>> CreatePendingItem(
+        GrocerySavedItemCreateRequest request,
+        CancellationToken cancellationToken)
+    {
+        var outcome = await grocerySavedItemCreation.CreatePendingItemAsync(request, cancellationToken);
+        return ToSavedItemResult(outcome);
+    }
+
+    [HttpPut("pending-items/{id:guid}")]
+    [EndpointSummary("Update a Pending grocery item quantity")]
+    [ProducesResponseType<GrocerySavedItemResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<GrocerySavedItemResponse>> UpdatePendingItem(
+        Guid id,
+        GrocerySavedItemQuantityRequest request,
+        CancellationToken cancellationToken)
+    {
+        var outcome = await grocerySavedItems.UpdatePendingItemAsync(id, request, cancellationToken);
+        return ToSavedItemResult(outcome);
+    }
+
+    [HttpDelete("pending-items/{id:guid}")]
+    [EndpointSummary("Delete a Pending grocery item")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeletePendingItem(
+        Guid id,
+        [FromHeader(Name = "X-Command-Id")] Guid commandId,
+        [FromHeader(Name = "X-Expected-Item-Version")] uint expectedItemVersion,
+        CancellationToken cancellationToken)
+    {
+        var outcome = await grocerySavedItems.DeletePendingItemAsync(
+            id,
+            commandId,
+            expectedItemVersion,
+            cancellationToken);
+        return ToSavedItemActionResult(outcome);
+    }
+
+    [HttpPost("pending-items/add")]
+    [EndpointSummary("Promote selected or all Pending items to the grocery list")]
+    [ProducesResponseType<GroceryCommandReceiptResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<GroceryCommandReceiptResponse>> AddPendingItems(
+        GroceryPendingItemsAddCommand command,
+        CancellationToken cancellationToken)
+    {
+        var outcome = await groceryPendingItemPromotions.AddPendingItemsAsync(command, cancellationToken);
         return ToWriteResult(outcome);
     }
 

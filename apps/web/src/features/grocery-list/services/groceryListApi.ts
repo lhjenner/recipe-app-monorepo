@@ -215,6 +215,14 @@ export interface GroceryCommonItemsAddCommand {
   skippedItemIds: string[];
 }
 
+export interface GroceryPendingItemsAddCommand {
+  commandId: string;
+  expectedListVersion: number;
+  items: GrocerySavedItemSelection[];
+  reviewedDuplicates: GroceryDuplicateReview[];
+  skippedItemIds: string[];
+}
+
 export interface GroceryItemUpdateRequest {
   commandId: string;
   expectedListVersion: number;
@@ -412,6 +420,62 @@ export function addCommonItems(
   command: GroceryCommonItemsAddCommand,
 ): Promise<GroceryCommandReceipt> {
   return writeJson('/api/grocery-list/common-items/add', 'POST', command, commandReceiptSchema);
+}
+
+export function getPendingItems(signal?: AbortSignal): Promise<GrocerySavedItem[]> {
+  return getJson('/api/grocery-list/pending-items', grocerySavedItemsSchema, signal);
+}
+
+export function createPendingItem(command: GrocerySavedItemCreateCommand): Promise<GrocerySavedItem> {
+  return writeJson('/api/grocery-list/pending-items', 'POST', command, grocerySavedItemSchema);
+}
+
+export function updatePendingItemQuantity(
+  itemId: string,
+  command: GrocerySavedItemQuantityCommand,
+): Promise<GrocerySavedItem> {
+  return writeJson(
+    `/api/grocery-list/pending-items/${encodeURIComponent(itemId)}`,
+    'PUT',
+    command,
+    grocerySavedItemSchema,
+  );
+}
+
+export async function deletePendingItem(
+  itemId: string,
+  commandId: string,
+  expectedItemVersion: number,
+): Promise<void> {
+  let response: Response;
+  try {
+    response = await apiFetch(`/api/grocery-list/pending-items/${encodeURIComponent(itemId)}`, {
+      method: 'DELETE',
+      headers: {
+        'X-Command-Id': commandId,
+        'X-Expected-Item-Version': String(expectedItemVersion),
+      },
+      requiresSession: true,
+    });
+  } catch {
+    throw new GroceryListApiError('Unable to reach the grocery service. Please try again.', 0);
+  }
+
+  if (response.status === 204) return;
+  const parsedProblem = problemDetailsSchema.safeParse(await response.json().catch(() => null));
+  const problem = parsedProblem.success ? parsedProblem.data : undefined;
+  throw new GroceryListApiError(
+    problem?.detail ?? problem?.title ?? 'Unable to update Pending Items.',
+    response.status,
+    problem?.errors,
+    problem?.duplicateReviews,
+  );
+}
+
+export function addPendingItems(
+  command: GroceryPendingItemsAddCommand,
+): Promise<GroceryCommandReceipt> {
+  return writeJson('/api/grocery-list/pending-items/add', 'POST', command, commandReceiptSchema);
 }
 
 export function getRecipeGroceryPreview(

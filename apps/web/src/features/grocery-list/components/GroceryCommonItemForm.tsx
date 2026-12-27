@@ -7,10 +7,17 @@ import GroceryQuantityStepper from './GroceryQuantityStepper';
 
 interface GroceryCommonItemFormProps {
   disabled: boolean;
+  kindLabel?: 'Common' | 'Pending';
+  formId?: string;
   onCreate: (command: GrocerySavedItemCreateCommand, onSuccess: () => void) => void;
 }
 
-function GroceryCommonItemForm({ disabled, onCreate }: GroceryCommonItemFormProps) {
+function GroceryCommonItemForm({
+  disabled,
+  kindLabel = 'Common',
+  formId = 'grocery-common-item-form',
+  onCreate,
+}: GroceryCommonItemFormProps) {
   const [name, setName] = useState('');
   const [ingredientId, setIngredientId] = useState<string | null>(null);
   const [quantity, setQuantity] = useState('1');
@@ -44,8 +51,8 @@ function GroceryCommonItemForm({ disabled, onCreate }: GroceryCommonItemFormProp
   }
 
   return (
-    <form id="grocery-common-item-form" className="grocery-common-item-form" onSubmit={submit} noValidate>
-      <h3>Save a Common Item</h3>
+    <form id={formId} className="grocery-common-item-form" onSubmit={submit} noValidate>
+      <h3>Save a {kindLabel} Item</h3>
       {validationError && <p className="grocery-inline-error" role="alert">{validationError}</p>}
       <div className={`grocery-entry-name${ingredientId ? ' is-linked' : ''}`}>
         <LookupTypeahead

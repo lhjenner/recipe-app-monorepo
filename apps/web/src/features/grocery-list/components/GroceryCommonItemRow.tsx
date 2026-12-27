@@ -5,6 +5,7 @@ import type { GrocerySavedItem } from '../services/groceryListApi';
 
 interface GroceryCommonItemRowProps {
   item: GrocerySavedItem;
+  kindLabel?: 'Common' | 'Pending';
   selected: boolean;
   quantity: string;
   latestQuantity?: number | null;
@@ -17,6 +18,7 @@ interface GroceryCommonItemRowProps {
 
 function GroceryCommonItemRow({
   item,
+  kindLabel = 'Common',
   selected,
   quantity,
   latestQuantity,
@@ -108,7 +110,7 @@ function GroceryCommonItemRow({
       <button
         className="btn btn-danger-secondary btn-responsive-icon"
         type="button"
-        aria-label={`Delete ${name} from Common Items`}
+        aria-label={`Delete ${name} from ${kindLabel} Items`}
         disabled={disabled}
         onClick={onDelete}
       >

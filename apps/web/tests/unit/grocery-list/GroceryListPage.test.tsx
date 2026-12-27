@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   reverseGroceryPurchase: vi.fn(),
   useGroceryList: vi.fn(),
   useCommonItems: vi.fn(),
+  usePendingItems: vi.fn(),
   useSupermarkets: vi.fn(),
 }));
 
@@ -23,6 +24,10 @@ vi.mock('../../../src/features/grocery-list/hooks/useGroceryList', () => ({
 
 vi.mock('../../../src/features/grocery-list/hooks/useCommonItems', () => ({
   useCommonItems: mocks.useCommonItems,
+}));
+
+vi.mock('../../../src/features/grocery-list/hooks/usePendingItems', () => ({
+  usePendingItems: mocks.usePendingItems,
 }));
 
 vi.mock('../../../src/shared/hooks/useIsMobile', () => ({
@@ -123,6 +128,13 @@ beforeEach(() => {
     updateCount: 0,
     reload: vi.fn(),
   });
+  mocks.usePendingItems.mockReturnValue({
+    data: [],
+    isLoading: false,
+    error: null,
+    isStale: false,
+    reload: vi.fn(),
+  });
 
   mocks.useSupermarkets.mockReturnValue({
     data: [],
@@ -140,6 +152,26 @@ test('opens Common Items from the grocery list controls', () => {
   render(<MemoryRouter><GroceryListPage /></MemoryRouter>);
   fireEvent.click(screen.getByRole('button', { name: 'Common items' }));
   expect(screen.getByRole('dialog', { name: 'Common Items' })).toBeVisible();
+});
+
+test('shows the Pending entry count, not the total quantity, and hides it at zero', () => {
+  const pending = {
+    data: [
+      { id: 'one', quantity: 5 },
+      { id: 'two', quantity: 3 },
+    ],
+    isLoading: false,
+    error: null,
+    isStale: false,
+    reload: vi.fn(),
+  };
+  mocks.usePendingItems.mockReturnValue(pending);
+  const { rerender } = render(<MemoryRouter><GroceryListPage /></MemoryRouter>);
+  expect(screen.getByRole('button', { name: 'Pending items (2)' })).toBeVisible();
+
+  mocks.usePendingItems.mockReturnValue({ ...pending, data: [] });
+  rerender(<MemoryRouter><GroceryListPage /></MemoryRouter>);
+  expect(screen.getByRole('button', { name: 'Pending items' })).toBeVisible();
 });
 
 test('purchases the whole line and undoes it directly from the snackbar', async () => {

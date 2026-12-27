@@ -10,10 +10,23 @@ public sealed class GrocerySavedItemCreationService(
     ICurrentUser currentUser,
     TimeProvider timeProvider)
 {
-    private const string CommandType = "common-item-create";
+    private const string CommonCommandType = "common-item-create";
+    private const string PendingCommandType = "pending-item-create";
 
     public async Task<GrocerySavedItemOutcome> CreateCommonItemAsync(
         GrocerySavedItemCreateRequest request,
+        CancellationToken cancellationToken)
+        => await CreateAsync(request, GrocerySavedItemKind.Common, CommonCommandType, cancellationToken);
+
+    public async Task<GrocerySavedItemOutcome> CreatePendingItemAsync(
+        GrocerySavedItemCreateRequest request,
+        CancellationToken cancellationToken)
+        => await CreateAsync(request, GrocerySavedItemKind.Pending, PendingCommandType, cancellationToken);
+
+    private async Task<GrocerySavedItemOutcome> CreateAsync(
+        GrocerySavedItemCreateRequest request,
+        GrocerySavedItemKind kind,
+        string commandType,
         CancellationToken cancellationToken)
     {
         var errors = GrocerySavedItemServiceSupport.ValidateCreate(
@@ -24,11 +37,11 @@ public sealed class GrocerySavedItemCreationService(
         }
 
         var ownerId = currentUser.UserId;
-        var fingerprint = GroceryCommandFingerprint.Compute(CommandType, request);
+        var fingerprint = GroceryCommandFingerprint.Compute(commandType, request);
         await using var database = await databaseFactory.CreateDbContextAsync(cancellationToken);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var replay = await GrocerySavedItemMutationPersistence.FindReplayAsync(
-            database, ownerId, request.CommandId, CommandType, fingerprint, cancellationToken);
+            database, ownerId, request.CommandId, commandType, fingerprint, cancellationToken);
         if (replay is not null)
         {
             return replay;
@@ -73,7 +86,7 @@ public sealed class GrocerySavedItemCreationService(
         var item = new GrocerySavedItem
         {
             OwnerUserId = ownerId,
-            Kind = GrocerySavedItemKind.Common,
+            Kind = kind,
             IngredientId = ingredient?.Id,
             NameSnapshot = name,
             NormalizedName = normalizedName,
@@ -88,7 +101,7 @@ public sealed class GrocerySavedItemCreationService(
             var outcome = new GrocerySavedItemOutcome(
                 GrocerySavedItemServiceSupport.ToResponse(item), StatusCodes.Status201Created);
             database.GrocerySavedItemCommandReceipts.Add(GrocerySavedItemMutationPersistence.CreateReceipt(
-                ownerId, request.CommandId, CommandType, fingerprint, outcome,
+                ownerId, request.CommandId, commandType, fingerprint, outcome,
                 timeProvider.GetUtcNow().UtcDateTime));
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
@@ -101,9 +114,12 @@ public sealed class GrocerySavedItemCreationService(
                 transaction,
                 ownerId,
                 request.CommandId,
-                CommandType,
+                commandType,
                 fingerprint,
-                GrocerySavedItemServiceSupport.Conflict("An item with this name already exists in Common Items."),
+                GrocerySavedItemServiceSupport.Conflict(
+                    kind == GrocerySavedItemKind.Common
+                        ? "An item with this name already exists in Common Items."
+                        : "An item with this name already exists in Pending Items."),
                 cancellationToken);
         }
         catch (DbUpdateException exception) when (GrocerySavedItemMutationPersistence.IsReceiptConflict(exception))
@@ -113,7 +129,7 @@ public sealed class GrocerySavedItemCreationService(
                 transaction,
                 ownerId,
                 request.CommandId,
-                CommandType,
+                commandType,
                 fingerprint,
                 GrocerySavedItemServiceSupport.Conflict("This command ID was already used with different content."),
                 cancellationToken);
