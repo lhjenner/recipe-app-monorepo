@@ -331,7 +331,7 @@ public sealed class RecipesController(
         if (outcome.StatusCode == StatusCodes.Status201Created)
         {
             return CreatedAtAction(
-                nameof(GetEdit),
+                nameof(GetById),
                 new { id = outcome.Recipe!.Id },
                 outcome.Recipe);
         }

@@ -82,4 +82,49 @@ public sealed class RecipeWriteValidatorTests
         errors.Should().ContainKey("Tags");
         errors.Should().ContainKey("Steps[0].Items[0].IngredientId");
     }
+
+    [Fact]
+    public void Update_requires_a_nonzero_concurrency_version()
+    {
+        var request = new RecipeUpdateRequest(
+            "Soup", null, null, null, null, null, [], [], 0);
+
+        var errors = RecipeWriteValidator.ValidateUpdate(request);
+
+        errors.Should().ContainKey("Version");
+    }
+
+    [Fact]
+    public void Structural_items_reject_ingredient_references()
+    {
+        var request = new RecipeCreateRequest(
+            "Soup",
+            null,
+            null,
+            null,
+            null,
+            null,
+            [],
+            [
+                new RecipeWriteStepRequest(
+                    null,
+                    0,
+                    "Cook",
+                    [
+                        new RecipeWriteStepItemRequest(
+                            null,
+                            0,
+                            RecipeReadItemKind.Heading,
+                            Guid.CreateVersion7(),
+                            "For the sauce",
+                            null,
+                            null,
+                            null)
+                    ])
+            ]);
+
+        var errors = RecipeWriteValidator.ValidateCreate(request);
+
+        errors.Should().ContainKey("Steps[0].Items[0].IngredientId");
+    }
 }
