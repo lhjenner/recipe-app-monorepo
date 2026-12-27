@@ -128,7 +128,7 @@ interface GroupToggleProps {
 function GroupToggle({ name, expanded, controls, onToggle }: GroupToggleProps) {
   return (
     <button
-      className="grocery-group-toggle accordion-toggle"
+      className="grocery-group-toggle accordion-toggle accordion-header"
       type="button"
       aria-expanded={expanded}
       aria-controls={controls}

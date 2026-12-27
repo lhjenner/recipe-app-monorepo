@@ -12,8 +12,83 @@ public sealed class GroceryListController(
     IGroceryWriteService groceryWrites,
     GroceryRecipePreviewService groceryRecipePreviews,
     GroceryRecipeAdditionService groceryRecipeAdditions,
-    GroceryRecipeRemovalService groceryRecipeRemovals) : ControllerBase
+    GroceryRecipeRemovalService groceryRecipeRemovals,
+    GrocerySavedItemService grocerySavedItems,
+    GrocerySavedItemCreationService grocerySavedItemCreation,
+    GroceryCommonItemPromotionService groceryCommonItemPromotions) : ControllerBase
 {
+    [HttpGet("common-items")]
+    [EndpointSummary("Read saved Common grocery items")]
+    [ProducesResponseType<IReadOnlyList<GrocerySavedItemResponse>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<GrocerySavedItemResponse>>> GetCommonItems(
+        CancellationToken cancellationToken)
+    {
+        return Ok(await grocerySavedItems.GetCommonItemsAsync(cancellationToken));
+    }
+
+    [HttpPost("common-items")]
+    [EndpointSummary("Save a Common grocery item")]
+    [ProducesResponseType<GrocerySavedItemResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<GrocerySavedItemResponse>> CreateCommonItem(
+        GrocerySavedItemCreateRequest request,
+        CancellationToken cancellationToken)
+    {
+        var outcome = await grocerySavedItemCreation.CreateCommonItemAsync(request, cancellationToken);
+        return ToSavedItemResult(outcome);
+    }
+
+    [HttpPut("common-items/{id:guid}")]
+    [EndpointSummary("Update a Common grocery item quantity")]
+    [ProducesResponseType<GrocerySavedItemResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<GrocerySavedItemResponse>> UpdateCommonItem(
+        Guid id,
+        GrocerySavedItemQuantityRequest request,
+        CancellationToken cancellationToken)
+    {
+        var outcome = await grocerySavedItems.UpdateCommonItemAsync(id, request, cancellationToken);
+        return ToSavedItemResult(outcome);
+    }
+
+    [HttpDelete("common-items/{id:guid}")]
+    [EndpointSummary("Delete a Common grocery item")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeleteCommonItem(
+        Guid id,
+        [FromHeader(Name = "X-Command-Id")] Guid commandId,
+        [FromHeader(Name = "X-Expected-Item-Version")] uint expectedItemVersion,
+        CancellationToken cancellationToken)
+    {
+        var outcome = await grocerySavedItems.DeleteCommonItemAsync(
+            id,
+            commandId,
+            expectedItemVersion,
+            cancellationToken);
+        return ToSavedItemActionResult(outcome);
+    }
+
+    [HttpPost("common-items/add")]
+    [EndpointSummary("Add selected Common items to the grocery list")]
+    [ProducesResponseType<GroceryCommandReceiptResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<GroceryCommandReceiptResponse>> AddCommonItems(
+        GroceryCommonItemsAddCommand command,
+        CancellationToken cancellationToken)
+    {
+        var outcome = await groceryCommonItemPromotions.AddCommonItemsAsync(command, cancellationToken);
+        return ToWriteResult(outcome);
+    }
+
     [HttpGet("recipes/{recipeId:guid}/preview")]
     [EndpointSummary("Preview Recipe grocery additions")]
     [EndpointDescription("Reviews eligible Recipe Ingredients and current grocery-list versions without writing.")]
@@ -280,5 +355,47 @@ public sealed class GroceryListController(
         return outcome.StatusCode == StatusCodes.Status201Created
             ? CreatedAtAction(nameof(GetList), value: outcome.Receipt)
             : Ok(outcome.Receipt);
+    }
+
+    private ActionResult<GrocerySavedItemResponse> ToSavedItemResult(GrocerySavedItemOutcome outcome)
+    {
+        if (outcome.Errors is not null)
+        {
+            return BadRequest(new ValidationProblemDetails(outcome.Errors));
+        }
+
+        if (outcome.StatusCode == StatusCodes.Status404NotFound)
+        {
+            return NotFound();
+        }
+
+        if (outcome.StatusCode == StatusCodes.Status409Conflict)
+        {
+            return Problem(statusCode: outcome.StatusCode, title: outcome.Title, detail: outcome.Detail);
+        }
+
+        return outcome.StatusCode == StatusCodes.Status201Created
+            ? CreatedAtAction(nameof(GetCommonItems), value: outcome.Item)
+            : Ok(outcome.Item);
+    }
+
+    private IActionResult ToSavedItemActionResult(GrocerySavedItemOutcome outcome)
+    {
+        if (outcome.Errors is not null)
+        {
+            return BadRequest(new ValidationProblemDetails(outcome.Errors));
+        }
+
+        if (outcome.StatusCode == StatusCodes.Status404NotFound)
+        {
+            return NotFound();
+        }
+
+        if (outcome.StatusCode == StatusCodes.Status409Conflict)
+        {
+            return Problem(statusCode: outcome.StatusCode, title: outcome.Title, detail: outcome.Detail);
+        }
+
+        return NoContent();
     }
 }

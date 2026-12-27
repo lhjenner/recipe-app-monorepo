@@ -12,6 +12,46 @@ test.beforeEach(async ({ page }) => {
   await mockAuthApi(page, { hasSession: true });
 });
 
+for (const width of [390, 1280]) {
+  test(`floating Add Recipe follows the original and preserves the list at ${width}px`, async ({ page }) => {
+    const summaries = Array.from({ length: 20 }, (_, index) => ({
+      id: `00000000-0000-7000-8000-${String(index + 1).padStart(12, '0')}`,
+      name: `Recipe ${String(index + 1).padStart(2, '0')}`,
+    }));
+    await mockRecipeApi(page, { summaries });
+    await page.route('**/api/ingredients?**', (route) =>
+      route.fulfill({ json: { items: [], totalCount: 0, page: 1, pageSize: 100 } }));
+    await page.route('**/api/recipes/authoring-options', (route) =>
+      route.fulfill({ json: { tags: [], units: [], sources: [] } }));
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto('/recipes?search=Recipe');
+    const original = page.getByRole('region', { name: 'Recipe List' }).getByRole('link', { name: 'Add Recipe', exact: true });
+    const floating = page.getByRole('link', { name: 'Quick add recipe' });
+    await expect(original).toBeVisible();
+    await expect(floating).toHaveCount(0);
+    await expect(page.getByText('Recipe 01', { exact: true })).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(floating).toBeVisible();
+    await expect(floating).toHaveAttribute('href', '/recipes/new');
+    const [floatingBox, lastActionBox] = await Promise.all([
+      floating.boundingBox(), page.getByRole('button', { name: 'Archive Recipe 20' }).boundingBox(),
+    ]);
+    if (!floatingBox || !lastActionBox) throw new Error('Recipe actions must be visible');
+    expect(lastActionBox.y + lastActionBox.height).toBeLessThanOrEqual(floatingBox.y);
+    await floating.focus();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(floating).toHaveCount(0);
+    await expect(original).toBeFocused();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await floating.click();
+    await expect(page).toHaveURL('/recipes/new');
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Leave recipe editor?' })
+      .getByRole('button', { name: 'Leave' }).click();
+    await expect(page).toHaveURL('/recipes?search=Recipe');
+  });
+}
+
 test('restores search and page from the URL and returns from a GUID detail route', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await mockRecipeApi(page, {

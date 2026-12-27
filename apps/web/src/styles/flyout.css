@@ -99,6 +99,58 @@ body.mobile-flyout-open {
   background: var(--color-focus);
 }
 
+.mobile-actions {
+  position: relative;
+}
+
+.mobile-actions-trigger {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-link);
+  cursor: pointer;
+}
+
+.mobile-actions-trigger:hover,
+.mobile-action-item:not(:disabled):hover {
+  background: var(--color-focus);
+}
+
+.mobile-actions-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 6px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 5px;
+  background: var(--color-surface);
+  box-shadow: 0 6px 16px var(--color-card-shadow);
+}
+
+.mobile-action-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mobile-action-item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mobile-action-item.mobile-action-danger {
+  color: var(--color-danger);
+}
+
 .flyout-logout {
   width: 100%;
   margin-top: auto;

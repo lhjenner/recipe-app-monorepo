@@ -22,13 +22,25 @@ export function groupGroceryItems(
     });
 
   return [...groupedItems.entries()]
-    .sort(([first], [second]) => first.localeCompare(second))
+    .sort(([first], [second]) =>
+      groupPriority(first) - groupPriority(second)
+      || first.localeCompare(second, undefined, { numeric: true })
+      || first.localeCompare(second))
     .map(([name, groupItems]) => ({
       name,
       items: groupItems.sort((first, second) =>
         toTitleCase(first.name).localeCompare(toTitleCase(second.name))
         || first.id.localeCompare(second.id)),
     }));
+}
+
+function groupPriority(name: string): number {
+  switch (name.trim().toLocaleLowerCase()) {
+    case 'produce': return 0;
+    case 'uncategorised': return 2;
+    case 'not stocked here': return 3;
+    default: return 1;
+  }
 }
 
 function getGroupName(item: GroceryItem, selectedStoreId: string | null): string {

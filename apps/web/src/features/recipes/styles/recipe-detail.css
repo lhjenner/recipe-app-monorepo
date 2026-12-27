@@ -113,59 +113,11 @@
     flex: 1;
   }
 
-  .recipe-mobile-actions {
+  .mobile-actions.recipe-mobile-actions {
     position: absolute;
     z-index: 1;
     top: 0;
     right: 0;
-  }
-
-  .recipe-mobile-actions-trigger {
-    display: grid;
-    width: 40px;
-    height: 40px;
-    padding: 8px;
-    place-items: center;
-    border: 0;
-    border-radius: 4px;
-    background: transparent;
-    color: var(--color-link);
-    cursor: pointer;
-  }
-
-  .recipe-mobile-actions-trigger:hover,
-  .recipe-mobile-action-item:not(:disabled):hover {
-    background: var(--color-focus);
-  }
-
-  .recipe-mobile-actions-menu {
-    position: absolute;
-    top: 100%;
-    right: 0;
-    width: max-content;
-    max-width: calc(100vw - 32px);
-    padding: 6px;
-    border: 1px solid var(--color-border-subtle);
-    border-radius: 5px;
-    background: var(--color-surface);
-    box-shadow: 0 6px 16px var(--color-card-shadow);
-  }
-
-  .recipe-mobile-action-item {
-    width: 100%;
-    border: 0;
-    background: transparent;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .recipe-mobile-action-item:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  .recipe-mobile-action-item.recipe-mobile-action-danger {
-    color: var(--color-danger);
   }
 
   .recipe-detail-actions > .recipe-grocery-actions {

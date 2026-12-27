@@ -1,0 +1,35 @@
+.floating-action {
+  position: fixed;
+  z-index: 2;
+  right: max(24px, env(safe-area-inset-right));
+  bottom: max(24px, env(safe-area-inset-bottom));
+}
+
+.floating-action-trigger {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: 0 6px 16px var(--color-card-shadow);
+}
+
+.btn.btn-primary.floating-action-trigger:not(:disabled) {
+  background-color: var(--color-accordion-container-background);
+  color: var(--color-text);
+  border-color: var(--color-text);
+}
+
+.btn.btn-primary.floating-action-trigger:not(:disabled):hover {
+  background-color: var(--color-accordion-container-header);
+}
+
+.floating-action .mobile-actions-menu {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+
+@media (max-width: 700px) {
+  .app-page.has-floating-action {
+    padding-bottom: max(80px, calc(56px + env(safe-area-inset-bottom)));
+  }
+}

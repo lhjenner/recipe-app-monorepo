@@ -347,8 +347,9 @@ All routes require authentication, DTOs, cancellation propagation and centralize
 - Desktop grouping/list and mobile cards expose the same essential actions. Use the existing 700 px breakpoint and shared spacing; do not create a second global stylesheet or monolithic component.
 - Mobile department/group headings use the same muted background and text colour tokens as desktop group headings, with padded section headers to distinguish groups.
 - Department/group headings are keyboard-accessible accordion toggles on desktop and mobile. Start expanded and allow multiple groups open independently; preserve the open/closed state when switching between desktop and mobile layouts.
+- Provide a floating action with Add items and Common items: always visible on mobile, and on desktop visible when the Add items button is out of view. Its background matches the Recipes on Grocery List container in each theme.
 - Fixed choices use native selects; Ingredient typeahead uses shared `LookupTypeahead`. Accessible labels, focus management, keyboard actions, and error/status announcements.
-- Default group by selected store's department and then title-cased name, with stable item-ID tie-break. Persist selected seeded store locally; no additional store-management screen.
+- Group by selected store's department: Produce first, other departments alphabetically with numbers compared numerically, then Uncategorised and Not stocked here. Within each group, sort by title-cased name with a stable item-ID tie-break. Persist selected seeded store locally; no additional store-management screen.
 - Resolve current linked mappings for display. Unmapped/ad-hoc-without-mapping items show "Uncategorised"; not stocked remains explicitly visible as "Not stocked here", not silently hidden or purchased.
 - Clearly label requirement totals, unresolved source text, outstanding purchase quantity and purchase-origin/history state.
 - The To buy column and mobile cards reuse the Add Item quantity stepper: display the quantity only, without a purchase-unit suffix, and save each increment/decrement immediately without opening Edit. Preserve units, notes and department mappings internally. Keep quantities positive and at most 9,999, and serialize updates until the authoritative list refreshes. Surface failures; ambiguous network retries reuse the exact command rather than applying another increment.
@@ -474,7 +475,7 @@ Unit = xUnit/FluentAssertions for backend and Vitest for frontend; BDD = Reqnrol
 
 | ID | Given | When | Then | Test Type |
 |---|---|---|---|---|
-| AC-32 | Mapped, unmapped, not-stocked and ad-hoc items | Seeded store selection changes | Correct stable department/name grouping; not-stocked items remain explicit; selected store persists locally | Unit + BDD + E2E |
+| AC-32 | Mapped, unmapped, not-stocked and ad-hoc items | Seeded store selection changes | Produce appears first, other departments alphabetically with numbers compared numerically, then Uncategorised and Not stocked here; items remain sorted by name and selected store persists locally | Unit + BDD + E2E |
 | AC-33 | Lowercase names and single/batch lookup fields | Viewed, edited and blurred | Shared title case and dropdowns apply without per-keystroke rewriting or bulk stored-data changes | Unit + E2E |
 | AC-34 | 375 px and 1280 px viewports with keyboard navigation | Primary workflows run | Add Recipe/manual, quantity review, whole-line purchase, completed/history and Undo are accessible with equivalent essential behavior | E2E |
 | AC-35 | Loading, empty, all-completed, no-results, failed read/write and expired session | Views/actions run | Distinct states and explicit retry/session handling; no false committed success, lost dirty form on refresh or owner-state leakage | Unit + E2E |
@@ -484,6 +485,7 @@ Unit = xUnit/FluentAssertions for backend and Vitest for frontend; BDD = Reqnrol
 | AC-39 | Existing persistent development data | Database migrations and focused regression run | Existing Ingredient/Recipe IDs, text, provenance and images are preserved; no Firestore or provider change is required to develop PRD05 | BDD |
 | AC-41 | A visible list and changes made from a second device | A 15-second polling interval elapses and its read succeeds | Updates appear automatically with a change notice; unchanged reads do not announce changes; no overlapping reads, stale-response rollback or dirty-form overwrite | Unit + BDD + E2E |
 | AC-42 | Polling page becomes hidden, restored, disconnected, reconnected or exits/logs out | Lifecycle and connectivity events occur | Hidden/exited polling stops; return/reconnection fetches immediately and resumes one interval only while visible; failed checks show stale state/last success; only a successful read clears that state; expired sessions stop owner-scoped polling | Unit + E2E |
+| AC-65 | Grocery List on mobile or desktop | The user scrolls or opens a floating action | The action offers Add items and Common items and respects disabled states; it is always visible on mobile, and on desktop appears when Add items is out of view and disappears when it returns | E2E |
 
 ### Common and Pending Items
 

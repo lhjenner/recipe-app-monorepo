@@ -42,11 +42,48 @@ test('groups mapped, not-stocked, and unmapped items for the selected store', ()
   ], storeId);
 
   expect(grouped.map((group) => group.name)).toEqual([
-    'Not stocked here',
     'Produce',
     'Uncategorised',
+    'Not stocked here',
   ]);
-  expect(grouped[1].items.map((groceryItem) => groceryItem.name)).toEqual(['zucchini']);
+  expect(grouped[0].items.map((groceryItem) => groceryItem.name)).toEqual(['zucchini']);
+});
+
+test('prioritises Produce and puts unmapped and not-stocked items after alphabetical departments', () => {
+  const mapped = (name: string): GroceryItem['storeMappings'] => [
+    { storeId, state: 'mapped', departmentId: null, departmentName: name },
+  ];
+  const grouped = groupGroceryItems([
+    item('1', 'unmapped'),
+    item('2', 'frozen', mapped('frozen')),
+    item('3', 'not stocked', [{ storeId, state: 'notStocked', departmentId: null, departmentName: null }]),
+    item('4', 'baking', mapped(' baking')),
+    item('5', 'vegetables', mapped(' PRODUCE ')),
+    item('6', 'butter', mapped('dairy')),
+    item('7', 'apples', mapped(' PRODUCE ')),
+  ], storeId);
+
+  expect(grouped.map((group) => group.name)).toEqual([
+    ' PRODUCE ', ' Baking', 'Dairy', 'Frozen', 'Uncategorised', 'Not stocked here',
+  ]);
+  expect(grouped[0].items.map((groceryItem) => groceryItem.name)).toEqual(['apples', 'vegetables']);
+});
+
+test('sorts department numbers numerically while preserving alphabetical order', () => {
+  const grouped = groupGroceryItems([
+    item('1', 'tea', [{ storeId, state: 'mapped', departmentId: null, departmentName: 'Pantry' }]),
+    item('2', 'milk', [{ storeId, state: 'mapped', departmentId: null, departmentName: 'Dairy' }]),
+    item('3', 'one', [{ storeId, state: 'mapped', departmentId: null, departmentName: 'Aisle 1' }]),
+    item('4', 'eleven', [{ storeId, state: 'mapped', departmentId: null, departmentName: 'Aisle 11' }]),
+    item('5', 'two', [{ storeId, state: 'mapped', departmentId: null, departmentName: 'Aisle 2' }]),
+    item('6', 'two b', [{ storeId, state: 'mapped', departmentId: null, departmentName: 'Aisle 2b' }]),
+  ], storeId);
+
+  expect(grouped.map((group) => group.name)).toEqual([
+    'Aisle 1', 'Aisle 2', 'Aisle 2b', 'Aisle 11', 'Dairy', 'Pantry',
+  ]);
+  expect(groupGroceryItems(grouped.flatMap((group) => group.items), null).map((group) => group.name))
+    .toEqual(['Uncategorised']);
 });
 
 test('uses stable item IDs to break case-insensitive name ties', () => {

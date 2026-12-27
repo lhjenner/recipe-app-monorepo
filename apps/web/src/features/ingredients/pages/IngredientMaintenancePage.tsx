@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import PageTitle from '../../../shared/components/PageTitle';
+import FloatingActionLink from '../../../shared/components/FloatingActionLink';
 import IngredientCards from '../components/IngredientCards';
 import IngredientTable from '../components/IngredientTable';
 import Pagination from '../../../shared/components/Pagination';
@@ -19,6 +20,7 @@ const PAGE_SIZE = 25;
 function IngredientMaintenancePage() {
   const { search, page, archived, setSearch, setPage, setArchived } = useIngredientListParams();
   const location = useLocation();
+  const addIngredientRef = useRef<HTMLAnchorElement>(null);
   const [pendingIngredientId, setPendingIngredientId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [failedAction, setFailedAction] = useState<{
@@ -89,10 +91,11 @@ function IngredientMaintenancePage() {
     <>
       <PageTitle title="Ingredient Maintenance" />
       <main className="app-main">
-        <section className="app-page ingredient-maintenance" aria-labelledby="ingredient-page-heading">
+        <section className="app-page ingredient-maintenance has-floating-action" aria-labelledby="ingredient-page-heading">
           <div className="ingredient-page-heading">
             <h1 id="ingredient-page-heading">Ingredient Maintenance</h1>
             <Link
+              ref={addIngredientRef}
               className="btn btn-primary"
               to="/ingredient-maintenance/new"
               state={listLocationState(location.search)}
@@ -100,6 +103,9 @@ function IngredientMaintenancePage() {
               Add ingredient
             </Link>
           </div>
+
+          <FloatingActionLink anchorRef={addIngredientRef} label="Quick add ingredient"
+            to="/ingredient-maintenance/new" state={listLocationState(location.search)} />
 
           <div className="ingredient-list-controls">
             <label className="ingredient-search">

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { LayoutGrid, List } from 'lucide-react';
 import PageTitle from '../../../shared/components/PageTitle';
+import FloatingActionLink from '../../../shared/components/FloatingActionLink';
 import { useIsMobile } from '../../../shared/hooks/useIsMobile';
 import { useRecipeFilterOptions } from '../hooks/useRecipeData';
 import { useRecipeListParams } from '../hooks/useRecipeListParams';
@@ -51,6 +52,7 @@ function RecipeListPage() {
     clearFilters,
   } = useRecipeListParams();
   const location = useLocation();
+  const addRecipeRef = useRef<HTMLAnchorElement>(null);
   const isMobile = useIsMobile();
   const [desktopView, setDesktopView] = useState<RecipeView>(readStoredView);
   const [sort, setSort] = useState<RecipeSort>(readStoredSort);
@@ -92,11 +94,11 @@ function RecipeListPage() {
     <>
       <PageTitle title="Recipe List" />
       <main className="app-main">
-        <section className="app-page recipe-list-page" aria-labelledby="recipe-list-heading">
+        <section className="app-page recipe-list-page has-floating-action" aria-labelledby="recipe-list-heading">
           <h1 id="recipe-list-heading">Recipe List</h1>
           <div className="recipe-list-search-row">
             <div className="recipe-list-primary-actions">
-              <Link className="btn btn-primary" to="/recipes/new" state={{ returnTo: `/recipes${location.search}` }}>
+              <Link ref={addRecipeRef} className="btn btn-primary" to="/recipes/new" state={{ returnTo: `/recipes${location.search}` }}>
                 Add Recipe
               </Link>
               {isMobile && favouritesToggle}
@@ -135,6 +137,8 @@ function RecipeListPage() {
               </div>
             )}
           </div>
+          <FloatingActionLink anchorRef={addRecipeRef} label="Quick add recipe"
+            to="/recipes/new" state={{ returnTo: `/recipes${location.search}` }} />
 
           <div className="recipe-list-controls">
             <div className="recipe-filter-row">

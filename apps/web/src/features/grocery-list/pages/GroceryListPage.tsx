@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PageTitle from '../../../shared/components/PageTitle';
 import Snackbar from '../../../shared/components/Snackbar';
@@ -8,6 +8,7 @@ import GroceryListControls from '../components/GroceryListControls';
 import GroceryListOverlays from '../components/GroceryListOverlays';
 import GroceryItemList from '../components/GroceryItemList';
 import GroceryItemEditDialog from '../components/GroceryItemEditDialog';
+import GroceryCommonItemsModal from '../components/GroceryCommonItemsModal';
 import GroceryManualEntryModal from '../components/GroceryManualEntryModal';
 import GroceryRecipeSources from '../components/GroceryRecipeSources';
 import { groupGroceryItems } from '../models/groceryGrouping';
@@ -17,6 +18,7 @@ import { useGroceryItemRemoval } from '../hooks/useGroceryItemRemoval';
 import { useGroceryRecipeRemoval } from '../hooks/useGroceryRecipeRemoval';
 import { useGroceryClearAll } from '../hooks/useGroceryClearAll';
 import { useGroceryPurchaseActions } from '../hooks/useGroceryPurchaseActions';
+import { useCommonItems } from '../hooks/useCommonItems';
 import { getAucklandToday } from '../models/groceryDate';
 import type { GroceryItem } from '../services/groceryListApi';
 
@@ -29,6 +31,7 @@ function GroceryListPage() {
     from: showCompleted ? completedDate : undefined,
     to: showCompleted ? completedDate : undefined,
   });
+  const commonItems = useCommonItems();
   const quantityUpdate = useGroceryQuantityUpdate(grocery);
   const removal = useGroceryItemRemoval(grocery);
   const recipeRemoval = useGroceryRecipeRemoval(grocery);
@@ -37,6 +40,25 @@ function GroceryListPage() {
   const supermarkets = useSupermarkets();
   const [storePreference, setStorePreference] = useState(readStorePreference);
   const [isAddingItems, setIsAddingItems] = useState(false);
+  const [isManagingCommonItems, setIsManagingCommonItems] = useState(false);
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+  const commonItemsButtonRef = useRef<HTMLButtonElement>(null);
+  const floatingButtonRef = useRef<HTMLButtonElement>(null);
+  const openedFromFloating = useRef(false);
+  const addReturnFocusRef = useMemo(() => ({
+    get current() {
+      return openedFromFloating.current
+        ? floatingButtonRef.current ?? addButtonRef.current
+        : addButtonRef.current ?? floatingButtonRef.current;
+    },
+  }), []);
+  const commonReturnFocusRef = useMemo(() => ({
+    get current() {
+      return openedFromFloating.current
+        ? floatingButtonRef.current ?? commonItemsButtonRef.current
+        : commonItemsButtonRef.current ?? floatingButtonRef.current;
+    },
+  }), []);
   const [editingItem, setEditingItem] = useState<GroceryItem | null>(null);
   const stores = useMemo(
     () => supermarkets.data?.flatMap((chain) => chain.stores) ?? [],
@@ -46,6 +68,8 @@ function GroceryListPage() {
     && !stores.some((store) => store.id === storePreference.storeId)
     ? null
     : storePreference.storeId;
+  const selectedChainCode = supermarkets.data
+    ?.find((chain) => chain.stores.some((store) => store.id === selectedStoreId))?.code;
   const outstandingItems = useMemo(
     () => grocery.data?.items.filter((item) => item.state === 'outstanding') ?? [],
     [grocery.data?.items],
@@ -85,14 +109,19 @@ function GroceryListPage() {
     <>
       <PageTitle title="Grocery List" />
       <main className="app-main">
-        <section className="app-page grocery-list-page" aria-labelledby="grocery-list-heading">
+        <section className="app-page grocery-list-page has-floating-action" aria-labelledby="grocery-list-heading"
+          data-supermarket-chain={selectedChainCode}>
           <GroceryListControls
             stores={stores}
             selectedStoreId={selectedStoreId}
             onSelectStore={selectStore}
             storeError={supermarkets.error}
             onRetryStores={supermarkets.reload}
-            onAdd={() => setIsAddingItems(true)}
+            onAdd={(fromFloating) => { openedFromFloating.current = fromFloating; setIsAddingItems(true); }}
+            onOpenCommonItems={(fromFloating) => { openedFromFloating.current = fromFloating; setIsManagingCommonItems(true); }}
+            addButtonRef={addButtonRef}
+            commonItemsButtonRef={commonItemsButtonRef}
+            floatingButtonRef={floatingButtonRef}
             onClear={clearAll.request}
             outstandingCount={outstandingItems.length}
             disabled={mutationsDisabled}
@@ -125,6 +154,20 @@ function GroceryListPage() {
               Unable to check for updates. Showing the last successful list.
               <button className="btn btn-secondary" type="button" onClick={() => grocery.reload()}>Retry</button>
             </p>
+          )}
+          {commonItems.isStale && commonItems.data && (
+            <p className="grocery-stale-notice" role="status">
+              Unable to check for Common Items updates. Showing the last successful collection.
+              <button className="btn btn-secondary" type="button" onClick={commonItems.reload}>Retry Common Items</button>
+            </p>
+          )}
+          {commonItems.error && !commonItems.data && (
+            <div className="grocery-inline-error" role="alert">
+              <p>{commonItems.error}</p>
+              <button className="btn btn-secondary" type="button" onClick={commonItems.reload}>
+                Retry Common Items
+              </button>
+            </div>
           )}
           {grocery.isLoading && !grocery.data && (
             <p className="grocery-list-status" role="status">Loading your grocery list…</p>
@@ -200,8 +243,22 @@ function GroceryListPage() {
       {isAddingItems && grocery.data && (
         <GroceryManualEntryModal
           expectedListVersion={grocery.data.version}
+          returnFocusRef={addReturnFocusRef}
           onClose={() => setIsAddingItems(false)}
           onAdded={grocery.reload}
+        />
+      )}
+      {isManagingCommonItems && (
+        <GroceryCommonItemsModal
+          items={commonItems.data ?? []}
+          isLoading={commonItems.isLoading}
+          error={commonItems.error}
+          isStale={commonItems.isStale}
+          listVersion={grocery.data?.version ?? null}
+          returnFocusRef={commonReturnFocusRef}
+          onReload={commonItems.reload}
+          onGroceryReload={grocery.reload}
+          onClose={() => setIsManagingCommonItems(false)}
         />
       )}
       {currentEditingItem && grocery.data && (

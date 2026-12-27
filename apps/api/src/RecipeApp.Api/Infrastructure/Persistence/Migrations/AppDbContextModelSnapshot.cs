@@ -777,6 +777,118 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("GroceryRecipeAdditions", (string)null);
                 });
 
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.GrocerySavedItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("IngredientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("NameSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "OwnerUserId")
+                        .HasName("AK_GrocerySavedItems_Id_OwnerUserId");
+
+                    b.HasIndex("IngredientId", "OwnerUserId");
+
+                    b.HasIndex("OwnerUserId", "Kind")
+                        .HasDatabaseName("IX_GrocerySavedItems_OwnerUserId_Kind");
+
+                    b.HasIndex("OwnerUserId", "Kind", "NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("IX_GrocerySavedItems_OwnerUserId_Kind_NormalizedName");
+
+                    b.ToTable("GrocerySavedItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_GrocerySavedItems_Kind", "\"Kind\" IN (0, 1)");
+
+                            t.HasCheckConstraint("CK_GrocerySavedItems_Name_NotBlank", "\"NameSnapshot\" ~ '[^[:space:]]' AND \"NormalizedName\" ~ '[^[:space:]]'");
+
+                            t.HasCheckConstraint("CK_GrocerySavedItems_Quantity", "\"Quantity\" BETWEEN 1 AND 9999");
+                        });
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.GrocerySavedItemCommandReceipt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CommandId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CommandType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("CommittedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RequestFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ResultJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<int>("StatusCode")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerUserId", "CommandId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_GrocerySavedItemCommandReceipts_Owner_Command");
+
+                    b.ToTable("GrocerySavedItemCommandReceipts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_GrocerySavedItemCommandReceipts_CommandId", "\"CommandId\" <> '00000000-0000-0000-0000-000000000000'");
+
+                            t.HasCheckConstraint("CK_GrocerySavedItemCommandReceipts_CommandType", "\"CommandType\" ~ '[^[:space:]]'");
+
+                            t.HasCheckConstraint("CK_GrocerySavedItemCommandReceipts_Fingerprint", "\"RequestFingerprint\" ~ '^[0-9A-Fa-f]{64}$'");
+
+                            t.HasCheckConstraint("CK_GrocerySavedItemCommandReceipts_ResultJson", "jsonb_typeof(\"ResultJson\") = 'object'");
+                        });
+                });
+
             modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.Ingredient", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1924,6 +2036,30 @@ namespace RecipeApp.Api.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("GroceryList");
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.GrocerySavedItem", b =>
+                {
+                    b.HasOne("RecipeApp.Api.Auth.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RecipeApp.Api.Infrastructure.Persistence.Ingredient", null)
+                        .WithMany()
+                        .HasForeignKey("IngredientId", "OwnerUserId")
+                        .HasPrincipalKey("Id", "OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.GrocerySavedItemCommandReceipt", b =>
+                {
+                    b.HasOne("RecipeApp.Api.Auth.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("RecipeApp.Api.Infrastructure.Persistence.Ingredient", b =>

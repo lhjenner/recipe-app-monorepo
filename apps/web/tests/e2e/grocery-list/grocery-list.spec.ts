@@ -2,11 +2,487 @@ import { expect, test } from '@playwright/test';
 import { mockAuthApi } from '../support/mockAuthApi.ts';
 import { expectAccordionChevron } from '../support/accordionAssertions.ts';
 import { groceryList, mockGroceryApi, selectedStoreId } from '../support/mockGroceryApi.ts';
-import { ingredient, mockIngredientApi } from '../support/mockIngredientListApi.ts';
+import { ingredient, mockIngredientApi, storeDefinitions, supermarkets } from '../support/mockIngredientListApi.ts';
+import { mockRecipeApi, recipeId } from '../support/mockRecipeApi.ts';
 import type {
   GroceryHistoryEvent,
   GroceryManualEntryCommand,
 } from '../../../src/features/grocery-list/services/groceryListApi.ts';
+
+test('Show completed uses the shared sliding toggle on mobile and desktop', async ({ page }) => {
+  await mockAuthApi(page, { hasSession: true });
+  await mockRecipeApi(page);
+  await mockGroceryApi(page);
+  await page.route(/\/api\/grocery-list\?.*$/, (route) => route.fulfill({ json: groceryList }));
+
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/recipes');
+    const favourites = page.getByRole('checkbox', { name: 'Favourites only' });
+    const getToggleStyle = (element: HTMLElement) => {
+      const style = getComputedStyle(element);
+      return {
+        appearance: style.appearance,
+        width: style.width,
+        height: style.height,
+        borderRadius: style.borderRadius,
+        backgroundColor: style.backgroundColor,
+      };
+    };
+    const uncheckedStyle = await favourites.evaluate(getToggleStyle);
+    await favourites.check();
+    const checkedStyle = await favourites.evaluate(getToggleStyle);
+
+    await page.goto('/grocery-list');
+    const toggle = page.getByRole('checkbox', { name: 'Show completed' });
+    await expect(toggle).not.toBeChecked();
+    expect(await toggle.evaluate(getToggleStyle)).toEqual(uncheckedStyle);
+    await toggle.focus();
+    await page.keyboard.press('Space');
+    await expect(toggle).toBeChecked();
+    await expect(toggle).toHaveAccessibleName('Show completed for:');
+    expect(await toggle.evaluate(getToggleStyle)).toEqual(checkedStyle);
+    const date = page.locator('input[type="date"]').and(page.getByLabel('Show completed for:', { exact: true }));
+    await expect(date).toBeVisible();
+    await page.keyboard.press('Space');
+    await expect(toggle).not.toBeChecked();
+    await expect(toggle).toHaveAccessibleName('Show completed');
+    await expect(date).toHaveCount(0);
+  }
+});
+
+test('completed date shares the toggle label and stays on the same row', async ({ page }) => {
+  await mockAuthApi(page, { hasSession: true });
+  await mockGroceryApi(page);
+  const requests: string[] = [];
+  await page.route(/\/api\/grocery-list\?.*$/, (route) => {
+    requests.push(route.request().url());
+    return route.fulfill({ json: groceryList });
+  });
+  await page.goto('/grocery-list');
+  const toggle = page.getByRole('checkbox', { name: /^Show completed/ });
+  await expect(toggle).not.toBeChecked();
+  await expect(toggle).toHaveAccessibleName('Show completed');
+  await expect(page.locator('input[type="date"]')).toHaveCount(0);
+  await toggle.check();
+  await expect(page.getByRole('checkbox', { name: 'Show completed for:', exact: true })).toBeChecked();
+  const date = page.locator('input[type="date"]').and(page.getByLabel('Show completed for:', { exact: true }));
+  const label = page.getByText('Show completed for:', { exact: true });
+  await expect(date).toBeVisible();
+  await expect(page.getByText('Completed on', { exact: true })).toHaveCount(0);
+  for (const width of [320, 390, 700, 701, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    const [toggleBox, labelBox, dateBox, controlsBox] = await Promise.all([
+      toggle.boundingBox(), label.boundingBox(), date.boundingBox(), toggle.locator('..').locator('..').boundingBox(),
+    ]);
+    if (!toggleBox || !labelBox || !dateBox || !controlsBox) throw new Error('Completed controls must be visible');
+    expect(dateBox.x - (labelBox.x + labelBox.width)).toBeGreaterThanOrEqual(4);
+    expect(Math.max(toggleBox.y, labelBox.y, dateBox.y)).toBeLessThan(
+      Math.min(toggleBox.y + toggleBox.height, labelBox.y + labelBox.height, dateBox.y + dateBox.height),
+    );
+    expect(dateBox.x + dateBox.width).toBeLessThanOrEqual(width);
+    expect(dateBox.x + dateBox.width).toBeLessThanOrEqual(controlsBox.x + controlsBox.width);
+  }
+  await date.fill('2026-04-04');
+  await expect.poll(() => requests.some((request) => {
+    const params = new URL(request).searchParams;
+    return params.get('includeCompleted') === 'true'
+      && params.get('from') === '2026-04-04' && params.get('to') === '2026-04-04';
+  })).toBe(true);
+});
+
+test('selected supermarket colors the mobile app background only on the Grocery List', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockAuthApi(page, { hasSession: true });
+  await mockGroceryApi(page);
+  const secondWoolworths = {
+    ...storeDefinitions[2], id: '00000000-0000-7000-8000-000000000910', name: 'Another store',
+  };
+  const otherStore = {
+    ...storeDefinitions[0], id: '00000000-0000-7000-8000-000000000911', name: 'Independent store',
+  };
+  await page.route('**/api/supermarkets', (route) => route.fulfill({
+    json: [
+      ...supermarkets.map((chain) => chain.code === 'woolworths'
+        ? { ...chain, stores: [...chain.stores, secondWoolworths] }
+        : chain),
+      { id: '00000000-0000-7000-8000-000000000912', code: 'other', name: 'Other', stores: [otherStore] },
+    ],
+  }));
+  await page.goto('/grocery-list');
+  const shell = page.locator('.app-shell');
+  const mainPage = page.getByRole('region', { name: 'Grocery List' });
+  const store = page.getByLabel('Group for store');
+  const colors = [
+    { id: storeDefinitions[0].id, color: 'rgb(225, 26, 44)' },
+    { id: storeDefinitions[1].id, color: 'rgb(255, 214, 0)' },
+    { id: storeDefinitions[2].id, color: 'rgb(0, 80, 47)' },
+    { id: secondWoolworths.id, color: 'rgb(0, 80, 47)' },
+  ];
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+    await store.selectOption('');
+    const defaultColor = await shell.evaluate((element) => getComputedStyle(element).backgroundColor);
+    const surfaceColor = await mainPage.evaluate((element) => getComputedStyle(element).backgroundColor);
+    for (const { id, color } of colors) {
+      await store.selectOption(id);
+      await expect(shell).toHaveCSS('background-color', color);
+      await expect(shell).toHaveCSS('background-image', 'none');
+      await expect(mainPage).toHaveCSS('background-color', surfaceColor);
+    }
+    await page.setViewportSize({ width: 701, height: 844 });
+    await expect(shell).toHaveCSS('background-color', defaultColor);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(shell).toHaveCSS('background-color', colors[3].color);
+    await store.selectOption(otherStore.id);
+    await expect(shell).toHaveCSS('background-color', defaultColor);
+    await store.selectOption('');
+    await expect(shell).toHaveCSS('background-color', defaultColor);
+  }
+  await store.selectOption(storeDefinitions[2].id);
+  await page.reload();
+  await expect(store).toHaveValue(storeDefinitions[2].id);
+  await expect(shell).toHaveCSS('background-color', 'rgb(0, 80, 47)');
+  await page.getByRole('button', { name: 'Grocery List actions' }).click();
+  await page.getByRole('link', { name: 'Purchase history' }).click();
+  await expect(page.getByRole('heading', { name: 'Purchase History' })).toBeVisible();
+  await expect(shell).not.toHaveCSS('background-color', 'rgb(0, 80, 47)');
+});
+
+test('mobile grocery actions share the recipe menu pattern and preserve actions', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockAuthApi(page, { hasSession: true });
+  await mockRecipeApi(page);
+  await mockGroceryApi(page);
+  await mockIngredientApi(page, []);
+  for (const lookup of ['categories', 'departments']) {
+    await page.route(`**/api/${lookup}`, (route) => route.fulfill({ json: [] }));
+  }
+  await page.goto('/grocery-list');
+
+  const trigger = page.getByRole('button', { name: 'Grocery List actions' });
+  await expect(trigger).toBeVisible();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('button', { name: 'Add items', exact: true })).toHaveCount(0);
+  await trigger.click();
+  const actions = page.getByRole('group', { name: 'Grocery List actions' });
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(actions.locator('a, button')).toHaveText([
+    'Add items', 'Common items', 'Purchase history', 'Clear outstanding list',
+  ]);
+  await expect(actions.getByRole('link', { name: 'Purchase history' })).toHaveAttribute('href', '/grocery-list/history');
+  const clearColors: string[] = [];
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+    const clearColor = await actions.getByRole('button', { name: 'Clear outstanding list' })
+      .evaluate((element) => getComputedStyle(element).color);
+    clearColors.push(clearColor);
+    const dangerColor = await page.evaluate(() => {
+      const element = document.createElement('span');
+      element.style.color = 'var(--color-danger)';
+      document.body.appendChild(element);
+      const color = getComputedStyle(element).color;
+      element.remove();
+      return color;
+    });
+    expect(clearColor).toBe(dangerColor);
+  }
+  await page.keyboard.press('Escape');
+  await expect(actions).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await page.getByRole('heading', { name: 'Grocery List' }).click();
+  await expect(actions).toHaveCount(0);
+
+  await trigger.click();
+  await actions.getByRole('button', { name: 'Add items' }).click();
+  const addDialog = page.getByRole('dialog', { name: 'Add items to Grocery List' });
+  await expect(addDialog).toBeVisible();
+  await addDialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await actions.getByRole('button', { name: 'Common items' }).click();
+  const commonDialog = page.getByRole('dialog', { name: 'Common Items' });
+  await expect(commonDialog).toBeVisible();
+  await commonDialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await actions.getByRole('button', { name: 'Clear outstanding list' }).click();
+  const clearDialog = page.getByRole('dialog', { name: 'Clear outstanding grocery list?' });
+  await expect(clearDialog).toBeVisible();
+  await expect(clearDialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await clearDialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await actions.getByRole('link', { name: 'Purchase history' }).click();
+  await expect(page.getByRole('heading', { name: 'Purchase History' })).toBeVisible();
+  await page.goto(`/recipes/${recipeId}`);
+  await page.getByRole('button', { name: 'Recipe actions' }).click();
+  for (const [index, theme] of ['light', 'dark'].entries()) {
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+    await expect(page.getByRole('button', { name: 'Archive', exact: true })).toHaveCSS('color', clearColors[index]);
+  }
+});
+
+test('grocery actions switch at the mobile breakpoint and fit narrow screens', async ({ page }) => {
+  await mockAuthApi(page, { hasSession: true });
+  await mockGroceryApi(page);
+  await page.goto('/grocery-list');
+  for (const width of [320, 390, 700, 701, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    const trigger = page.getByRole('button', { name: 'Grocery List actions' });
+    if (width <= 700) {
+      await expect(trigger).toBeVisible();
+      await trigger.click();
+      const actions = page.getByRole('group', { name: 'Grocery List actions' });
+      const box = await actions.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+      await trigger.click();
+    } else {
+      await expect(trigger).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Add items', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Common items' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Purchase history' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Clear outstanding list' })).toBeVisible();
+    }
+  }
+});
+
+test('mobile grocery actions hide clear when there are no outstanding items', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockAuthApi(page, { hasSession: true });
+  await mockGroceryApi(page);
+  await page.route('**/api/grocery-list', (route) =>
+    route.fulfill({ json: { ...groceryList, items: [] } }));
+  await page.goto('/grocery-list');
+  await expect(page.getByText('There are no outstanding grocery items.')).toBeVisible();
+  await page.getByRole('button', { name: 'Grocery List actions' }).click();
+  await expect(page.getByRole('button', { name: 'Add items', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Clear outstanding list' })).toHaveCount(0);
+});
+
+test('mobile grocery actions disable adding until the list loads', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockAuthApi(page, { hasSession: true });
+  await mockGroceryApi(page);
+  let releaseList = () => {};
+  const listReady = new Promise<void>((resolve) => { releaseList = resolve; });
+  await page.route('**/api/grocery-list', async (route) => {
+    await listReady;
+    await route.fulfill({ json: groceryList });
+  });
+  await page.goto('/grocery-list');
+  await page.getByRole('button', { name: 'Grocery List actions' }).click();
+  const add = page.getByRole('button', { name: 'Add items', exact: true });
+  await expect(add).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Common items' })).toBeEnabled();
+  releaseList();
+  await expect(add).toBeEnabled();
+});
+
+test('orders departments for shopping on mobile and desktop', async ({ page }) => {
+  await mockAuthApi(page, { hasSession: true });
+  await mockGroceryApi(page);
+  const aisleItems = ['1', '11', '2'].map((number, index) => ({
+    ...groceryList.items[3],
+    id: `00000000-0000-7000-8000-00000000031${index}`,
+    name: `item ${number}`,
+    adHocDepartmentName: `Aisle ${number}`,
+  }));
+  await page.route('**/api/grocery-list', (route) =>
+    route.fulfill({ json: { ...groceryList, items: [...groceryList.items, ...aisleItems] } }));
+  await page.goto('/grocery-list');
+  await page.getByLabel('Group for store').selectOption(selectedStoreId);
+
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(page.getByRole('button', {
+      name: /^(Produce|Aisle \d+|Pantry|Uncategorised|Not stocked here)$/,
+    })).toHaveText(['Produce', 'Aisle 1', 'Aisle 2', 'Aisle 11', 'Pantry', 'Uncategorised', 'Not stocked here']);
+  }
+});
+
+test('desktop floating actions follow the Add items button and open grocery dialogs', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await mockAuthApi(page, { hasSession: true });
+  await mockGroceryApi(page);
+  await mockIngredientApi(page, []);
+  for (const lookup of ['categories', 'departments']) {
+    await page.route(`**/api/${lookup}`, (route) => route.fulfill({ json: [] }));
+  }
+  const items = Array.from({ length: 30 }, (_, index) => ({
+    ...groceryList.items[0],
+    id: `00000000-0000-7000-8000-${String(index + 1).padStart(12, '0')}`,
+    name: `item ${index + 1}`,
+  }));
+  await page.route('**/api/grocery-list', (route) =>
+    route.fulfill({ json: { ...groceryList, items } }));
+  await page.goto('/grocery-list');
+
+  const floating = page.getByRole('button', { name: 'Quick add grocery items' });
+  const headerAdd = page.getByRole('button', { name: 'Add items', exact: true });
+  await expect(headerAdd).toBeVisible();
+  await expect(floating).toHaveCount(0);
+  await headerAdd.evaluate((button) => {
+    const header = document.querySelector('.app-header');
+    if (!header) throw new Error('App header must be present');
+    window.scrollBy(0, button.getBoundingClientRect().bottom - header.getBoundingClientRect().bottom + 5);
+  });
+  await expect(floating).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(floating).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(floating).toBeVisible();
+  const box = await floating.boundingBox();
+  if (!box) throw new Error('Floating button must be visible');
+  expect(box.width).toBe(box.height);
+  expect(box.x + box.width).toBeGreaterThan(1200);
+  expect(box.y + box.height).toBeGreaterThan(620);
+  await expect(floating).toHaveClass(/btn-primary/);
+  await expect(floating).toHaveCSS('border-radius', '50%');
+
+  await floating.focus();
+  await floating.press('Enter');
+  const options = page.getByRole('group', { name: 'Quick add grocery items' });
+  await expect(options.getByRole('button')).toHaveText(['Add items', 'Common items']);
+  await expect(floating).toHaveAttribute('aria-expanded', 'true');
+  const optionsBox = await options.boundingBox();
+  if (!optionsBox) throw new Error('Floating options must be visible');
+  expect(optionsBox.y + optionsBox.height).toBeLessThan(box.y);
+  await page.keyboard.press('Tab');
+  await expect(options.getByRole('button', { name: 'Add items', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(options).toHaveCount(0);
+  await expect(floating).toBeFocused();
+  await floating.click();
+  await page.mouse.click(10, 350);
+  await expect(options).toHaveCount(0);
+
+  for (const [action, dialogName] of [
+    ['Add items', 'Add items to Grocery List'],
+    ['Common items', 'Common Items'],
+  ] as const) {
+    await floating.click();
+    await options.getByRole('button', { name: action, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: dialogName });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(floating).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  }
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(floating).toHaveCount(0);
+  await expect(headerAdd).toBeFocused();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(floating).toBeVisible();
+  await floating.click();
+  await options.getByRole('button', { name: 'Common items', exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.getByRole('dialog', { name: 'Common Items' }).getByRole('button', { name: 'Cancel' }).click();
+  await expect(floating).toBeFocused();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(floating).toBeVisible();
+});
+
+test('mobile floating actions stay visible and return focus after opening either dialog', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await mockAuthApi(page, { hasSession: true });
+  await mockGroceryApi(page);
+  await mockIngredientApi(page, []);
+  for (const lookup of ['categories', 'departments']) {
+    await page.route(`**/api/${lookup}`, (route) => route.fulfill({ json: [] }));
+  }
+  const items = Array.from({ length: 20 }, (_, index) => ({
+    ...groceryList.items[0],
+    id: `00000000-0000-7000-8000-${String(index + 1).padStart(12, '0')}`,
+    name: `item ${index + 1}`,
+  }));
+  await page.route('**/api/grocery-list', (route) =>
+    route.fulfill({ json: { ...groceryList, items } }));
+  await page.goto('/grocery-list');
+
+  const floating = page.getByRole('button', { name: 'Quick add grocery items' });
+  const options = page.getByRole('group', { name: 'Quick add grocery items' });
+  for (const width of [320, 390, 700]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(floating).toBeVisible();
+    const box = await floating.boundingBox();
+    if (!box) throw new Error('Floating button must be visible');
+    expect(box.width).toBe(box.height);
+    expect(width - box.x - box.width).toBeLessThanOrEqual(24);
+    expect(700 - box.y - box.height).toBeLessThanOrEqual(24);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(floating).toBeVisible();
+    const lastRemove = page.getByRole('button', { name: 'Remove item 9 from Grocery List' });
+    const lastBox = await lastRemove.boundingBox();
+    if (!lastBox) throw new Error('Last item action must be visible');
+    expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(box.y);
+  }
+  for (const [action, dialogName] of [
+    ['Add items', 'Add items to Grocery List'],
+    ['Common items', 'Common Items'],
+  ] as const) {
+    await floating.click();
+    await expect(options.getByRole('button')).toHaveText(['Add items', 'Common items']);
+    await options.getByRole('button', { name: action, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: dialogName });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(floating).toBeFocused();
+  }
+});
+
+test('floating Add items stays disabled if the grocery list fails to load', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 320 });
+  await mockAuthApi(page, { hasSession: true });
+  await mockGroceryApi(page);
+  await page.route('**/api/grocery-list', (route) =>
+    route.fulfill({ status: 503, json: { title: 'Unavailable' } }));
+  await page.goto('/grocery-list');
+  await expect(page.getByRole('button', { name: 'Retry grocery list' })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const floating = page.getByRole('button', { name: 'Quick add grocery items' });
+  await expect(floating).toBeVisible();
+  await floating.click();
+  const options = page.getByRole('group', { name: 'Quick add grocery items' });
+  await expect(options.getByRole('button', { name: 'Add items', exact: true })).toBeDisabled();
+  await expect(options.getByRole('button', { name: 'Common items', exact: true })).toBeEnabled();
+  await page.setViewportSize({ width: 390, height: 700 });
+  await expect(floating).toBeVisible();
+  if (await floating.getAttribute('aria-expanded') === 'false') await floating.click();
+  await expect(options.getByRole('button', { name: 'Add items', exact: true })).toBeDisabled();
+  await expect(options.getByRole('button', { name: 'Common items', exact: true })).toBeEnabled();
+});
+
+test('grocery dialogs restore focus to the current layout after resizing', async ({ page }) => {
+  await mockAuthApi(page, { hasSession: true });
+  await mockGroceryApi(page);
+  await mockIngredientApi(page, []);
+  for (const lookup of ['categories', 'departments']) {
+    await page.route(`**/api/${lookup}`, (route) => route.fulfill({ json: [] }));
+  }
+  await page.goto('/grocery-list');
+  for (const [action, dialogName, fromWidth, toWidth] of [
+    ['Add items', 'Add items to Grocery List', 1280, 390],
+    ['Add items', 'Add items to Grocery List', 390, 1280],
+    ['Common items', 'Common Items', 390, 1280],
+    ['Common items', 'Common Items', 1280, 390],
+  ] as const) {
+    await page.setViewportSize({ width: fromWidth, height: 844 });
+    if (fromWidth <= 700) await page.getByRole('button', { name: 'Grocery List actions' }).click();
+    await page.getByRole('button', { name: action, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: dialogName });
+    await expect(dialog).toBeVisible();
+    await page.setViewportSize({ width: toWidth, height: 844 });
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    const returnTarget = toWidth <= 700 ? 'Grocery List actions' : action;
+    await expect(page.getByRole('button', { name: returnTarget, exact: true })).toBeFocused();
+  }
+});
 
 test('requires confirmation before removing an item and allows cancellation with Escape', async ({ page }) => {
   await mockAuthApi(page, { hasSession: true });
@@ -147,6 +623,7 @@ test(`records a whole-line purchase without confirmation and reverses it at ${wi
   await expect(page.getByText('Purchase undone.', { exact: true })).toBeVisible();
   await expect(itemRow).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'Grocery list updated.' })).toHaveCount(0);
+  if (width <= 700) await page.getByRole('button', { name: 'Grocery List actions' }).click();
   await page.getByRole('link', { name: 'Purchase history' }).click();
   const history = width > 700
     ? page.getByRole('table', { name: 'Purchase history' })
@@ -456,6 +933,7 @@ test('cancels a manual entry from the form actions without submitting', async ({
   const trigger = page.getByRole('button', { name: 'Add items', exact: true });
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 });
+    if (width <= 700) await page.getByRole('button', { name: 'Grocery List actions' }).click();
     await trigger.click();
     const dialog = page.getByRole('dialog', { name: 'Add items to Grocery List' });
     await dialog.getByRole('combobox', { name: 'Name' }).fill('Oats');
@@ -466,7 +944,7 @@ test('cancels a manual entry from the form actions without submitting', async ({
     await expect(dialog.getByRole('button', { name: 'Close' })).toHaveCount(0);
     await cancel.click();
     await expect(dialog).toHaveCount(0);
-    await expect(trigger).toBeFocused();
+    await expect(width <= 700 ? page.getByRole('button', { name: 'Grocery List actions' }) : trigger).toBeFocused();
   }
   expect(submissions).toBe(0);
 });
@@ -1023,6 +1501,7 @@ test.describe('Grocery list reads', () => {
       await expect(card).toHaveCSS('border-color', 'rgb(74, 124, 89)');
     }
 
+    await page.getByRole('button', { name: 'Grocery List actions' }).click();
     await page.getByRole('link', { name: 'Purchase history' }).click();
     await expect(page.getByRole('heading', { name: 'Purchase History' })).toBeVisible();
     await expect(page.getByTestId('mobile-page-title')).toHaveText('Purchase History');
@@ -1058,6 +1537,8 @@ test.describe('Grocery list reads', () => {
     let secondDeviceUpdated = false;
     await page.route('**/api/supermarkets', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', json: [] }));
+    await page.route('**/api/grocery-list/common-items', (route) =>
+      route.fulfill({ status: 200, json: [] }));
     await page.route('**/api/grocery-list', async (route) => {
       readCount += 1;
       const body = secondDeviceUpdated ? groceryList : { ...groceryList, items: [] };

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import GroceryListPage from '../../../src/features/grocery-list/pages/GroceryListPage';
 import { GroceryListApiError } from '../../../src/features/grocery-list/services/groceryListApi';
 
@@ -12,12 +12,21 @@ const mocks = vi.hoisted(() => ({
   purchaseGroceryItem: vi.fn(),
   reverseGroceryPurchase: vi.fn(),
   useGroceryList: vi.fn(),
+  useCommonItems: vi.fn(),
   useSupermarkets: vi.fn(),
 }));
 
 vi.mock('../../../src/features/grocery-list/hooks/useGroceryList', () => ({
   useGroceryList: mocks.useGroceryList,
   isLocalChangeOnly: vi.fn(() => false),
+}));
+
+vi.mock('../../../src/features/grocery-list/hooks/useCommonItems', () => ({
+  useCommonItems: mocks.useCommonItems,
+}));
+
+vi.mock('../../../src/shared/hooks/useIsMobile', () => ({
+  useIsMobile: () => false,
 }));
 
 vi.mock('../../../src/features/ingredients/hooks/useSupermarkets', () => ({
@@ -51,7 +60,19 @@ vi.mock('../../../src/features/grocery-list/components/GroceryManualEntryModal',
   default: () => null,
 }));
 
+vi.mock('../../../src/features/grocery-list/components/GroceryCommonItemsModal', () => ({
+  default: ({ onClose }: { onClose: () => void }) => (
+    <dialog open aria-label="Common Items">
+      <button type="button" onClick={onClose}>Close Common Items</button>
+    </dialog>
+  ),
+}));
+
 beforeEach(() => {
+  vi.stubGlobal('IntersectionObserver', class {
+    observe() {}
+    disconnect() {}
+  });
   vi.clearAllMocks();
   mocks.removeRecipeGroceryRequirements.mockReset();
   mocks.purchaseGroceryItem.mockReset();
@@ -93,6 +114,15 @@ beforeEach(() => {
     lastChange: null,
     reload: vi.fn(),
   });
+  mocks.useCommonItems.mockReturnValue({
+    data: [],
+    isLoading: false,
+    error: null,
+    isStale: false,
+    lastSuccessfulAt: null,
+    updateCount: 0,
+    reload: vi.fn(),
+  });
 
   mocks.useSupermarkets.mockReturnValue({
     data: [],
@@ -100,6 +130,16 @@ beforeEach(() => {
     error: null,
     reload: vi.fn(),
   });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+test('opens Common Items from the grocery list controls', () => {
+  render(<MemoryRouter><GroceryListPage /></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button', { name: 'Common items' }));
+  expect(screen.getByRole('dialog', { name: 'Common Items' })).toBeVisible();
 });
 
 test('purchases the whole line and undoes it directly from the snackbar', async () => {

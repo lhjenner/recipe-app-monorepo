@@ -102,6 +102,14 @@ const commandReceiptSchema = z.object({
   resultListVersion: z.number().int().nonnegative(),
   resultIds: z.array(z.uuid()),
 });
+const grocerySavedItemSchema = z.object({
+  id: z.uuid(),
+  ingredientId: z.uuid().nullable(),
+  name: z.string(),
+  quantity: z.number().int().min(1).max(9999),
+  version: z.number().int().nonnegative(),
+});
+const grocerySavedItemsSchema = z.array(grocerySavedItemSchema);
 const recipePreviewSchema = z.object({
   recipeId: z.uuid(),
   recipeName: z.string(),
@@ -144,6 +152,7 @@ export type GroceryHistoryEvent = z.infer<typeof historyEventSchema>;
 export type GroceryDuplicateReview =
   NonNullable<z.infer<typeof problemDetailsSchema>['duplicateReviews']>[number];
 export type GroceryCommandReceipt = z.infer<typeof commandReceiptSchema>;
+export type GrocerySavedItem = z.infer<typeof grocerySavedItemSchema>;
 export type GroceryRecipePreview = z.infer<typeof recipePreviewSchema>;
 
 export interface GroceryRecipeAddCommand {
@@ -178,6 +187,32 @@ export interface GroceryManualEntryCommand {
     }>;
   }>;
   reviewedDuplicates: GroceryDuplicateReview[];
+}
+
+export interface GrocerySavedItemCreateCommand {
+  commandId: string;
+  name: string;
+  quantity: number;
+  ingredientId: string | null;
+}
+
+export interface GrocerySavedItemQuantityCommand {
+  commandId: string;
+  expectedItemVersion: number;
+  quantity: number;
+}
+
+export interface GrocerySavedItemSelection {
+  id: string;
+  expectedVersion: number;
+}
+
+export interface GroceryCommonItemsAddCommand {
+  commandId: string;
+  expectedListVersion: number;
+  items: GrocerySavedItemSelection[];
+  reviewedDuplicates: GroceryDuplicateReview[];
+  skippedItemIds: string[];
 }
 
 export interface GroceryItemUpdateRequest {
@@ -318,6 +353,65 @@ export function addGroceryItems(
   command: GroceryManualEntryCommand,
 ): Promise<GroceryCommandReceipt> {
   return writeJson('/api/grocery-list/items', 'POST', command, commandReceiptSchema);
+}
+
+export function getCommonItems(signal?: AbortSignal): Promise<GrocerySavedItem[]> {
+  return getJson('/api/grocery-list/common-items', grocerySavedItemsSchema, signal);
+}
+
+export function createCommonItem(command: GrocerySavedItemCreateCommand): Promise<GrocerySavedItem> {
+  return writeJson('/api/grocery-list/common-items', 'POST', command, grocerySavedItemSchema);
+}
+
+export function updateCommonItemQuantity(
+  itemId: string,
+  command: GrocerySavedItemQuantityCommand,
+): Promise<GrocerySavedItem> {
+  return writeJson(
+    `/api/grocery-list/common-items/${encodeURIComponent(itemId)}`,
+    'PUT',
+    command,
+    grocerySavedItemSchema,
+  );
+}
+
+export async function deleteCommonItem(
+  itemId: string,
+  commandId: string,
+  expectedItemVersion: number,
+): Promise<void> {
+  let response: Response;
+  try {
+    response = await apiFetch(`/api/grocery-list/common-items/${encodeURIComponent(itemId)}`, {
+      method: 'DELETE',
+      headers: {
+        'X-Command-Id': commandId,
+        'X-Expected-Item-Version': String(expectedItemVersion),
+      },
+      requiresSession: true,
+    });
+  } catch {
+    throw new GroceryListApiError('Unable to reach the grocery service. Please try again.', 0);
+  }
+
+  if (response.status === 204) {
+    return;
+  }
+
+  const parsedProblem = problemDetailsSchema.safeParse(await response.json().catch(() => null));
+  const problem = parsedProblem.success ? parsedProblem.data : undefined;
+  throw new GroceryListApiError(
+    problem?.detail ?? problem?.title ?? 'The grocery request failed. Please try again.',
+    response.status,
+    problem?.errors,
+    problem?.duplicateReviews,
+  );
+}
+
+export function addCommonItems(
+  command: GroceryCommonItemsAddCommand,
+): Promise<GroceryCommandReceipt> {
+  return writeJson('/api/grocery-list/common-items/add', 'POST', command, commandReceiptSchema);
 }
 
 export function getRecipeGroceryPreview(

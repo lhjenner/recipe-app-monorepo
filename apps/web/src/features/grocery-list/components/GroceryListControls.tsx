@@ -1,5 +1,11 @@
+import type { RefObject } from 'react';
+import { Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import FloatingAction from '../../../shared/components/FloatingAction';
+import MobileActionsMenu from '../../../shared/components/MobileActionsMenu';
+import { useIsMobile } from '../../../shared/hooks/useIsMobile';
 import type { SupermarketStore } from '../../ingredients/services/ingredientsApi';
+import GroceryMobileActions from './GroceryMobileActions';
 
 interface GroceryListControlsProps {
   stores: SupermarketStore[];
@@ -7,7 +13,11 @@ interface GroceryListControlsProps {
   onSelectStore: (storeId: string) => void;
   storeError: string | null;
   onRetryStores: () => void;
-  onAdd: () => void;
+  onAdd: (fromFloating: boolean) => void;
+  onOpenCommonItems: (fromFloating: boolean) => void;
+  addButtonRef: RefObject<HTMLButtonElement | null>;
+  commonItemsButtonRef: RefObject<HTMLButtonElement | null>;
+  floatingButtonRef: RefObject<HTMLButtonElement | null>;
   onClear: () => void;
   outstandingCount: number;
   disabled: boolean;
@@ -25,6 +35,10 @@ function GroceryListControls({
   storeError,
   onRetryStores,
   onAdd,
+  onOpenCommonItems,
+  addButtonRef,
+  commonItemsButtonRef,
+  floatingButtonRef,
   onClear,
   outstandingCount,
   disabled,
@@ -34,25 +48,54 @@ function GroceryListControls({
   completedDate,
   onCompletedDateChange,
 }: GroceryListControlsProps) {
+  const isMobile = useIsMobile();
   return (
     <>
       <header className="grocery-page-heading">
-        <div>
+        <div className="grocery-heading-content">
           <h1 id="grocery-list-heading">Grocery List</h1>
           <p>Outstanding items are grouped by their selected store and department.</p>
         </div>
-        <div className="grocery-page-actions">
-          <button className="btn btn-primary" type="button" onClick={onAdd} disabled={!canAdd || disabled}>
-            Add items
-          </button>
-          <Link className="btn btn-secondary" to="/grocery-list/history">Purchase history</Link>
-          {outstandingCount > 0 && (
-            <button className="btn btn-danger" type="button" onClick={onClear} disabled={disabled}>
-              Clear outstanding list
+        {isMobile ? (
+          <GroceryMobileActions
+            onAdd={() => onAdd(false)}
+            onOpenCommonItems={() => onOpenCommonItems(false)}
+            onClear={onClear}
+            outstandingCount={outstandingCount}
+            disabled={disabled}
+            canAdd={canAdd}
+            addButtonRef={addButtonRef}
+            commonItemsButtonRef={commonItemsButtonRef}
+          />
+        ) : (
+          <div className="grocery-page-actions">
+            <button ref={addButtonRef} className="btn btn-primary" type="button" onClick={() => onAdd(false)} disabled={!canAdd || disabled}>
+              Add items
             </button>
-          )}
-        </div>
+            <button ref={commonItemsButtonRef} className="btn btn-secondary" type="button" onClick={() => onOpenCommonItems(false)}>
+              Common items
+            </button>
+            <Link className="btn btn-secondary" to="/grocery-list/history">Purchase history</Link>
+            {outstandingCount > 0 && (
+              <button className="btn btn-danger" type="button" onClick={onClear} disabled={disabled}>
+                Clear outstanding list
+              </button>
+            )}
+          </div>
+        )}
       </header>
+
+      <FloatingAction anchorRef={addButtonRef} alwaysVisible={isMobile}>
+        <MobileActionsMenu label="Quick add grocery items" className="grocery-floating-actions"
+          buttonRef={floatingButtonRef}
+          triggerClassName="btn btn-primary floating-action-trigger"
+          triggerIcon={<Plus aria-hidden="true" />}
+          items={[
+            { kind: 'button', label: 'Add items', disabled: !canAdd || disabled, onClick: () => onAdd(true) },
+            { kind: 'button', label: 'Common items', onClick: () => onOpenCommonItems(true) },
+          ]}
+        />
+      </FloatingAction>
 
       <div className="grocery-list-controls">
         <label className="grocery-store-select" htmlFor="grocery-store">
@@ -74,25 +117,23 @@ function GroceryListControls({
         )}
       </div>
 
-      <div className="grocery-list-controls">
-        <label>
+      <div className="grocery-list-controls grocery-completed-controls">
+        <label className="toggle">
           <input
             type="checkbox"
             checked={showCompleted}
             onChange={(event) => onShowCompletedChange(event.currentTarget.checked)}
           />
-          Show completed
+          <span id="grocery-completed-label">{showCompleted ? 'Show completed for:' : 'Show completed'}</span>
         </label>
         {showCompleted && (
-          <label htmlFor="grocery-completed-date">
-            Completed on (Auckland time)
-            <input
-              id="grocery-completed-date"
-              type="date"
-              value={completedDate}
-              onChange={(event) => onCompletedDateChange(event.currentTarget.value)}
-            />
-          </label>
+          <input
+            className="grocery-completed-date"
+            type="date"
+            aria-labelledby="grocery-completed-label"
+            value={completedDate}
+            onChange={(event) => onCompletedDateChange(event.currentTarget.value)}
+          />
         )}
       </div>
     </>
