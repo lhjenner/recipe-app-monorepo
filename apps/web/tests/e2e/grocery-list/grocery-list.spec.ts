@@ -2,12 +2,152 @@ import { expect, test } from '@playwright/test';
 import { mockAuthApi } from '../support/mockAuthApi.ts';
 import { expectAccordionChevron } from '../support/accordionAssertions.ts';
 import { groceryList, mockGroceryApi, selectedStoreId } from '../support/mockGroceryApi.ts';
-import { ingredient, mockIngredientApi } from '../support/mockIngredientListApi.ts';
+import { ingredient, mockIngredientApi, storeDefinitions, supermarkets } from '../support/mockIngredientListApi.ts';
 import { mockRecipeApi, recipeId } from '../support/mockRecipeApi.ts';
 import type {
   GroceryHistoryEvent,
   GroceryManualEntryCommand,
 } from '../../../src/features/grocery-list/services/groceryListApi.ts';
+
+test('Show completed uses the shared sliding toggle on mobile and desktop', async ({ page }) => {
+  await mockAuthApi(page, { hasSession: true });
+  await mockRecipeApi(page);
+  await mockGroceryApi(page);
+  await page.route(/\/api\/grocery-list\?.*$/, (route) => route.fulfill({ json: groceryList }));
+
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/recipes');
+    const favourites = page.getByRole('checkbox', { name: 'Favourites only' });
+    const getToggleStyle = (element: HTMLElement) => {
+      const style = getComputedStyle(element);
+      return {
+        appearance: style.appearance,
+        width: style.width,
+        height: style.height,
+        borderRadius: style.borderRadius,
+        backgroundColor: style.backgroundColor,
+      };
+    };
+    const uncheckedStyle = await favourites.evaluate(getToggleStyle);
+    await favourites.check();
+    const checkedStyle = await favourites.evaluate(getToggleStyle);
+
+    await page.goto('/grocery-list');
+    const toggle = page.getByRole('checkbox', { name: 'Show completed' });
+    await expect(toggle).not.toBeChecked();
+    expect(await toggle.evaluate(getToggleStyle)).toEqual(uncheckedStyle);
+    await toggle.focus();
+    await page.keyboard.press('Space');
+    await expect(toggle).toBeChecked();
+    await expect(toggle).toHaveAccessibleName('Show completed for:');
+    expect(await toggle.evaluate(getToggleStyle)).toEqual(checkedStyle);
+    const date = page.locator('input[type="date"]').and(page.getByLabel('Show completed for:', { exact: true }));
+    await expect(date).toBeVisible();
+    await page.keyboard.press('Space');
+    await expect(toggle).not.toBeChecked();
+    await expect(toggle).toHaveAccessibleName('Show completed');
+    await expect(date).toHaveCount(0);
+  }
+});
+
+test('completed date shares the toggle label and stays on the same row', async ({ page }) => {
+  await mockAuthApi(page, { hasSession: true });
+  await mockGroceryApi(page);
+  const requests: string[] = [];
+  await page.route(/\/api\/grocery-list\?.*$/, (route) => {
+    requests.push(route.request().url());
+    return route.fulfill({ json: groceryList });
+  });
+  await page.goto('/grocery-list');
+  const toggle = page.getByRole('checkbox', { name: /^Show completed/ });
+  await expect(toggle).not.toBeChecked();
+  await expect(toggle).toHaveAccessibleName('Show completed');
+  await expect(page.locator('input[type="date"]')).toHaveCount(0);
+  await toggle.check();
+  await expect(page.getByRole('checkbox', { name: 'Show completed for:', exact: true })).toBeChecked();
+  const date = page.locator('input[type="date"]').and(page.getByLabel('Show completed for:', { exact: true }));
+  const label = page.getByText('Show completed for:', { exact: true });
+  await expect(date).toBeVisible();
+  await expect(page.getByText('Completed on', { exact: true })).toHaveCount(0);
+  for (const width of [320, 390, 700, 701, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    const [toggleBox, labelBox, dateBox, controlsBox] = await Promise.all([
+      toggle.boundingBox(), label.boundingBox(), date.boundingBox(), toggle.locator('..').locator('..').boundingBox(),
+    ]);
+    if (!toggleBox || !labelBox || !dateBox || !controlsBox) throw new Error('Completed controls must be visible');
+    expect(dateBox.x - (labelBox.x + labelBox.width)).toBeGreaterThanOrEqual(4);
+    expect(Math.max(toggleBox.y, labelBox.y, dateBox.y)).toBeLessThan(
+      Math.min(toggleBox.y + toggleBox.height, labelBox.y + labelBox.height, dateBox.y + dateBox.height),
+    );
+    expect(dateBox.x + dateBox.width).toBeLessThanOrEqual(width);
+    expect(dateBox.x + dateBox.width).toBeLessThanOrEqual(controlsBox.x + controlsBox.width);
+  }
+  await date.fill('2026-04-04');
+  await expect.poll(() => requests.some((request) => {
+    const params = new URL(request).searchParams;
+    return params.get('includeCompleted') === 'true'
+      && params.get('from') === '2026-04-04' && params.get('to') === '2026-04-04';
+  })).toBe(true);
+});
+
+test('selected supermarket colors the mobile app background only on the Grocery List', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockAuthApi(page, { hasSession: true });
+  await mockGroceryApi(page);
+  const secondWoolworths = {
+    ...storeDefinitions[2], id: '00000000-0000-7000-8000-000000000910', name: 'Another store',
+  };
+  const otherStore = {
+    ...storeDefinitions[0], id: '00000000-0000-7000-8000-000000000911', name: 'Independent store',
+  };
+  await page.route('**/api/supermarkets', (route) => route.fulfill({
+    json: [
+      ...supermarkets.map((chain) => chain.code === 'woolworths'
+        ? { ...chain, stores: [...chain.stores, secondWoolworths] }
+        : chain),
+      { id: '00000000-0000-7000-8000-000000000912', code: 'other', name: 'Other', stores: [otherStore] },
+    ],
+  }));
+  await page.goto('/grocery-list');
+  const shell = page.locator('.app-shell');
+  const mainPage = page.getByRole('region', { name: 'Grocery List' });
+  const store = page.getByLabel('Group for store');
+  const colors = [
+    { id: storeDefinitions[0].id, color: 'rgb(225, 26, 44)' },
+    { id: storeDefinitions[1].id, color: 'rgb(255, 214, 0)' },
+    { id: storeDefinitions[2].id, color: 'rgb(0, 80, 47)' },
+    { id: secondWoolworths.id, color: 'rgb(0, 80, 47)' },
+  ];
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+    await store.selectOption('');
+    const defaultColor = await shell.evaluate((element) => getComputedStyle(element).backgroundColor);
+    const surfaceColor = await mainPage.evaluate((element) => getComputedStyle(element).backgroundColor);
+    for (const { id, color } of colors) {
+      await store.selectOption(id);
+      await expect(shell).toHaveCSS('background-color', color);
+      await expect(shell).toHaveCSS('background-image', 'none');
+      await expect(mainPage).toHaveCSS('background-color', surfaceColor);
+    }
+    await page.setViewportSize({ width: 701, height: 844 });
+    await expect(shell).toHaveCSS('background-color', defaultColor);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(shell).toHaveCSS('background-color', colors[3].color);
+    await store.selectOption(otherStore.id);
+    await expect(shell).toHaveCSS('background-color', defaultColor);
+    await store.selectOption('');
+    await expect(shell).toHaveCSS('background-color', defaultColor);
+  }
+  await store.selectOption(storeDefinitions[2].id);
+  await page.reload();
+  await expect(store).toHaveValue(storeDefinitions[2].id);
+  await expect(shell).toHaveCSS('background-color', 'rgb(0, 80, 47)');
+  await page.getByRole('button', { name: 'Grocery List actions' }).click();
+  await page.getByRole('link', { name: 'Purchase history' }).click();
+  await expect(page.getByRole('heading', { name: 'Purchase History' })).toBeVisible();
+  await expect(shell).not.toHaveCSS('background-color', 'rgb(0, 80, 47)');
+});
 
 test('mobile grocery actions share the recipe menu pattern and preserve actions', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

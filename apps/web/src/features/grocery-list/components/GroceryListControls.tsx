@@ -100,25 +100,23 @@ function GroceryListControls({
         )}
       </div>
 
-      <div className="grocery-list-controls">
-        <label>
+      <div className="grocery-list-controls grocery-completed-controls">
+        <label className="toggle">
           <input
             type="checkbox"
             checked={showCompleted}
             onChange={(event) => onShowCompletedChange(event.currentTarget.checked)}
           />
-          Show completed
+          <span id="grocery-completed-label">{showCompleted ? 'Show completed for:' : 'Show completed'}</span>
         </label>
         {showCompleted && (
-          <label htmlFor="grocery-completed-date">
-            Completed on (Auckland time)
-            <input
-              id="grocery-completed-date"
-              type="date"
-              value={completedDate}
-              onChange={(event) => onCompletedDateChange(event.currentTarget.value)}
-            />
-          </label>
+          <input
+            className="grocery-completed-date"
+            type="date"
+            aria-labelledby="grocery-completed-label"
+            value={completedDate}
+            onChange={(event) => onCompletedDateChange(event.currentTarget.value)}
+          />
         )}
       </div>
     </>

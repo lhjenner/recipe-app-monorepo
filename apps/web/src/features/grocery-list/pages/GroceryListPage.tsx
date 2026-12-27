@@ -52,6 +52,8 @@ function GroceryListPage() {
     && !stores.some((store) => store.id === storePreference.storeId)
     ? null
     : storePreference.storeId;
+  const selectedChainCode = supermarkets.data
+    ?.find((chain) => chain.stores.some((store) => store.id === selectedStoreId))?.code;
   const outstandingItems = useMemo(
     () => grocery.data?.items.filter((item) => item.state === 'outstanding') ?? [],
     [grocery.data?.items],
@@ -91,7 +93,8 @@ function GroceryListPage() {
     <>
       <PageTitle title="Grocery List" />
       <main className="app-main">
-        <section className="app-page grocery-list-page" aria-labelledby="grocery-list-heading">
+        <section className="app-page grocery-list-page" aria-labelledby="grocery-list-heading"
+          data-supermarket-chain={selectedChainCode}>
           <GroceryListControls
             stores={stores}
             selectedStoreId={selectedStoreId}

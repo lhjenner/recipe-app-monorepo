@@ -28,6 +28,19 @@
   justify-content: flex-start;
 }
 
+.grocery-completed-controls {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.grocery-completed-controls .toggle {
+  min-width: 0;
+}
+
+.grocery-completed-date {
+  flex: none;
+}
+
 .grocery-recipe-sources {
   border: 1px solid var(--color-accordion-container-header);
   border-radius: 8px;
@@ -609,6 +622,18 @@
 }
 
 @media (max-width: 700px) {
+  .app-shell:has(.grocery-list-page[data-supermarket-chain='woolworths']) {
+    background: #00502f;
+  }
+
+  .app-shell:has(.grocery-list-page[data-supermarket-chain='new-world']) {
+    background: #e11a2c;
+  }
+
+  .app-shell:has(.grocery-list-page[data-supermarket-chain='pak-n-save']) {
+    background: #ffd600;
+  }
+
   .grocery-recipe-sources,
   .grocery-empty-state,
   .grocery-department-confirmation {
@@ -645,6 +670,11 @@
   .grocery-list-controls {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .grocery-completed-controls {
+    align-items: center;
+    flex-direction: row;
   }
 
   .grocery-store-select {
@@ -826,6 +856,11 @@
 }
 
 @media (max-width: 360px) {
+  .grocery-completed-controls .toggle,
+  .grocery-completed-date {
+    font-size: var(--font-size-sm);
+  }
+
   .grocery-item-card {
     padding-inline: 4px;
   }
