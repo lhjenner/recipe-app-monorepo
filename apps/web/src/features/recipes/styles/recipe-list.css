@@ -231,7 +231,7 @@
 
 .recipe-view-toggle button.is-active {
   background: var(--color-primary);
-  color: var(--color-on-brand);
+  color: var(--color-on-primary);
 }
 
 .recipe-list-items {

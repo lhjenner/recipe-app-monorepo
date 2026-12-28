@@ -106,7 +106,7 @@
   place-items: center;
   border-radius: 50%;
   background: var(--color-primary);
-  color: var(--color-on-brand);
+  color: var(--color-on-primary);
 }
 
 .meal-planner-bulk-add-progress {

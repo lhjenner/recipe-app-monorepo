@@ -564,7 +564,7 @@
 .grocery-items-table thead th,
 .grocery-history-table thead th {
   background: var(--color-primary);
-  color: var(--color-on-brand);
+  color: var(--color-on-primary);
 }
 
 .grocery-items-table thead th {

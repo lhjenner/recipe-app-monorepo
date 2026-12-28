@@ -1,13 +1,21 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link, matchPath, Outlet, useLocation } from 'react-router-dom';
 import { useIsMobile } from '../shared/hooks/useIsMobile';
 import { getActiveNavigationItem, MOBILE_BREAKPOINT, navigationItems, type NavigationItem } from './navigation';
 import { AuthApiError } from '../features/auth/services/authApi';
+import SettingsControl from './SettingsControl';
+import type { Appearance } from './useAppearance';
+import { trapFlyoutFocus } from './flyoutFocus';
 import '../styles/app-shell.css';
 import '../styles/flyout.css';
 
 interface AppShellProps {
   onLogout: () => Promise<void>;
+  appearance: {
+    appearance: Appearance;
+    error: string;
+    saveAppearance: (appearance: Appearance) => boolean;
+  };
 }
 
 export interface AppShellOutletContext {
@@ -16,7 +24,7 @@ export interface AppShellOutletContext {
   cancelLogout: () => void;
 }
 
-function AppShell({ onLogout }: AppShellProps) {
+function AppShell({ onLogout, appearance }: AppShellProps) {
   const { pathname } = useLocation();
   const isMobile = useIsMobile();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -79,30 +87,6 @@ function AppShell({ onLogout }: AppShellProps) {
     }
   }
 
-  function handleFlyoutKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.key !== 'Tab' || !flyoutRef.current) {
-      return;
-    }
-
-    const focusableElements = Array.from(
-      flyoutRef.current.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)'),
-    );
-    const firstFocusableElement = focusableElements[0];
-    const lastFocusableElement = focusableElements.at(-1);
-
-    if (!firstFocusableElement || !lastFocusableElement) {
-      return;
-    }
-
-    if (event.shiftKey && document.activeElement === firstFocusableElement) {
-      event.preventDefault();
-      lastFocusableElement.focus();
-    } else if (!event.shiftKey && document.activeElement === lastFocusableElement) {
-      event.preventDefault();
-      firstFocusableElement.focus();
-    }
-  }
-
   useEffect(() => {
     function closeFlyoutOnDesktop() {
       if (!window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT}px)`).matches) {
@@ -156,7 +140,7 @@ function AppShell({ onLogout }: AppShellProps) {
                 <span className="mobile-menu-button-line" />
               </button>
               <span className="mobile-page-title" data-testid="mobile-page-title">{mobilePageTitle}</span>
-              <span className="mobile-header-actions-placeholder" aria-hidden="true" />
+              <SettingsControl appearance={appearance.appearance} error={appearance.error} onSave={appearance.saveAppearance} />
             </header>
             {isFlyoutVisible && (
               <>
@@ -173,7 +157,7 @@ function AppShell({ onLogout }: AppShellProps) {
                   className="mobile-flyout"
                   aria-label="Main menu"
                   data-testid="mobile-flyout"
-                  onKeyDown={handleFlyoutKeyDown}
+                  onKeyDown={trapFlyoutFocus}
                 >
                   <div className="flyout-brand">
                     <span className="brand-mark" aria-hidden="true">R</span>
@@ -234,6 +218,7 @@ function AppShell({ onLogout }: AppShellProps) {
                 })}
               </ul>
             </nav>
+            <SettingsControl appearance={appearance.appearance} error={appearance.error} onSave={appearance.saveAppearance} />
             <button className="btn btn-danger app-logout" type="button" onClick={requestLogout} disabled={isLoggingOut}>
               {isLoggingOut ? 'Logging out…' : 'Log out'}
             </button>

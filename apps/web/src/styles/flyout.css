@@ -34,11 +34,6 @@
   white-space: nowrap;
 }
 
-.mobile-header-actions-placeholder {
-  width: 40px;
-  height: 40px;
-}
-
 .mobile-flyout-overlay {
   position: fixed;
   z-index: 2;
@@ -95,7 +90,7 @@ body.mobile-flyout-open {
 }
 
 .flyout-navigation-link-active {
-  color: var(--color-primary-hover);
+  color: var(--color-on-focus);
   background: var(--color-focus);
 }
 
@@ -119,6 +114,7 @@ body.mobile-flyout-open {
 .mobile-actions-trigger:hover,
 .mobile-action-item:not(:disabled):hover {
   background: var(--color-focus);
+  color: var(--color-on-focus);
 }
 
 .mobile-actions-menu {
