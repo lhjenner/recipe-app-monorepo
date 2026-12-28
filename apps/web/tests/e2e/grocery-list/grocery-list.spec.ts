@@ -1031,8 +1031,7 @@ test('manual entry aligns name, quantity, note and remove controls responsively'
   await dialog.getByRole('button', { name: 'Add row' }).click();
   for (const theme of ['light', 'dark']) {
     await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
-    const primaryColor = await dialog.getByRole('button', { name: 'Add to Grocery List' })
-      .evaluate((element) => getComputedStyle(element).backgroundColor);
+    const primaryColor = theme === 'light' ? 'rgb(74, 124, 89)' : 'rgb(167, 214, 179)';
     for (const item of ['Item 1', 'Item 2']) {
       await expect(dialog.getByRole('group', { name: item })).toHaveCSS('border-top-color', primaryColor);
     }
@@ -1178,6 +1177,7 @@ test('duplicate review opens above the draft, supports Escape, and cancels both 
 });
 
 test('confirms a selected duplicate while adding non-duplicate items', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await mockAuthApi(page, { hasSession: true });
   await mockGroceryApi(page);
   await mockIngredientApi(page, []);

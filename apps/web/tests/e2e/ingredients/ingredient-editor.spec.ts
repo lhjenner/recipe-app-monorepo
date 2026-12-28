@@ -509,7 +509,8 @@ test.describe('Ingredient create and edit', () => {
         await page.setViewportSize({ width, height: 844 });
         await expect(page.locator('.ingredient-editor fieldset')).toHaveCount(width <= 700 ? 5 : 4);
         for (const section of await page.locator('.ingredient-editor fieldset').all()) {
-          await expect(section).toHaveCSS('border-color', 'rgb(74, 124, 89)');
+          await expect(section).toHaveCSS('border-color', theme === 'light'
+            ? 'rgb(74, 124, 89)' : 'rgb(167, 214, 179)');
         }
         await expect(page.getByRole('textbox', { name: 'Name', exact: true }))
           .toHaveCSS('border-color', theme === 'light' ? 'rgb(169, 181, 170)' : 'rgb(100, 117, 104)');

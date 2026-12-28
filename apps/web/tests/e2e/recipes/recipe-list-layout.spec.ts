@@ -174,11 +174,11 @@ test('places mobile recipe controls in paired rows without changing desktop layo
 
   for (const width of [701, 1280]) {
     await page.setViewportSize({ width, height: 900 });
+    await expect(page.getByRole('group', { name: 'Recipe view' })).toBeVisible();
     await expect(page.getByRole('checkbox', { name: 'Favourites only' })).toBeChecked();
     const desktopAdd = await page.getByRole('main').getByRole('link', { name: 'Add Recipe' }).boundingBox();
     const desktopFavourite = await page.getByRole('checkbox', { name: 'Favourites only' }).boundingBox();
     expect(desktopFavourite!.y).toBeGreaterThan(desktopAdd!.y + desktopAdd!.height);
-    await expect(page.getByRole('group', { name: 'Recipe view' })).toBeVisible();
   }
 });
 
